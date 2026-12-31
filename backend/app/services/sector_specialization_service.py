@@ -526,8 +526,10 @@ SEED_ORGANIZATIONS: List[Dict[str, Any]] = [
 
 
 def serialize_org(org: Organization) -> Dict[str, Any]:
+    from app.services.isic_gics_taxonomy_service import SECTOR_TO_ISIC
     prof = SECTOR_PROFILES.get(org.sector_key, SECTOR_PROFILES["technology"])
     cat = ENTITY_CATEGORIES.get(org.entity_category, ENTITY_CATEGORIES["corporate"])
+    tax = SECTOR_TO_ISIC.get(org.sector_key, {"isic_codes": "J", "gics_sector": "Tecnologia da Informação"})
     try:
         frameworks = json.loads(org.primary_frameworks_json or "[]")
     except Exception:
@@ -544,6 +546,8 @@ def serialize_org(org: Organization) -> Dict[str, Any]:
         "sector_key": org.sector_key,
         "sector_name": prof["name"],
         "sector_icon": prof["icon"],
+        "isic_codes": tax["isic_codes"],
+        "gics_sector": tax["gics_sector"],
         "parent_group": org.parent_group,
         "country": org.country,
         "environment_tier": org.environment_tier,

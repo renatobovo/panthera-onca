@@ -25,7 +25,7 @@
 
 Built for **corporations, government agencies, defense/aerospace, nonprofits/NGOs, universities, and K-12 schools**, it unifies executive governance, **26 provider-agnostic autonomous AI agents** (across **8 AI services** including OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM, and air-gapped Local), **global segregated regulatory baselines (23 norms across BR/US/EU/UK/APAC/GLOBAL)**, **cryptographic SBOM verification**, **STIX 2.1 / MISP / TAXII 2.1 Threat Intelligence sharing**, **immutable encrypted backups with Break-the-Glass**, and a **Hybrid XR Spatial Operations Room**.
 
-> **Zero Vendor Lock-In · 100% Air-Gapped Frontend (SRI SHA-384) · 21 Specialized Views · 223 API Endpoints · 109 Tests Passing**
+> **Zero Vendor Lock-In · 100% Air-Gapped Frontend (SRI SHA-384) · UN ISIC Rev. 4 / GICS Matrix · 21 Views · 227 API Endpoints · 111 Tests Passing**
 
 > **Full Technical Specification:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 

@@ -4932,6 +4932,7 @@ async function loadFullOperationsVisibility() {
 }
 
 async function loadOrgsTab() {
+  if (typeof loadIsicGicsMatrix === 'function') loadIsicGicsMatrix();
   const qs = state.orgFilterCategory ? `?entity_category=${encodeURIComponent(state.orgFilterCategory)}` : '';
   const [portRes, secRes] = await Promise.all([
     apiFetch(`/organizations/portfolio/summary${qs}`),
@@ -4953,6 +4954,8 @@ async function loadOrgsTab() {
             </div>
             <p class="text-[11px] text-gray-400">${escapeHtml(sp.tagline)}</p>
             <div class="flex flex-wrap gap-1 pt-0.5">
+              ${sp.isic_codes ? `<span class="px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-[9.5px] font-mono font-bold">ISIC ${escapeHtml(sp.isic_codes)}</span>` : ''}
+              ${sp.gics_sector ? `<span class="px-1.5 py-0.5 rounded bg-gray-900 border border-gray-700 text-gray-300 text-[9.5px]">${escapeHtml(sp.gics_sector)}</span>` : ''}
               ${(sp.frameworks || []).map(f => `<span class="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[9.5px] font-semibold">${escapeHtml(f)}</span>`).join('')}
             </div>
             <div class="text-[10.5px] text-gray-400"><b class="text-red-300">Riscos:</b> ${escapeHtml(sp.key_risks)}</div>
@@ -5009,6 +5012,7 @@ async function loadOrgsTab() {
             <td class="p-2.5">
               <div class="text-gray-200 font-medium">${escapeHtml(o.entity_category_label)}</div>
               <div class="text-[10px] text-gray-400">${escapeHtml(o.sector_name)}</div>
+              ${o.isic_codes ? `<div class="mt-0.5 inline-flex items-center gap-1"><span class="px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/25 text-cyan-300 font-mono text-[9px] font-bold">ISIC ${escapeHtml(o.isic_codes)}</span><span class="text-[9px] text-gray-500 truncate max-w-[140px]" title="${escapeHtml(o.gics_sector || '')}">${escapeHtml(o.gics_sector || '')}</span></div>` : ''}
             </td>
             <td class="p-2.5 min-w-[140px]">
               <div class="flex justify-between text-[10.5px] font-mono"><span class="text-amber-300">${o.posture_score}%</span><span class="text-emerald-400">GRC ${o.compliance_score}%</span></div>
@@ -6700,6 +6704,154 @@ async function runGuidedContainRemediate(dryRun) {
   } else {
     showToast(d.detail || 'Erro no ciclo guiado.', 'error');
   }
+}
+
+/* ---------- Global UN ISIC Rev. 4 (A-U) + Section C (10-33) + GICS Matrix ---------- */
+async function loadIsicGicsMatrix() {
+  const q = encodeURIComponent(document.getElementById('isic-search-input')?.value || '');
+  const tier = encodeURIComponent(document.getElementById('isic-tier-filter')?.value || '');
+  const [secRes, mfgRes, eqRes] = await Promise.all([
+    apiFetch(`/taxonomy/isic-gics?q=${q}&tier=${tier}`),
+    apiFetch(`/taxonomy/manufacturing-c?q=${q}&tier=${tier}`),
+    apiFetch('/taxonomy/equivalences'),
+  ]);
+  if (secRes.ok) {
+    const d = await secRes.json();
+    const sections = d.sections || [];
+    if (!q && !tier) {
+      state.isicSections = sections;
+      populateOrgIsicSelect(sections);
+    }
+    const secCnt = document.getElementById('isic-sections-count');
+    if (secCnt) secCnt.textContent = `${d.filtered_count ?? sections.length}/${d.total_sections ?? 21}`;
+    const tbody = document.getElementById('isic-matrix-tbody');
+    if (tbody) {
+      tbody.innerHTML = sections.map(r => {
+        const tCls = r.operational_tier === 'sovereign_defense' ? 'bg-red-500/15 text-red-300' : (r.operational_tier === 'regulated_critical' ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300');
+        const fw = (r.primary_frameworks || []).join(', ');
+        return `
+          <tr class="hover:bg-gray-900/55 align-top transition">
+            <td class="p-2 font-mono font-extrabold text-amber-300 text-xs">${escapeHtml(r.isic_code)}</td>
+            <td class="p-2 font-bold text-white">${escapeHtml(r.section_name)}</td>
+            <td class="p-2 text-cyan-200">${escapeHtml(r.gics_sector)}</td>
+            <td class="p-2 text-gray-300">${escapeHtml(r.global_industries)}</td>
+            <td class="p-2 whitespace-nowrap">
+              <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${tCls}">${escapeHtml(r.operational_tier)}</span>
+              <div class="text-[9.5px] text-gray-400 font-mono mt-0.5">${escapeHtml((r.primary_frameworks || []).slice(0, 2).join(' • '))}</div>
+            </td>
+            <td class="p-2 text-right whitespace-nowrap space-x-1">
+              <button type="button" onclick="selectIsicForOperation('${escapeJsAttr(r.isic_code)}', '${escapeJsAttr(r.section_name)}', '${escapeJsAttr(r.panthera_sector_key)}', '${escapeJsAttr(r.operational_tier)}', '${escapeJsAttr(fw)}')" class="px-2 py-1 rounded bg-cyan-500/15 hover:bg-cyan-500 hover:text-black border border-cyan-500/35 text-cyan-200 text-[10px] font-bold transition" title="Pré-preencher Customizador Regulatório">Customizar</button>
+              <button type="button" onclick="openAddOrgFromIsic('${escapeJsAttr(r.isic_code)}', '${escapeJsAttr(r.section_name)}', '${escapeJsAttr(r.panthera_sector_key)}')" class="px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500 hover:text-black border border-amber-500/35 text-amber-200 text-[10px] font-bold transition" title="Criar Entidade com este ISIC">+ Entidade</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="6" class="p-3 text-center text-gray-500">Nenhuma seção encontrada.</td></tr>';
+    }
+  }
+  if (mfgRes.ok) {
+    const m = await mfgRes.json();
+    const cnt = document.getElementById('isic-mfg-count');
+    if (cnt) cnt.textContent = `${m.filtered_count}/${m.total_divisions} divisões`;
+    const grid = document.getElementById('isic-mfg-grid');
+    if (grid) {
+      grid.innerHTML = (m.divisions || []).map(x => {
+        const bdr = x.tier === 'sovereign_defense' ? 'border-red-500/40 hover:border-red-400' : (x.tier === 'regulated_critical' ? 'border-amber-500/35 hover:border-amber-400' : 'border-gray-800 hover:border-cyan-500/50');
+        const mappedSector = x.division === '30' ? 'defense_aerospace' : (x.division === '21' || x.division === '32' ? 'healthcare' : (x.division === '26' ? 'technology' : 'industrial'));
+        return `
+          <button type="button" onclick="selectIsicForOperation('C-${escapeJsAttr(x.division)}', '${escapeJsAttr(x.name)}', '${mappedSector}', '${escapeJsAttr(x.tier)}', '${escapeJsAttr(x.profile)}')" class="text-left p-2.5 rounded-xl bg-gray-950 border ${bdr} space-y-0.5 transition cursor-pointer">
+            <div class="flex justify-between items-center gap-1">
+              <span class="font-mono font-extrabold text-cyan-300 text-[10.5px]">ISIC ${escapeHtml(x.division)}</span>
+              <span class="text-[9px] font-mono text-gray-400">${escapeHtml(x.profile)}</span>
+            </div>
+            <div class="font-semibold text-white text-[10.5px] leading-snug">${escapeHtml(x.name)}</div>
+            <div class="text-[9.5px] text-gray-500">${escapeHtml(x.group)}</div>
+          </button>
+        `;
+      }).join('');
+    }
+  }
+  if (eqRes.ok) {
+    const e = await eqRes.json();
+    const eg = document.getElementById('isic-equiv-grid');
+    if (eg) {
+      eg.innerHTML = (e.equivalences || []).map(x => `
+        <div class="p-2.5 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+          <div class="font-bold text-amber-300 text-[10.5px]">${escapeHtml(x.standard)}</div>
+          <div class="text-[9.5px] font-mono text-cyan-300">${escapeHtml(x.scope)}</div>
+          <div class="text-[10px] text-gray-300">${escapeHtml(x.structure)}</div>
+          <div class="text-[9.5px] text-gray-500">${escapeHtml(x.usage)}</div>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function populateOrgIsicSelect(sections) {
+  const sel = document.getElementById('org-isic-select');
+  if (!sel || !sections?.length) return;
+  const current = sel.value;
+  sel.innerHTML = '<option value="">Selecionar seção ISIC (A–U)...</option>' + sections.map(s =>
+    `<option value="${escapeHtml(s.isic_code)}" data-sector="${escapeHtml(s.panthera_sector_key)}" data-gics="${escapeHtml(s.gics_sector)}">ISIC ${escapeHtml(s.isic_code)} — ${escapeHtml(s.section_name)} (${escapeHtml(s.gics_sector)})</option>`
+  ).join('');
+  if (current) sel.value = current;
+}
+
+function onOrgIsicSelected(isicCode) {
+  if (!isicCode) return;
+  const sec = (state.isicSections || []).find(s => s.isic_code === isicCode);
+  if (!sec) return;
+  const secSel = document.getElementById('org-sector');
+  const catSel = document.getElementById('org-category');
+  const notesEl = document.getElementById('org-notes');
+  const codeEl = document.getElementById('org-code');
+  if (secSel && sec.panthera_sector_key) secSel.value = sec.panthera_sector_key;
+  const sp = (state.sectorProfiles || []).find(s => s.sector_key === sec.panthera_sector_key);
+  if (sp && catSel) catSel.value = sp.entity_category;
+  if (codeEl && !codeEl.value) {
+    codeEl.value = `ORG-ISIC-${isicCode}-${String((state.organizations || []).length + 1).padStart(2, '0')}`;
+  }
+  const tag = `[ISIC Rev. 4: ${sec.isic_code} | GICS: ${sec.gics_sector}]`;
+  if (notesEl && !notesEl.value.includes('ISIC Rev. 4:')) {
+    notesEl.value = notesEl.value ? `${tag} ${notesEl.value}` : `${tag} ${sec.section_name}`;
+  }
+}
+
+function openAddOrgFromIsic(isicCode, sectionName, pantheraSector) {
+  openAddOrgModal(pantheraSector);
+  const sel = document.getElementById('org-isic-select');
+  if (sel) sel.value = isicCode;
+  onOrgIsicSelected(isicCode);
+  showToast(`Formulário preenchido com ISIC ${isicCode} — ${sectionName}`, 'info');
+}
+
+async function selectIsicForOperation(isicCode, label, pantheraSector, tier, frameworksText) {
+  switchTab('regulatory');
+  setTimeout(() => {
+    const nameEl = document.getElementById('reg-op-name');
+    const secEl = document.getElementById('reg-op-sector');
+    const tierEl = document.getElementById('reg-op-tier');
+    const descEl = document.getElementById('reg-op-desc');
+    if (nameEl) nameEl.value = `Operação ISIC ${isicCode} — ${label}`.slice(0, 110);
+    if (secEl && pantheraSector) secEl.value = pantheraSector;
+    if (tierEl && tier) tierEl.value = tier;
+    if (descEl) {
+      descEl.value = `Operação classificada em UN ISIC Rev. 4 [${isicCode}] (${label}), nível segregado ${tier}. Normas/perfis de referência: ${frameworksText}.`;
+    }
+    const tierFilter = document.getElementById('reg-filter-tier');
+    if (tierFilter && tier) tierFilter.value = tier;
+    if (typeof loadRegulatoryBaselines === 'function') loadRegulatoryBaselines();
+    nameEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    nameEl?.focus();
+    showToast(`Operação pré-configurada com ISIC ${isicCode} (${tier}). Clique em "Customizar Operação" para aplicar.`, 'success');
+  }, 150);
+}
+
+async function exportTaxonomyCsv(scope) {
+  const res = await apiFetch(`/taxonomy/export/csv?scope=${encodeURIComponent(scope)}`);
+  if (!res.ok) return showToast('Erro ao exportar matriz.', 'error');
+  const blob = await res.blob();
+  triggerBlobDownload(blob, `panthera-matriz-isic-gics-${scope}.csv`);
+  showToast(`Matriz ISIC/GICS (${scope}) exportada para planilha (.csv)!`, 'success');
 }
 
 /* ---------- Boot ---------- */

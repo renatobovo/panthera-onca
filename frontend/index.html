@@ -485,16 +485,79 @@
         </div>
       </div>
 
-      <!-- Sector Specialization Catalog (11 Profiles) -->
+      <!-- Sector Specialization Catalog (12 Profiles) -->
       <div class="glass-card jaguar-surface rounded-2xl p-5 space-y-4">
         <div class="jaguar-coat-strip"></div>
         <div>
           <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i> Catálogo de Especialização por Setor (11 Perfis Prontos)
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i> Catálogo de Especialização por Setor (12 Perfis Prontos)
           </h3>
           <p class="text-xs text-gray-400">Cada perfil traz regulações específicas, controles GRC, riscos, ativos CTEM, conectores recomendados e trilha Academy</p>
         </div>
         <div id="orgs-sector-catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
+      </div>
+
+      <!-- Global Sector & Industry Matrix (UN ISIC Rev. 4 A-U + Section C 10-33 + GICS) -->
+      <div class="glass-card rounded-2xl p-5 space-y-4 border border-cyan-500/25">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="globe-2" class="w-4 h-4 text-cyan-400"></i> Matriz Global de Setores e Indústrias (Padrão ONU / ISIC Rev. 4 + GICS)
+            </h3>
+            <p class="text-xs text-gray-400">21 Seções Econômicas Globais (A–U), 24 Divisões da Indústria de Transformação (Seção C: 10–33) e equivalência CNAE / NAICS / NACE / GICS / ICB</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button type="button" onclick="exportTaxonomyCsv('sections')" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold">CSV Seções (A–U)</button>
+            <button type="button" onclick="exportTaxonomyCsv('manufacturing')" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-cyan-200 font-semibold">CSV Seção C (10–33)</button>
+            <button type="button" onclick="exportTaxonomyCsv('all')" class="px-3 py-1.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-200 hover:text-white font-bold flex items-center gap-1">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Exportar Planilha Completa
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <input id="isic-search-input" type="text" oninput="loadIsicGicsMatrix()" placeholder="Buscar seção ISIC, indústria, GICS ou framework..." class="flex-1 min-w-[220px] bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400" />
+          <select id="isic-tier-filter" onchange="loadIsicGicsMatrix()" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+            <option value="">Todos os Níveis (21)</option>
+            <option value="standard">🟢 Padrão / Universal</option>
+            <option value="regulated_critical">🟠 Crítico & Regulado</option>
+            <option value="sovereign_defense">🔴 Governamental / Defesa / Soberano</option>
+          </select>
+          <span id="isic-sections-count" class="px-2.5 py-1.5 rounded-lg bg-gray-900 border border-gray-800 text-[11px] font-mono text-cyan-300">21/21</span>
+        </div>
+
+        <div class="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-gray-800">
+          <table class="w-full text-left text-[11px]">
+            <thead class="bg-gray-950 text-gray-400 uppercase border-b border-gray-800 sticky top-0 z-10">
+              <tr>
+                <th class="p-2.5 w-16">ISIC</th>
+                <th class="p-2.5">Seção Econômica (ONU)</th>
+                <th class="p-2.5">Setor Global (GICS)</th>
+                <th class="p-2.5">Indústrias & Cadeias</th>
+                <th class="p-2.5">Nível / Frameworks</th>
+                <th class="p-2.5 text-right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="isic-matrix-tbody" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+
+        <div class="space-y-2.5 pt-2 border-t border-gray-800/80">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+              <i data-lucide="factory" class="w-3.5 h-3.5"></i> Detalhamento da Indústria de Transformação (Seção C — 24 Divisões ISIC 10–33)
+            </h4>
+            <span id="isic-mfg-count" class="text-[10.5px] font-mono text-gray-400">24/24 divisões</span>
+          </div>
+          <div id="isic-mfg-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <div class="space-y-2.5 pt-2 border-t border-gray-800/80">
+          <h4 class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+            <i data-lucide="git-compare" class="w-3.5 h-3.5"></i> Equivalência entre Padrões Mundiais (ISIC / CNAE / NAICS / NACE / GICS / ICB)
+          </h4>
+          <div id="isic-equiv-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs"></div>
+        </div>
       </div>
     </div>
 
@@ -2334,6 +2397,12 @@
           <input id="org-code" required placeholder="Código (ex: ORG-EDU-07)" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white font-mono uppercase" />
           <input id="org-name" required placeholder="Nome da Entidade" class="sm:col-span-2 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white" />
         </div>
+        <div class="space-y-1">
+          <label for="org-isic-select" class="text-[10.5px] text-cyan-300 font-semibold">Classificação Global ONU ISIC Rev. 4 / GICS (opcional — preenche setor automaticamente)</label>
+          <select id="org-isic-select" onchange="onOrgIsicSelected(this.value)" class="w-full bg-gray-950 border border-cyan-500/35 rounded-lg px-3 py-2 text-white">
+            <option value="">Selecionar seção ISIC (A–U)...</option>
+          </select>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <select id="org-category" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
             <option value="corporate">🏢 Corporativo / Empresa</option>
@@ -3131,8 +3200,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.31"></script>
-  <script src="spatial_webcam.js?v=2027.31"></script>
-  <script src="app.js?v=2027.31"></script>
+  <script src="i18n.js?v=2027.33"></script>
+  <script src="spatial_webcam.js?v=2027.33"></script>
+  <script src="app.js?v=2027.33"></script>
 </body>
 </html>

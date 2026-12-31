@@ -5,6 +5,15 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.33] - 2026-12-31
+
+### Added
+- **Global Sector & Industry Matrix (UN ISIC Rev. 4 + Section C + GICS + Equivalences):** Fully interactive taxonomy backend (`/api/v1/taxonomy/*`: `isic-gics`, `manufacturing-c`, `equivalences`, `export/csv`) and UI embedded in `#view-orgs` with all **21 UN ISIC Rev. 4 sections (A–U)**, **24 Section C Manufacturing divisions (`10–33`)**, **5 Global Standard Equivalences** (`ISIC Rev. 4`, `CNAE 2.3`, `NAICS`, `NACE Rev. 2`, `GICS / ICB`), live search, tier filter, and CWE-1236-safe UTF-8 BOM CSV spreadsheet export (`sections`, `manufacturing`, `all` incl. equivalences).
+- **Operational Incorporation:** Enriched all **12 sector profiles** and every organization record (`GET /organizations/sectors`, `GET /organizations/`) with `isic_codes` & `gics_sector`. Clicking **Customizar** on any ISIC row or clicking any **Section C division card** (`10–33`) jumps straight to `#view-regulatory` with sector, segregated tier, reference profile, and filter pre-populated; clicking **+ Entidade** (or selecting `#org-isic-select` in `#modal-add-org`) auto-fills sector, category, code, and ISIC/GICS classification tag.
+
+### Changed
+- Fixed `#view-orgs` catalog heading `(11 Perfis Prontos)` → `(12 Perfis Prontos)` and updated verified inventory (`227` endpoints, `30` routers, `914` unique PT/EN/ES phrases, `111` passing tests across `32` files).
+
 ## [2027.32] - 2026-12-31
 
 ### Added

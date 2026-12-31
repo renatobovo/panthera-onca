@@ -69,11 +69,17 @@ class OrganizationUpdateRequest(BaseModel):
 
 @router.get("/sectors")
 def list_sector_profiles(current_user: dict = Depends(require_permission("dashboard:read"))):
+    from app.services.isic_gics_taxonomy_service import SECTOR_TO_ISIC
+    enriched = []
+    for key, prof in SECTOR_PROFILES.items():
+        meta = SECTOR_TO_ISIC.get(key, {"isic_codes": "J", "gics_sector": "Tecnologia da Informação"})
+        enriched.append({**prof, "isic_codes": meta["isic_codes"], "gics_sector": meta["gics_sector"]})
     return {
         "categories": list(ENTITY_CATEGORIES.values()),
-        "sectors": list(SECTOR_PROFILES.values()),
+        "sectors": enriched,
         "total_categories": len(ENTITY_CATEGORIES),
-        "total_sectors": len(SECTOR_PROFILES),
+        "total_sectors": len(enriched),
+        "taxonomy_standard": "UN ISIC Rev. 4 + GICS (MSCI / S&P)",
     }
 
 
