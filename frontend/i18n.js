@@ -1217,6 +1217,12 @@ const PANTHERA_PHRASES = {
   '🚨 Conter Ataque em Massa': ['🚨 Contain Mass Attack', '🚨 Contener Ataque Masivo'],
   '↩️ Restaurar Pós-Incidente': ['↩️ Post-Incident Restore', '↩️ Restaurar Post-Incidente'],
   '📣 Disparar Alerta Global': ['📣 Broadcast Global Alert', '📣 Enviar Alerta Global'],
+  'Notificações por Função': ['Role-Based Notifications', 'Notificaciones por Función'],
+  'Acesso direto ao ativo, remediação e agente recomendado': ['Direct access to asset, remediation, and recommended agent', 'Acceso directo al activo, remediación y agente recomendado'],
+  'Todas as Funções': ['All Roles', 'Todas las Funciones'],
+  'Marcar Lidas': ['Mark Read', 'Marcar Leídas'],
+  'Abrir Ativo →': ['Open Asset →', 'Abrir Activo →'],
+  'Abrir Painel →': ['Open Panel →', 'Abrir Panel →'],
 };
 
 const PANTHERA_REGEX_RULES = [

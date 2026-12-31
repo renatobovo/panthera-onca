@@ -7248,7 +7248,26 @@ async function openAssetDossier(assetUid) {
       <div class="text-[10.5px] font-bold text-red-300 uppercase">Guia Priorizado de Remediação & Hardening (${guide.length})</div>
       <div class="space-y-1.5 max-h-64 overflow-y-auto custom-scrollbar">${guideHtml}</div>
     </div>
+
+    <div id="dossier-agents-box" class="space-y-1.5 pt-2 border-t border-gray-800">
+      <div class="text-[10.5px] font-bold text-purple-300 uppercase">🤖 Agentes Especializados Recomendados</div>
+      <div id="dossier-agents-list" class="space-y-1.5 text-[10.5px] text-gray-400">Carregando sugestões...</div>
+    </div>
+
+    <div id="dossier-remote-box" class="space-y-2 pt-2 border-t border-gray-800">
+      <div class="text-[10.5px] font-bold text-cyan-300 uppercase">🔌 Conectar & Remediar Recurso (Cloud / On-Prem)</div>
+      <div class="grid grid-cols-1 gap-1.5 text-[10.5px]">
+        <select id="remote-conn-select" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white"></select>
+        <select id="remote-action-select" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white"></select>
+        <div class="flex gap-1.5">
+          <button type="button" onclick="runRemoteResourceAction('${escapeJsAttr(a.asset_uid)}', true)" class="flex-1 py-1 rounded bg-gray-800 hover:bg-gray-700 text-amber-300 font-bold">🔎 Preview Comando</button>
+          <button type="button" onclick="runRemoteResourceAction('${escapeJsAttr(a.asset_uid)}', false)" class="flex-1 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600 border border-cyan-500/40 text-cyan-200 hover:text-white font-bold">⚡ Executar / Enfileirar</button>
+        </div>
+      </div>
+      <pre id="remote-action-output" class="hidden p-2 rounded-lg bg-black border border-cyan-500/35 font-mono text-[9.5px] text-emerald-300 overflow-x-auto whitespace-pre-wrap"></pre>
+    </div>
   `;
+  loadAssetRecommendationsAndConnectors(a.asset_uid);
 }
 
 async function triggerAssetReconciliation() {
@@ -7702,6 +7721,142 @@ async function applyMapCommand(mode) {
   if (state.selectedAssetUid) openAssetDossier(state.selectedAssetUid);
 }
 
+/* ---------- Role-Based Notifications, Remote Connectors & Agent Recommendations (v2027.41) ---------- */
+function _getReadNotifIds() {
+  try { return new Set(JSON.parse(localStorage.getItem('panthera_read_notifs') || '[]')); } catch { return new Set(); }
+}
+
+function toggleNotifDrawer(open) {
+  const drawer = document.getElementById('notif-drawer');
+  const bd = document.getElementById('notif-drawer-backdrop');
+  if (!drawer || !bd) return;
+  if (open) {
+    drawer.classList.remove('hidden');
+    bd.classList.remove('hidden');
+    loadRoleNotifications();
+  } else {
+    drawer.classList.add('hidden');
+    bd.classList.add('hidden');
+  }
+}
+
+async function loadRoleNotifications() {
+  const role = document.getElementById('notif-role-filter')?.value || 'all';
+  const res = await apiFetch(`/resource-ops/notifications?role=${encodeURIComponent(role)}`);
+  if (!res.ok) return;
+  const d = await res.json();
+  state.roleNotifications = d.notifications || [];
+  const readIds = _getReadNotifIds();
+  const unread = state.roleNotifications.filter(n => !readIds.has(n.id)).length;
+  const badge = document.getElementById('notif-unread-badge');
+  if (badge) {
+    badge.textContent = unread > 99 ? '99+' : String(unread);
+    badge.classList.toggle('hidden', unread === 0);
+  }
+  const list = document.getElementById('notif-drawer-list');
+  if (!list) return;
+  list.innerHTML = state.roleNotifications.map(n => {
+    const isRead = readIds.has(n.id);
+    const sCls = n.severity === 'Critical' ? 'bg-red-500/20 text-red-300' : (n.severity === 'High' ? 'bg-amber-500/20 text-amber-300' : 'bg-cyan-500/20 text-cyan-300');
+    return `
+      <div class="p-3 rounded-xl border ${isRead ? 'bg-gray-950/50 border-gray-800/70 opacity-75' : 'bg-gray-950 border-amber-500/30'} space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${sCls}">${escapeHtml(n.severity)} • ${escapeHtml(n.category)}</span>
+          <span class="text-[9px] font-mono text-gray-500">${escapeHtml(n.recommended_agent || '')}</span>
+        </div>
+        <div class="font-bold text-white leading-snug">${escapeHtml(n.title)}</div>
+        <div class="text-[10.5px] text-gray-400">${escapeHtml(n.summary)}</div>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button type="button" onclick="openNotifTarget('${escapeJsAttr(n.target_tab)}', '${escapeJsAttr(n.asset_uid || '')}', '${escapeJsAttr(n.id)}')" class="px-2 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[10px] font-bold">${n.asset_uid ? 'Abrir Ativo →' : 'Abrir Painel →'}</button>
+          ${n.recommended_agent ? `<button type="button" onclick="runRecommendedAgent('${escapeJsAttr(n.recommended_agent)}')" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 text-[10px] font-bold">🤖 ${escapeHtml(n.recommended_agent)}</button>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('') || '<div class="text-center text-gray-500 py-8">Nenhuma notificação pendente para esta função.</div>';
+}
+
+function markAllNotifsRead() {
+  const ids = (state.roleNotifications || []).map(n => n.id);
+  try { localStorage.setItem('panthera_read_notifs', JSON.stringify(ids)); } catch {}
+  loadRoleNotifications();
+  showToast('Notificações marcadas como lidas.', 'info');
+}
+
+function openNotifTarget(tabId, assetUid, notifId) {
+  const readIds = _getReadNotifIds();
+  if (notifId) {
+    readIds.add(notifId);
+    try { localStorage.setItem('panthera_read_notifs', JSON.stringify(Array.from(readIds))); } catch {}
+  }
+  toggleNotifDrawer(false);
+  if (assetUid) {
+    state.selectedAssetUid = assetUid;
+    switchTab('assets');
+    setTimeout(() => openAssetDossier(assetUid), 180);
+  } else {
+    switchTab(tabId || 'cockpit');
+  }
+}
+
+async function runRecommendedAgent(agentCode) {
+  const res = await apiFetch(`/agents/${encodeURIComponent(agentCode)}/run`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || `Erro ao acionar ${agentCode}.`, 'error');
+  showToast(d.summary || `Agente ${agentCode} executado!`, 'success');
+}
+
+async function loadAssetRecommendationsAndConnectors(assetUid) {
+  const res = await apiFetch(`/resource-ops/assets/${encodeURIComponent(assetUid)}/recommendations`);
+  if (!res.ok) return;
+  const d = await res.json();
+  const agList = document.getElementById('dossier-agents-list');
+  if (agList) {
+    agList.innerHTML = (d.recommended_agents || []).map(ag => `
+      <div class="p-2 rounded-lg bg-gray-950 border border-purple-500/30 flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-mono font-bold text-purple-300 text-[10px]">${escapeHtml(ag.agent_code)}</span>
+            <span class="px-1 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[9px] font-bold">${ag.match_score}% match</span>
+            <span class="font-semibold text-white text-[10.5px]">${escapeHtml(ag.name)}</span>
+          </div>
+          <div class="text-[9.5px] text-gray-400 mt-0.5">${escapeHtml(ag.reason)}</div>
+        </div>
+        <button type="button" onclick="runRecommendedAgent('${escapeJsAttr(ag.agent_code)}')" class="px-2 py-1 rounded bg-purple-600/25 hover:bg-purple-600 border border-purple-500/40 text-purple-200 hover:text-white font-bold text-[9.5px] whitespace-nowrap">Acionar</button>
+      </div>
+    `).join('');
+  }
+  const cSel = document.getElementById('remote-conn-select');
+  if (cSel) {
+    cSel.innerHTML = (d.available_connectors || []).map(c =>
+      `<option value="${escapeHtml(c.key)}" ${c.key === d.default_connector ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.protocol)})</option>`
+    ).join('');
+  }
+  const aSel = document.getElementById('remote-action-select');
+  if (aSel) {
+    aSel.innerHTML = (d.available_actions || []).map(a =>
+      `<option value="${escapeHtml(a.key)}">${escapeHtml(a.label)}</option>`
+    ).join('');
+  }
+}
+
+async function runRemoteResourceAction(assetUid, dryRun) {
+  const connector_key = document.getElementById('remote-conn-select')?.value || 'ssh_ansible';
+  const action_key = document.getElementById('remote-action-select')?.value || 'apply_hardening';
+  const res = await apiFetch(`/resource-ops/assets/${encodeURIComponent(assetUid)}/remote-action`, {
+    method: 'POST',
+    body: JSON.stringify({ connector_key, action_key, dry_run: dryRun }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro na ação remota.', 'error');
+  const out = document.getElementById('remote-action-output');
+  if (out) {
+    out.classList.remove('hidden');
+    out.textContent = `[${d.status}] ${d.message}\n\n${d.blueprint?.command_blueprint || ''}`;
+  }
+  showToast(d.message || 'Comando processado!', d.status === 'queued_for_dual_control' ? 'info' : 'success');
+  if (!dryRun && d.improvement) openAssetDossier(assetUid);
+}
+
 /* ---------- Boot ---------- */
 window.addEventListener('DOMContentLoaded', async () => {
   const langSel = document.getElementById('lang-selector');
@@ -7710,7 +7865,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (tzSel) tzSel.value = window.pantheraLocale.tz;
   applyTranslations();
   await checkHealthAndProfile();
-  await Promise.all([loadDashboardSummary(), loadConnectors(), loadOrgContextSelector()]);
+  await Promise.all([loadDashboardSummary(), loadConnectors(), loadOrgContextSelector(), loadRoleNotifications()]);
   applyTranslations();
   lucide.createIcons();
 });

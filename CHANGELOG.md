@@ -5,6 +5,21 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.41] - 2026-12-31
+
+### Added
+- **Role-Based In-App Notification Center (`#notif-bell-btn` + `#notif-drawer`):**
+  - TopBar bell with live unread badge (`#notif-unread-badge`), slide-over drawer, role filter (`#notif-role-filter`), mark-all-read state, one-click **`Abrir Ativo →`** deep-link straight to the affected asset dossier (`#tab-assets`), and direct **`🤖`** specialized agent launcher across CVEs, incidents, 4-Eyes approvals, pentest findings, and regulatory alerts.
+- **Universal Remote Resource Connectors & Safe Remediation Engine:**
+  - [resource_remediation_service.py](backend/app/services/resource_remediation_service.py) + [resource_ops.py](backend/app/api/v1/resource_ops.py): **`9` remote connectors** (`aws_ssm`, `azure_run`, `gcp_osconfig`, `oci_bastion`, `ibm_alibaba`, `k8s_api`, `ssh_ansible`, `edge_fw`, `ot_ztna`) and **`5` controlled actions** (`apply_hardening`, `isolate_network`, `patch_upgrade`, `rotate_credentials`, `verify_backup`).
+  - Safe provider-native CLI/API command blueprints with preview mode (`dry_run`), zero arbitrary local shell execution, and automatic Tier-0 **Dual-Control 4-Eyes** routing.
+- **Per-Resource Specialized Agent Recommendations:**
+  - `GET /api/v1/resource-ops/assets/{uid}/recommendations` ranks the best specialized agents from the **27 autonomous agents** per asset posture, provider, category, and open risk with one-click `Acionar` triggers inside the asset dossier.
+- **Tests:** [test_resource_ops_v2027_41.py](backend/tests/test_resource_ops_v2027_41.py).
+
+### Changed
+- Verified inventory updated: **`257` endpoints**, **`36` routers**, **`22` views**, **`147/147` HTML handlers**, **`948` unique PT/EN/ES phrases**, **`122` tests** across **`38` files**.
+
 ## [2027.40] - 2026-12-31
 
 ### Added
