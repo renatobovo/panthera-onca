@@ -1724,6 +1724,27 @@
         <p class="text-xs text-gray-400">Ingira JSON/Batch, OASIS SARIF 2.1.0, CycloneDX SBOM, XDR multi-domínio, ITDR, SASE/SSE, STIX 2.1, CTEM, Resiliência ou arquivos CSV</p>
       </div>
 
+      <!-- Guided Institutional Security Lifecycle (Auto-Ingest -> Identify -> Contain -> Remediate) -->
+      <div class="glass-card jaguar-surface rounded-2xl p-5 space-y-4 border border-emerald-500/35 text-xs">
+        <div class="jaguar-coat-strip"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="route" class="w-4 h-4 text-emerald-400"></i> Jornada Guiada: Ingestão Inteligente → Identificação → Contenção → Correção
+            </h3>
+            <p class="text-[11px] text-gray-400">Cole qualquer JSON institucional para detecção automática do formato, classificação CUI/Restricted, verificação de assinatura e ciclo de contenção/correção com trilha SHA-256</p>
+          </div>
+          <span id="guided-progress-badge" class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold font-mono text-[10.5px]">--%</span>
+        </div>
+        <div id="guided-steps-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-800">
+          <button type="button" onclick="runSmartAutoIngest()" class="px-3.5 py-2 bg-cyan-600/30 hover:bg-cyan-600 border border-cyan-500/40 text-cyan-100 font-bold rounded-lg">🧠 Ingerir com Detecção Inteligente</button>
+          <button type="button" onclick="runGuidedContainRemediate(true)" class="px-3.5 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-amber-300 font-semibold rounded-lg">🔎 Simular Ciclo (Dry-Run)</button>
+          <button type="button" onclick="runGuidedContainRemediate(false)" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">🛡️ Identificar, Conter & Abrir Correções</button>
+        </div>
+        <pre id="guided-output" class="hidden p-3 rounded-xl bg-black border border-gray-800 text-[10.5px] text-emerald-300 overflow-x-auto max-h-48 whitespace-pre-wrap"></pre>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 glass-card rounded-2xl p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3110,8 +3131,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.30"></script>
-  <script src="spatial_webcam.js?v=2027.29"></script>
-  <script src="app.js?v=2027.29"></script>
+  <script src="i18n.js?v=2027.31"></script>
+  <script src="spatial_webcam.js?v=2027.31"></script>
+  <script src="app.js?v=2027.31"></script>
 </body>
 </html>

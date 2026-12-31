@@ -4211,6 +4211,7 @@ function _signatureBadgeHtml(status) {
 
 state.ingestSamples = {};
 async function loadIngestTab() {
+  if (typeof loadGuidedChecklist === 'function') loadGuidedChecklist();
   const [fmtRes, histRes] = await Promise.all([
     apiFetch('/ingest/formats'),
     apiFetch('/ingest/history')
@@ -6636,6 +6637,69 @@ async function publishThreatIntelPackage() {
   }
   if (res.ok) showToast(`Pacote STIX 2.1 publicado (sha256:${(d.bundle_sha256 || '').slice(0, 12)})!`, 'success');
   else showToast(d.detail || 'Erro ao publicar pacote.', 'error');
+}
+
+/* ---------- Guided Institutional Security Lifecycle ---------- */
+async function loadGuidedChecklist() {
+  const res = await apiFetch('/guided/checklist');
+  if (!res.ok) return;
+  const d = await res.json();
+  const badge = document.getElementById('guided-progress-badge');
+  if (badge) badge.textContent = `${d.completed_steps}/${d.total_steps} (${d.progress_pct}%)`;
+  const grid = document.getElementById('guided-steps-grid');
+  if (grid) {
+    grid.innerHTML = (d.steps || []).map(s => `
+      <button type="button" onclick="switchTab('${escapeJsAttr(s.tab)}')" class="text-left p-3 rounded-xl bg-gray-950 border ${s.done ? 'border-emerald-500/45' : 'border-amber-500/35'} hover:bg-gray-900 transition space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-white text-[11px]">${s.done ? '✅' : '⏳'} ${s.step}. ${escapeHtml(s.title)}</span>
+          <span class="text-[9.5px] font-mono text-cyan-300">→</span>
+        </div>
+        <div class="text-[10px] font-mono text-gray-400 truncate">${escapeHtml(s.metric)}</div>
+      </button>
+    `).join('');
+  }
+}
+
+async function runSmartAutoIngest() {
+  const raw = document.getElementById('ingest-json-input')?.value || '';
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return showToast('JSON inválido!', 'error'); }
+  const selClass = document.getElementById('ingest-classification')?.value || undefined;
+  const body = {
+    payload: parsed.payload !== undefined ? parsed.payload : parsed,
+    source_vendor: parsed.source_vendor || 'Guided Institutional Import',
+    source_type: parsed.source_type || 'auto',
+    data_classification: selClass || parsed.data_classification || undefined,
+    signature_bundle: parsed.signature_bundle || undefined,
+    auto_correlate: true,
+  };
+  const res = await apiFetch('/guided/auto-ingest', { method: 'POST', body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  const out = document.getElementById('guided-output');
+  if (out) { out.classList.remove('hidden'); out.textContent = JSON.stringify(d, null, 2); }
+  if (res.ok) {
+    showToast(`Detectado [${d.detected_source_type}] e ingerido (${d.ingest_result?.batch_id})!`, 'success');
+    loadIngestTab();
+  } else {
+    showToast(d.detail || 'Erro na ingestão inteligente.', 'error');
+  }
+}
+
+async function runGuidedContainRemediate(dryRun) {
+  const res = await apiFetch('/guided/contain-and-remediate', {
+    method: 'POST',
+    body: JSON.stringify({ dry_run: dryRun, open_tickets: true, harvest_intel: true, tlp: 'TLP:AMBER' }),
+  });
+  const d = await res.json().catch(() => ({}));
+  const out = document.getElementById('guided-output');
+  if (out) { out.classList.remove('hidden'); out.textContent = JSON.stringify(d, null, 2); }
+  if (res.ok) {
+    showToast(d.summary || 'Ciclo concluído!', dryRun ? 'info' : 'success');
+    loadGuidedChecklist();
+    if (!dryRun) loadIngestTab();
+  } else {
+    showToast(d.detail || 'Erro no ciclo guiado.', 'error');
+  }
 }
 
 /* ---------- Boot ---------- */

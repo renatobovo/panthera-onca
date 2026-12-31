@@ -1162,6 +1162,11 @@ const PANTHERA_PHRASES = {
   '⏸ Manual / Pausado': ['⏸ Manual / Paused', '⏸ Manual / Pausado'],
   'Ambientes & Arquiteturas Complexas Protegidas': ['Protected Complex Environments & Architectures', 'Entornos y Arquitecturas Complejas Protegidas'],
   'Ação:': ['Action:', 'Acción:'],
+  'Jornada Guiada: Ingestão Inteligente → Identificação → Contenção → Correção': ['Guided Journey: Smart Ingestion → Identification → Containment → Remediation', 'Jornada Guiada: Ingestión Inteligente → Identificación → Contención → Corrección'],
+  'Cole qualquer JSON institucional para detecção automática do formato, classificação CUI/Restricted, verificação de assinatura e ciclo de contenção/correção com trilha SHA-256': ['Paste any institutional JSON for automatic format detection, CUI/Restricted classification, signature verification, and SHA-256 audited containment/remediation', 'Pegue cualquier JSON institucional para detección automática de formato, clasificación CUI/Restricted, verificación de firma y contención/corrección con auditoría SHA-256'],
+  '🧠 Ingerir com Detecção Inteligente': ['🧠 Smart Auto-Detect Ingest', '🧠 Ingerir con Detección Inteligente'],
+  '🔎 Simular Ciclo (Dry-Run)': ['🔎 Dry-Run Lifecycle', '🔎 Simular Ciclo (Dry-Run)'],
+  '🛡️ Identificar, Conter & Abrir Correções': ['🛡️ Identify, Contain & Remediate', '🛡️ Identificar, Contener y Abrir Correcciones'],
 };
 
 const PANTHERA_REGEX_RULES = [
