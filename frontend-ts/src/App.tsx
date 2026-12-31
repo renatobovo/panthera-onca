@@ -11,6 +11,7 @@ import { AgentsView } from '@/views/AgentsView';
 import { ResilienceVaultView } from '@/views/ResilienceVaultView';
 import { AcademyView } from '@/views/AcademyView';
 import { ReportsView } from '@/views/ReportsView';
+import { RegulatoryView } from '@/views/RegulatoryView';
 import { DomainView } from '@/views/DomainView';
 
 export const App: React.FC = () => {
@@ -32,6 +33,8 @@ export const App: React.FC = () => {
         return <ResilienceVaultView />;
       case 'academy':
         return <AcademyView />;
+      case 'regulatory':
+        return <RegulatoryView />;
       case 'reports':
         return <ReportsView />;
       default:

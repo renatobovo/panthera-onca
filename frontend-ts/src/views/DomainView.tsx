@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiFetch } from '@/api/client';
 import { useApp } from '@/context/AppContext';
+import { ThreatIntelHubCard } from '@/components/ThreatIntelHubCard';
 import { TAB_LABEL_KEY } from '@/i18n/translations';
 import type { TabId } from '@/types/api';
 
@@ -53,6 +54,8 @@ export const DomainView: React.FC<{ tabId: TabId }> = ({ tabId }) => {
           {error}
         </div>
       )}
+
+      {tabId === 'blue' && <ThreatIntelHubCard />}
 
       <div className="glass-panel rounded-2xl p-4 space-y-2 max-h-[65vh] overflow-auto">
         {rows.map((row, idx) => (

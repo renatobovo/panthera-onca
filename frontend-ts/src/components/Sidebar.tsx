@@ -9,6 +9,7 @@ import {
   DatabaseZap,
   DraftingCompass,
   FileSpreadsheet,
+  Globe2,
   GraduationCap,
   Hand,
   LayoutDashboard,
@@ -69,6 +70,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     labelKey: 'navGov',
     items: [
+      { id: 'regulatory', icon: Globe2, color: 'text-cyan-400' },
       { id: 'grc', icon: ClipboardCheck, color: 'text-emerald-400' },
       { id: 'resilience', icon: ShieldCheck, color: 'text-emerald-400' },
       { id: 'academy', icon: GraduationCap, color: 'text-amber-400' },

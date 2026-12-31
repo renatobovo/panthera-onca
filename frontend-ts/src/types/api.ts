@@ -14,6 +14,7 @@ export type TabId =
   | 'archlab'
   | 'ingest'
   | 'connectors'
+  | 'regulatory'
   | 'grc'
   | 'resilience'
   | 'academy'
@@ -47,7 +48,7 @@ export interface Organization {
   id: number;
   org_code: string;
   name: string;
-  entity_category: 'corporate' | 'government' | 'nonprofit' | 'university' | 'school';
+  entity_category: 'corporate' | 'government' | 'nonprofit' | 'university' | 'school' | 'defense_aerospace';
   entity_category_label: string;
   sector_key: string;
   sector_name: string;
@@ -117,6 +118,88 @@ export interface AgentRecord {
   total_findings: number;
   total_actions_executed: number;
   last_summary: string | null;
+}
+
+export interface OperationalTier {
+  key: 'standard' | 'regulated_critical' | 'sovereign_defense';
+  label: string;
+  icon: string;
+  badge_color: string;
+  audience: string;
+  autonomy_ceiling: string;
+  classification_floor: string;
+  air_gap_required: boolean;
+  signed_sbom_required: boolean;
+  dual_approval_btg: boolean;
+  focus: string;
+}
+
+export interface RegulatoryBaseline {
+  baseline_code: string;
+  name: string;
+  authority: string;
+  region: string;
+  operational_tier: 'standard' | 'regulated_critical' | 'sovereign_defense';
+  baseline_version: string;
+  previous_version: string | null;
+  effective_date: string | null;
+  incident_sla: string;
+  delta_summary: string | null;
+  status: string;
+  impact_level: string;
+}
+
+export interface OperationProfile {
+  profile_code: string;
+  operation_name: string;
+  operational_tier: string;
+  tier_label: string;
+  tier_icon: string;
+  regions: string[];
+  sector_key: string;
+  data_classification_floor: string;
+  autonomy_ceiling: string;
+  matched_baselines: string[];
+  notification_slas: Array<{ baseline: string; region: string; sla: string }>;
+  privacy_requirements: string[];
+  recommended_operators: string[];
+  applied_controls_count: number;
+}
+
+export interface AIProviderConfig {
+  provider_code: string;
+  name: string;
+  provider_type: string;
+  default_model: string;
+  credentials_ready: boolean;
+  data_classification_ceiling: 'Public' | 'Internal' | 'CUI' | 'Restricted';
+  redact_pii: boolean;
+  is_air_gapped: boolean;
+  is_default: boolean;
+  last_status: string;
+}
+
+export interface AIInvokeResult {
+  agent_code: string;
+  requested_provider: string;
+  used_provider: string;
+  model: string;
+  data_classification: string;
+  classification_blocked: boolean;
+  fallback_used: boolean;
+  fallback_reason: string | null;
+  pii_redacted_count: number;
+  blocked_by_guardrail: boolean;
+  latency_ms: number;
+  output: string;
+}
+
+export interface ThreatIntelHubSummary {
+  total_iocs: number;
+  blocked_iocs: number;
+  pending_discoveries_count: number;
+  sharing_targets_connected: number;
+  tlp_levels: string[];
 }
 
 export interface SpatialItem {

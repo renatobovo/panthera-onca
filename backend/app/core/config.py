@@ -44,9 +44,10 @@ class Settings(BaseSettings):
     ITSM_WEBHOOK_SECRET: Optional[str] = None
 
     # Rate limiting defaults (requests per minute per client IP on API routes)
-    # Note: for multi-worker/cluster production, replace in-memory buckets with Redis.
+    # Uses Redis automatically when REDIS_URL is configured and reachable; otherwise in-memory.
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_PER_MINUTE: int = 600
+    REDIS_URL: Optional[str] = None
 
     # HTTP payload guard (mitigates OOM DoS on ingestion/API endpoints)
     MAX_REQUEST_BODY_BYTES: int = 10 * 1024 * 1024  # 10 MB
@@ -77,18 +78,25 @@ class Settings(BaseSettings):
             return self.ALLOW_DEMO_MODE
         return self.ENVIRONMENT.lower() != "production"
 
+    def production_readiness_issues(self) -> List[str]:
+        """Return concrete production hardening gaps without ever leaking secret values."""
+        issues: List[str] = []
+        if self.SECRET_KEY == DEFAULT_DEV_SECRET or len(self.SECRET_KEY) < 32:
+            issues.append("SECRET_KEY is default or shorter than 32 characters.")
+        if self.demo_mode_enabled:
+            issues.append("ALLOW_DEMO_MODE is enabled (must be False in production).")
+        if self.DATABASE_URL.startswith("sqlite"):
+            issues.append("DATABASE_URL uses SQLite (use PostgreSQL 16+ with RLS for multi-worker production).")
+        if not os.environ.get("PANTHERA_VAULT_KEY"):
+            issues.append("PANTHERA_VAULT_KEY is unset (recommended dedicated vault key separate from SECRET_KEY).")
+        if not self.REDIS_URL:
+            issues.append("REDIS_URL is unset (using single-worker memory store for rate-limit & JWT revocation).")
+        return issues
+
     def validate_security(self) -> None:
         if self.ENVIRONMENT.lower() == "production":
-            if self.SECRET_KEY == DEFAULT_DEV_SECRET or len(self.SECRET_KEY) < 32:
-                logger.warning(
-                    "SECURITY WARNING: Running in production with a default or short SECRET_KEY! "
-                    "Set a strong random SECRET_KEY (>= 32 chars) via environment variables."
-                )
-            if self.demo_mode_enabled:
-                logger.warning(
-                    "SECURITY WARNING: ALLOW_DEMO_MODE is enabled in production. "
-                    "Disable ALLOW_DEMO_MODE to enforce strict JWT authentication."
-                )
+            for issue in self.production_readiness_issues():
+                logger.warning(f"SECURITY WARNING [production]: {issue}")
 
     model_config = {
         "env_file": ".env",

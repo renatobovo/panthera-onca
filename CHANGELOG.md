@@ -5,6 +5,21 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.28] - 2026-12-31
+
+### Added
+- **Segregated Global Regulatory Engine (`regulatory` view):** 3 operational tiers (`standard`, `regulated_critical`, `sovereign_defense`), 23 global baselines across BR/US/EU/UK/APAC/GLOBAL, evolution timeline, signed JSON baseline pack ingestion, and deterministic CISO operation customizer.
+- **Defense & Aerospace Readiness (`v2027.24`):** `defense_aerospace` sector profile (CMMC 2.0, NIST SP 800-171, DO-326A/DO-356A, AS9100D, ITAR/EAR checklist), air-gapped CUI blueprint, and transparent compliance disclaimer.
+- **Air-Gapped Offline Frontend:** Vendored Tailwind (`3.4.17`), Lucide (`0.460.0`), and Chart.js (`4.4.4`) with SHA-256 / SRI SHA-384 manifest, strict CSP `'self'`, and opt-in-only external MediaPipe loading.
+- **Data Classification & SBOM Signature Verification:** ABAC labeling (`Public`/`Internal`/`CUI`/`Restricted`) with masking in ingestion history, plus real cryptographic verification (`Ed25519`, `ECDSA/Cosign`, `RSA-PSS`, `HMAC-SHA256`) forcing `Blocked` CI/CD gates on invalid signatures.
+- **Universal Provider-Agnostic AI Runtime & 26 Autonomous Agents:** 8 ready AI provider profiles (BYOK Fernet vault, `CUI/Restricted` ceiling gate, PII redaction, automatic fallback to `AI-LOCAL`) and 4 new agents (`AGT-REG-01`, `AGT-SBOM-01`, `AGT-CUI-01`, `AGT-HUNT-01`).
+- **Bidirectional Threat Intelligence Hub (`STIX 2.1`, `MISP`, `TAXII 2.1`, `CSV`):** Automated discovery harvesting from ITDR, Incidents, CTEM/CISA-KEV, Pentest, and tampered SBOMs with TLP 2.0 markings and SSRF-guarded publishing.
+- **Enterprise Production Hardening:** Optional distributed Redis backend (`REDIS_URL`) for JWT `jti` revocation and rate limiting, PostgreSQL 16+ multi-tenant Row-Level Security & append-only audit trigger script (`infra/postgres/rls_multi_tenant.sql`), and production readiness checks in `/health`.
+- **Full `frontend-ts/` Architectural Parity:** Added `RegulatoryView.tsx`, `ThreatIntelHubCard.tsx`, AI Runtime Hub in `AgentsView.tsx`, 21/21 tabs, and strict `'self'` CSP.
+
+### Security
+- Hardened `vault.py` against path traversal and timing comparisons; added SSRF metadata/private IP blocking in `validators.py`; hardened CSV neutralization (`CWE-1236`) for leading whitespace & `|`; added ES-ES & tampering patterns to `ai_guardrails_service.py`; added lock & `hmac.compare_digest` in `sod_service.py`.
+
 ## [1.0.0] - 2026-12-31
 
 ### Added

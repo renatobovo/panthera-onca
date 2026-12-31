@@ -1,56 +1,29 @@
 import datetime
-import threading
 import time
 import uuid
 from typing import Any, Dict, Optional, Union
 from jose import jwt, JWTError
 from passlib.context import CryptContext
 from app.core.config import settings
+from app.core.redis_store import distributed_store
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-# Thread-safe in-memory JWT jti denylist with expiry eviction.
-# For multi-worker/cluster production, back this with Redis SETEX.
-_revoked_jtis: Dict[str, float] = {}
-_revoked_lock = threading.Lock()
-
-
-def _evict_expired_jtis(now_ts: float) -> None:
-    if len(_revoked_jtis) > 4096 or (len(_revoked_jtis) > 64):
-        expired = [k for k, exp_ts in _revoked_jtis.items() if exp_ts <= now_ts]
-        for k in expired:
-            _revoked_jtis.pop(k, None)
 
 
 def revoke_jti(jti: Optional[str], exp_ts: Optional[float] = None) -> None:
     if not jti:
         return
     now_ts = time.time()
-    ttl_end = float(exp_ts) if exp_ts and float(exp_ts) > now_ts else (now_ts + settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60)
-    with _revoked_lock:
-        _revoked_jtis[str(jti)] = ttl_end
-        _evict_expired_jtis(now_ts)
+    ttl = int(float(exp_ts) - now_ts) if exp_ts and float(exp_ts) > now_ts else settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    distributed_store.revoke_jti(jti, ttl)
 
 
 def is_jti_revoked(jti: Optional[str]) -> bool:
-    if not jti:
-        return False
-    now_ts = time.time()
-    with _revoked_lock:
-        exp_ts = _revoked_jtis.get(str(jti))
-        if exp_ts is None:
-            return False
-        if exp_ts <= now_ts:
-            _revoked_jtis.pop(str(jti), None)
-            return False
-        return True
+    return distributed_store.is_jti_revoked(jti)
 
 
 def revoked_jti_count() -> int:
-    now_ts = time.time()
-    with _revoked_lock:
-        _evict_expired_jtis(now_ts)
-        return len(_revoked_jtis)
+    return distributed_store.revoked_jti_count()
 
 
 def utc_now() -> datetime.datetime:

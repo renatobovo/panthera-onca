@@ -13,6 +13,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.database import SessionLocal, ensure_performance_indexes
 from app.core.cache import response_cache
+from app.core.redis_store import distributed_store
 from app.core.security import decode_token
 from app.initial_data import init_db
 from app.api.v1.router import api_v1_router
@@ -31,6 +32,7 @@ _rate_buckets = defaultdict(deque)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Initializing Panthera onca Security Engine & Database...")
+    distributed_store.configure(settings.REDIS_URL)
     from app.core.database import Base, engine
     Base.metadata.create_all(bind=engine)
     ensure_performance_indexes()
@@ -92,25 +94,16 @@ async def security_and_observability_middleware(request: Request, call_next):
         except ValueError:
             pass
 
-    # Optional lightweight rate limiting for API endpoints
+    # Distributed (Redis) or single-worker in-memory API rate limiting
     if settings.RATE_LIMIT_ENABLED and request.url.path.startswith("/api/"):
         client_ip = request.client.host if request.client else "unknown"
-        now = time.time()
-        window_start = now - 60.0
-        bucket = _rate_buckets[client_ip]
-        while bucket and bucket[0] < window_start:
-            bucket.popleft()
-        if len(bucket) >= settings.RATE_LIMIT_PER_MINUTE:
+        allowed, _ = distributed_store.check_rate_limit(client_ip, settings.RATE_LIMIT_PER_MINUTE)
+        if not allowed:
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 content={"detail": "Rate limit exceeded. Please try again shortly."},
                 headers={"Retry-After": "60", "X-Request-ID": request_id},
             )
-        if len(_rate_buckets) > 4096:
-            stale_ips = [ip for ip, b in _rate_buckets.items() if not b or b[-1] < window_start]
-            for ip in stale_ips:
-                _rate_buckets.pop(ip, None)
-        bucket.append(now)
 
     response = await call_next(request)
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
@@ -218,6 +211,9 @@ def health_check():
         "edition": "2027",
         "mode": settings.ENVIRONMENT,
         "demo_mode": settings.demo_mode_enabled,
+        "state_backend": distributed_store.backend_mode,
+        "air_gapped_frontend": True,
+        "production_readiness_issues_count": len(settings.production_readiness_issues()),
     }
 
 

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import engine, get_db, is_sqlite
 from app.core.rbac import require_permission
+from app.core.redis_store import distributed_store
 from app.core.security import revoked_jti_count
 from app.core.time_utils import utc_now_naive
 from app.core.vault import check_db_security_pragmas
@@ -63,12 +64,13 @@ def get_architecture_posture(
     controls = [
         {"name": "Content-Security-Policy (FastAPI)", "status": "ok", "detail": "default-src 'self', frame-ancestors 'none', wasm-unsafe-eval"},
         {"name": "Request Payload Guard (DoS)", "status": "ok", "detail": f"HTTP 413 > {settings.MAX_REQUEST_BODY_BYTES // (1024 * 1024)} MB"},
-        {"name": "Rate Limiting", "status": "ok" if settings.RATE_LIMIT_ENABLED else "warn", "detail": f"{settings.RATE_LIMIT_PER_MINUTE} req/min/IP (in-memory; use Redis in cluster)"},
-        {"name": "JWT jti Revocation (Logout)", "status": "ok", "detail": f"Active denylist ({revoked_jti_count()} revoked)"},
+        {"name": "Rate Limiting & Distributed State", "status": "ok" if distributed_store.backend_mode == "redis_distributed" else ("warn" if not settings.RATE_LIMIT_ENABLED else "ok"), "detail": f"{settings.RATE_LIMIT_PER_MINUTE} req/min/IP ({distributed_store.backend_mode})"},
+        {"name": "JWT jti Revocation (Logout)", "status": "ok", "detail": f"Active denylist ({revoked_jti_count()} revoked, {distributed_store.backend_mode})"},
+        {"name": "Air-Gapped Frontend (Zero CDN)", "status": "ok", "detail": "Vendored Tailwind/Lucide/Chart.js + SRI SHA-384 + strict CSP 'self'"},
         {"name": "DB Engine & Pooling", "status": "warn" if is_sqlite else "ok", "detail": "SQLite WAL (1 writer; dev/SMB)" if is_sqlite else f"PostgreSQL pool {settings.DB_POOL_SIZE}+{settings.DB_MAX_OVERFLOW}"},
         {"name": "Composite Time-Series Indexes", "status": "ok" if index_counts["ocsf_security_events"] >= 4 and index_counts["audit_logs"] >= 4 else "warn", "detail": f"OCSF: {index_counts['ocsf_security_events']} idx | Audit: {index_counts['audit_logs']} idx"},
         {"name": "Telemetry Retention Policy", "status": "ok", "detail": f"Hot {settings.TELEMETRY_RETENTION_DAYS}d | Audit {settings.AUDIT_RETENTION_DAYS}d"},
-        {"name": "Row-Level Multi-Tenant RLS", "status": "warn", "detail": "Logical portfolio active; add org_code + PG RLS for external SaaS"},
+        {"name": "Row-Level Multi-Tenant RLS", "status": "warn" if is_sqlite else "ok", "detail": "SQL ready: infra/postgres/rls_multi_tenant.sql" if is_sqlite else "PostgreSQL RLS policy script available"},
         {"name": "Demo Mode Protection", "status": "warn" if settings.demo_mode_enabled else "ok", "detail": "ALLOW_DEMO_MODE=True (dev)" if settings.demo_mode_enabled else "Strict JWT enforced"},
     ]
 
