@@ -1,189 +1,138 @@
-# 🐾 Panthera onca — Cybersecurity Mesh Operating Platform
+<div align="center">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-blue.svg)](backend/requirements.txt)
+<img src="frontend/assets/panthera-logo.jpg" alt="Panthera onca Logo" width="120" style="border-radius: 20px;" />
+
+# Panthera onca — Cybersecurity Mesh Operating Platform
+
+**Unified Cyber Defense Cockpit · CSMA 2027 Control Plane · Multi-Company & Cross-Sector · Hybrid XR Spatial SOC**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9+-3776AB.svg)](backend/requirements.txt)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/pytest-51%20passed-10B981.svg)](backend/tests/)
-[![SemVer](https://img.shields.io/badge/version-v1.0.0-purple.svg)](CHANGELOG.md)
+[![Tests](https://img.shields.io/badge/pytest-81%20passed-10B981.svg)](backend/tests/)
+[![i18n](https://img.shields.io/badge/i18n-EN%20%7C%20PT--BR%20%7C%20ES--ES-06B6D4.svg)](frontend/i18n.js)
+[![Spatial XR](https://img.shields.io/badge/XR-MediaPipe%2021--Landmarks-8B5CF6.svg)](frontend/spatial_webcam.js)
 
-> **Cockpit Unificado de Cibersegurança & CSMA Control Plane**
-> Conecta governança executiva (CISO/GRC), auditoria independente (SoD), Blue Team/XDR/ITDR, Red Team/CTEM, Arquitetura (Zero Trust, SASE/SSE, DevSecOps, AI Guardrails, PQC), Cultura & Resiliência, disparo para pares e integração ITSM em uma única plataforma extensível e open-source.
+[**🇺🇸 English**](README.md) · [**🇧🇷 Português**](README.pt-BR.md) · [**🇪🇸 Español**](README.es-ES.md)
+
+</div>
 
 ---
 
-## 🌟 Visão Geral & Os 9 Critérios Atendidos
+## Executive Overview
 
-| Grupo | Critério | Recursos Implementados |
+**Panthera onca** replaces disconnected security silos with a single, interoperable, **open-source (MIT)** operating platform inspired by the **Pantanal jaguar (*Panthera onca*)** — agile, perceptive, and resilient.
+
+Built for **corporations, government agencies, nonprofits/NGOs, universities, and K-12 schools**, it unifies executive governance, **18 autonomous AI agents**, real-time threat detection and response, DevSecOps code auto-fix, **multi-company portfolio management**, **universal cloud discovery**, **immutable encrypted backups with Break-the-Glass**, an **interactive LMS Academy**, and a **Hybrid XR Spatial Operations Room** with **100% local webcam hand tracking**.
+
+> **Zero Vendor Lock-In · Self-Hosted · 19 Specialized Views · 133+ API Endpoints · 33 Exportable Reports**
+
+---
+
+## Key Capabilities & Modules
+
+| Area | Highlights |
+| :--- | :--- |
+| **Multi-Company Portfolio & Sector Specialization** | Manage **multiple organizations in one environment** across **5 adopter categories** (*Corporate, Government, Nonprofits/NGOs, Universities, K-12 Schools*) and **11 sector packs** (*Finance, Healthcare, Retail, Industrial/OT, Tech/SaaS, Telecom, Logistics/Agro, Government, Nonprofits, Universities, K-12*). One-click **Specialize** provisions real GRC controls, risks, and CTEM assets (e.g., *PCI-DSS 4.0 / BACEN 4.893*, *HIPAA*, *IEC 62443*, *PPSI/SGD*, *CIS IG1*, *eduGAIN/RNP*, *LGPD Art. 14*), plus tailored **90-day adoption roadmaps**. |
+| **8-Domain Complete Ops Visibility** | Live end-to-end health matrix covering *SOC/XDR*, *CTEM/Red Team*, *Identity/Zero Trust/ITDR*, *SASE/DevSecOps/PQC*, *GRC/LGPD/SoD*, *18 AI Agents & ITSM*, *Resilience/Vault/DR*, and *Panthera Academy* — alongside SHA-256 chain status, online connectors, OCSF volume, and SoD conflict count. |
+| **Spatial Operations Room (Hybrid XR)** | Direct-manipulation command wall: drag, pinch-to-scale, stack, flick-dismiss, and restore live floating windows (*Incidents, CVEs, ITDR, Mesh, GRC, Ethical Pre-Risk*). Features **local MediaPipe 21-landmark two-hand webcam tracking** (index cursor, quick air-pinch to select items & click **theme-based real action buttons**, two-hand pinch scaling, horizontal swipe timeline scrubbing, fist play/pause), **Gorilla Arm fatigue monitor**, ambient noise filter, voice commands, and precision keyboard shortcuts. |
+| **Interactive 360° CSMA Topology Map** | Animated orbital SVG mesh with pan, zoom, draggable nodes, sonar rings, radar sweep, live data-packet flow, traffic volume telemetry, and inline connector creation/removal across all **4 CSMA layers**. |
+| **18 Autonomous Agents & Dev Auto-Fix Studio** | **8 Security Agents** (*GRC/LGPD, Blue/SOAR, ITDR/CAEP, Red/CTEM, SASE, DevSecOps, AI/PQC, Resilience/SoD*), **6 ITSM Agents** by IT function (*Service Desk, IAM, Infra/SRE, Net/SASE, Change/CAB, SLA Guardian*), and **4 Developer Agents** with a **live SAST/OWASP Auto-Fix Studio** (*Python, JS/TS, Dockerfile* with chained patches and `unified_diff`). |
+| **Panthera AI Copilot** | Natural-language assistant with **prompt-injection guardrails**, live telemetry queries, 18-agent orchestration, separated Academy/Resilience intents, and portfolio awareness in **EN-US, PT-BR, and ES-ES**. |
+| **Universal Cloud & Infra Discovery** | **14 discovery profiles** (*AWS, Azure, GCP, OCI, IBM Cloud, Alibaba Cloud, Kubernetes, Docker/OpenShift, VMware vSphere, Proxmox/KVM, On-Prem/AD, Edge/Firewall, SaaS/IdP, Databases*) + **3-Step Connector Onboarding Wizard** with **12 ready templates** and live OCSF v1.2 mapping. |
+| **Resilience, Vault & Break-the-Glass** *(Dedicated Tab)* | Hardened SQLite (`WAL`, `synchronous=FULL`, `foreign_keys=ON`, `secure_delete=ON`, `0o600` file perms), atomic **Fernet (AES-128-CBC + HMAC-SHA256) immutable backups** with 1-bit tamper verification, audited **Break-the-Glass** emergency sessions (TTL, mandatory justification, one-time SHA-256 token, executive alert), **Panic Lockdown** kill-switch, and DR/ransomware drills (`RTO/RPO`). |
+| **Panthera Academy LMS** *(Dedicated Tab)* | **10 interactive courses** (*6 Modern Security Concepts + 4 Role Playbooks*), in-app course player, server-graded quizzes, downloadable printable PDF certificates (`CERT-PO-*`), plus **phishing & awareness campaigns**. |
+| **ITSM Auto-Tickets & Stakeholder Dispatch** | Bidirectional integration (*ServiceNow, Jira SM, GLPI*, HMAC-SHA256 webhook), **automatic ticket generation** with **suggested resolution playbooks & CLI snippets**, and multi-channel peer dispatch (*Email, Teams, Slack, PagerDuty, Webhook*). |
+| **Unified Reports Center (33 Reports)** | Export every module in **CSV** (UTF-8 BOM + **CWE-1236 formula neutralization**), **JSON**, **Markdown**, and **printable HTML/PDF**, respecting RBAC permissions — plus ready CSV ingestion templates. |
+| **Executive Presentation Mode** | Built-in **6-slide interactive showcase deck** with live KPIs, keyboard navigation (`←`/`→`/`ESC`), direct module jumps, and an **8-industry value selector**. |
+| **Full i18n, Timezones & Motion Design** | Lossless **PT-BR / EN-US / ES-ES** localization, dynamic `Intl.DateTimeFormat` timezone rendering, and a functional UX motion system honoring `prefers-reduced-motion`. |
+
+---
+
+## Coverage of the 9 Core Cybersecurity Criteria
+
+| Pillar | Criterion | Implemented Controls |
 | :--- | :--- | :--- |
-| **1. Arquiteturas Fundamentais** | **Zero Trust** | Políticas contínuas, avaliador de acesso, Passkeys FIDO2 e confiança de dispositivo |
-| | **CSMA** | Malha de conectores, Identity Fabric (CAEP/SSF), barramento OCSF v1.2 e compilador OPA/Rego |
-| **2. Modelos Operacionais & Nuvem** | **SASE & SSE** | Políticas e telemetria para **SD-WAN, FWaaS, SWG, CASB e ZTNA** |
-| | **DevSecOps & Shift-Left** | Runs de **SAST, SCA/SBOM, Container, IaC e Secrets** + parsers **SARIF 2.1.0** e **CycloneDX SBOM** |
-| **3. Gestão Proativa & Resposta** | **CTEM** | Ciclo completo de **5 etapas** (`Scoping → Discovery → Prioritization → Validation → Mobilization`), CISA KEV + EPSS e MITRE ATT&CK v20 |
-| | **XDR** | Ingestão multi-domínio (`Endpoint`, `Network`, `Server`, `Cloud`, `Identity`) com **correlação automática** e SOAR |
-| | **ITDR** | Proteção de identidades humanas e de máquina (`API Key`, `Service Account`, `Bot`, `AI Agent`) com resposta CAEP |
-| **4. Governança & Fator Humano** | **Frameworks + LGPD** | **NIST CSF 2.0**, **ISO/IEC 27001:2022**, **NIS2 / DORA**, **LGPD (Lei 13.709/2018)** e Risk Register |
-| | **Cultura & Resiliência** | Campanhas de conscientização/phishing, testes de **backups imutáveis**, air-gap, simulados de ransomware e DR (RTO/RPO) |
-
-Recursos transversais de plataforma:
-- **Gestão de Usuários, Regras & Segregação de Funções (SoD):** 8 papéis segregados + matriz `SOD-01..06` e bloqueio contra força bruta (`423 Locked`).
-- **Rastreabilidade com Integridade Criptográfica:** cadeia de hash **SHA-256** (`previous_hash` → `event_hash`) verificável via `/api/v1/audit/verify-integrity`.
-- **Multi-Language & Time-Zone:** `PT-BR`, `EN-US` e `ES-ES` com formatação global via `Intl.DateTimeFormat`.
-- **ITSM & Disparo para Pares:** integração bidirecional (**ServiceNow, Jira SM, GLPI**, webhook HMAC-SHA256) e disparos via Email, Teams, Slack, PagerDuty e Webhook.
-- **Dashboards por Função:** 6 lentes executivas/operacionais com gráficos Chart.js (Radar, Barras e Doughnut).
+| **1. Foundational Architectures** | **Zero Trust** | Continuous access evaluator, FIDO2 Passkeys, device trust posture & least privilege |
+| | **CSMA** | Identity Fabric (CAEP/SSF), OCSF v1.2 bus, OPA/Rego compiler & 360° mesh topology |
+| **2. Cloud & Operating Models** | **SASE & SSE** | Policies & telemetry for **SD-WAN, FWaaS, SWG, CASB, and ZTNA** |
+| | **DevSecOps / Shift-Left** | **SAST, SCA/SBOM, Container, IaC & Secrets** + **SARIF 2.1.0**, **CycloneDX SBOM** & Auto-Fix Studio |
+| **3. Proactive Risk & Response** | **CTEM (5 Stages)** | `Scoping → Discovery → Prioritization → Validation → Mobilization`, CISA KEV + EPSS, BAS & MITRE ATT&CK v20 |
+| | **XDR & SOAR** | Cross-domain ingestion (`Endpoint, Network, Server, Cloud, Identity`) & automated containment playbooks |
+| | **ITDR** | Human & non-human identity defense (`API Key, Service Account, Bot, AI Agent`) with CAEP revocation |
+| **4. Governance & Human Factor** | **Frameworks + LGPD** | **NIST CSF 2.0**, **ISO/IEC 27001:2022**, **NIS2 / DORA**, **LGPD**, **Risk Register**, **8-Role SoD** & **SHA-256 Audit Chain** |
+| | **Culture & Resilience** | **Panthera Academy** (10 courses + certs), phishing simulations, immutable Fernet backups, Break-the-Glass & DR drills |
 
 ---
 
-## 🚀 Instalação e Uso Rápido
+## Quick Start
 
-### Opção 1: Execução Local (Backend + Frontend unificados em uma porta)
+### Option 1 — Local (Unified FastAPI + SPA on one port)
 
 ```bash
-git clone https://github.com/<seu-usuario>/panthera-onca.git
+git clone https://github.com/renatobovo/panthera-onca.git
 cd panthera-onca/backend
 
 python3 -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Acesse no navegador:
-- **Cockpit Web:** http://127.0.0.1:8000
-- **API Docs (Swagger):** http://127.0.0.1:8000/docs
-- **Healthcheck:** http://127.0.0.1:8000/health
+- **Cockpit Web:** `http://127.0.0.1:8000`
+- **API Docs (Swagger):** `http://127.0.0.1:8000/docs`
+- **Healthcheck:** `http://127.0.0.1:8000/health`
+- **Default dev login:** `admin` / `PantheraSec2027!` *(demo mode is enabled only when `ALLOW_DEMO_MODE=True`)*
 
-### Opção 2: Via Docker Compose (Produção)
+### Option 2 — Docker Compose
 
 ```bash
 cp .env.example .env
-# Edite .env definindo SECRET_KEY e ITSM_WEBHOOK_SECRET fortes (>= 32 chars)
-# e ALLOW_DEMO_MODE=False, ENVIRONMENT=production, DEBUG=False
+# Set strong SECRET_KEY & ITSM_WEBHOOK_SECRET (>= 32 chars)
+# Set ALLOW_DEMO_MODE=False, ENVIRONMENT=production, DEBUG=False
 
 docker compose up -d --build
 # Frontend (Nginx): http://127.0.0.1:3000
 # Backend API:      http://127.0.0.1:8000/docs
 ```
 
----
-
-## 💡 Exemplos Práticos de Uso (API)
-
-### 1. Ingestão XDR com Correlação Automática Cross-Domain
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/ingest/telemetry \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <SEU_JWT>" \
-  -d '{
-    "source_type": "xdr",
-    "source_vendor": "CrowdStrike + Cloudflare",
-    "auto_correlate": true,
-    "payload": [
-      {"source_tool": "CrowdStrike EDR", "domain": "Endpoint", "actor_principal": "svc_app", "target_resource": "API-01", "severity_id": 4},
-      {"source_tool": "Cloudflare WAF", "domain": "Network", "actor_principal": "svc_app", "target_resource": "API-01", "severity_id": 4}
-    ]
-  }'
-```
-
-### 2. Ingestão de Relatório SARIF 2.1.0 (CI/CD Shift-Left)
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/ingest/telemetry \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <SEU_JWT>" \
-  -d '{
-    "source_type": "sarif",
-    "source_vendor": "Semgrep CI",
-    "payload": {
-      "repository": "org/payments-api",
-      "pipeline_stage": "SAST",
-      "runs": [{"tool": {"driver": {"name": "Semgrep"}}, "results": [{"level": "error", "properties": {"security-severity": "9.2"}}]}]
-    }
-  }'
-```
-
-### 3. Matriz de Atendimento aos 9 Critérios & Integridade da Auditoria
-```bash
-curl http://127.0.0.1:8000/api/v1/dashboard/pillars-compliance
-curl http://127.0.0.1:8000/api/v1/audit/verify-integrity
-```
-
----
-
-## 🔑 Credenciais Padrão de Desenvolvimento
-
-> **Atenção:** apenas para ambiente local de demonstração. Troque todas as senhas e desative `ALLOW_DEMO_MODE` antes de publicar em produção.
-
-Senha padrão local: `PantheraSec2027!`
-
-| Usuário | Papel (RBAC / SoD) | Escopo Principal |
-| :--- | :--- | :--- |
-| `admin` | `admin` | Administração global de IAM, conectores e configurações |
-| `ciso_lead` | `ciso_grc` | GRC, Riscos, LGPD, Cultura, Resiliência, Briefings |
-| `auditor_lead` | `grc_auditor` | Auditoria independente (somente leitura + cadeia SHA-256) |
-| `blue_team_lead` | `blue_team_soc` | XDR, Incidentes, SOAR, ITDR, Regras Sigma, IoCs |
-| `red_team_lead` | `red_team_offensive` | Pentest, CTEM, KEV/EPSS, MITRE v20, STRIDE, DevSecOps |
-| `sec_architect` | `security_architect` | Zero Trust, SASE/SSE, AI Guardrails, PQC, OPA/CSMA |
-| `it_ops_peer` | `it_ops_peer` | Pares de TI/Negócio (acompanhamento de tickets ITSM) |
-
----
-
-## 🧪 Testes & Qualidade
+### Automated Tests
 
 ```bash
 cd backend
-.venv/bin/python -m pytest -v
-# 51 passed (executa em banco SQLite temporário isolado via conftest.py)
-```
-
-Linters/formatadores configurados em [pyproject.toml](pyproject.toml) (Ruff) e automação de CI em [.github/workflows/ci.yml](.github/workflows/ci.yml).
-
----
-
-## 📂 Estrutura do Projeto
-
-```text
-panthera-onca/
-├── .github/
-│   ├── workflows/ci.yml           # CI: pytest, ruff, bandit & validação JS
-│   ├── ISSUE_TEMPLATE/            # Templates de Bug Report & Feature Request
-│   └── PULL_REQUEST_TEMPLATE.md   # Checklist padrão de PR
-├── backend/
-│   ├── app/
-│   │   ├── api/v1/                # Routers (auth, admin, dashboard, grc, defensive, offensive, architecture, connectors, csma, ingest, pillars, dispatch, itsm, audit)
-│   │   ├── core/                  # config, database, security, rbac, time_utils, validators
-│   │   ├── models/                # SQLAlchemy models
-│   │   ├── schemas/               # Pydantic v2 schemas
-│   │   ├── services/              # Lógica de negócio (SoD, ingestão/correlação, readiness, AI guardrails, PQC, MITRE, EPSS/KEV)
-│   │   ├── initial_data.py        # Seeder idempotente e migração leve de colunas
-│   │   └── main.py                # FastAPI app, middlewares de segurança & auditoria hash-chain
-│   ├── tests/                     # 51 testes unitários e de integração isolados
-│   ├── conftest.py
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── index.html                 # SPA (14 abas, modais CRUD, 6 lentes executivas)
-│   ├── i18n.js                    # Traduções PT-BR / EN-US / ES-ES + Time-Zone
-│   ├── app.js                     # Integração API, gráficos Chart.js & sanitização XSS
-│   ├── nginx.conf                 # Reverse proxy + CSP + security headers
-│   └── Dockerfile
-├── docker-compose.yml
-├── pyproject.toml                 # Configuração Ruff & Pytest
-├── .env.example
-├── .gitignore
-├── LICENSE                        # Licença MIT
-├── THIRD_PARTY_NOTICES.md         # Auditoria de licenças de terceiros
-├── SECURITY.md                    # Política de divulgação responsável & controles
-├── CONTRIBUTING.md                # Guia de contribuição
-├── CODE_OF_CONDUCT.md             # Contributor Covenant v2.1
-├── CHANGELOG.md                   # Histórico SemVer
-└── README.md
+.venv/bin/python -m pytest -q
+# Result: 81 passed (100%)
 ```
 
 ---
 
-## 📄 Licença & Governança
+## Security & Production Readiness (Transparent Notes)
 
-- **Licença:** [MIT License](LICENSE) — compatível com todas as dependências listadas em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-- **Segurança:** consulte [SECURITY.md](SECURITY.md) para reporte privado de vulnerabilidades.
-- **Contribuições:** leia [CONTRIBUTING.md](CONTRIBUTING.md) e [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+No security platform is "100% inviolable." Panthera onca applies **defense-in-depth** locally (JWT/Passkey RBAC, 8-role SoD, brute-force lockout, rate limiting, `COOP`/`CORP`/`nosniff`/`DENY` headers, `Permissions-Policy: camera=(self), microphone=(self), geolocation=()`, CWE-1236 CSV sanitization, SHA-256 audit chain, hardened SQLite, Fernet AES immutable backups, Break-the-Glass & Panic Lockdown).
+
+For **enterprise / multi-tenant SaaS production**, enforce:
+1. `ALLOW_DEMO_MODE=False`, `ENVIRONMENT=production`, `DEBUG=False`, and secrets stored in a KMS/HSM.
+2. Managed **PostgreSQL** with **Row-Level Security (RLS)** per `org_code` for strict tenant isolation.
+3. **TLS 1.3** termination, real corporate IdP SSO/MFA (**Entra ID / Keycloak / eduGAIN**), external **WORM object-lock backups**, and continuous forwarding to an external SIEM.
+
+---
+
+## Project Documentation & Governance
+
+- [README (Português — PT-BR)](README.pt-BR.md)
+- [README (Español — ES-ES)](README.es-ES.md)
+- [Security Policy (SECURITY.md)](SECURITY.md)
+- [Contributing Guide (CONTRIBUTING.md)](CONTRIBUTING.md)
+- [Code of Conduct (CODE_OF_CONDUCT.md)](CODE_OF_CONDUCT.md)
+- [Changelog (CHANGELOG.md)](CHANGELOG.md)
+- [Third-Party Notices (THIRD_PARTY_NOTICES.md)](THIRD_PARTY_NOTICES.md)
+- [MIT License (LICENSE)](LICENSE)
+
+---
+
+<div align="center">
+
+**Built with agility, precision, and openness — Licensed under [MIT](LICENSE).**
+
+</div>
