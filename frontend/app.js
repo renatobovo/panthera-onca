@@ -293,7 +293,7 @@ function switchTab(tabId) {
   if (tabId === 'csma') loadCSMATab();
   if (tabId === 'regulatory') loadRegulatoryTab();
   if (tabId === 'grc') loadGRCTab();
-  if (tabId === 'blue') loadDefensiveTab();
+  if (tabId === 'blue') { loadDefensiveTab(); loadWarRoomStatus(); }
   if (tabId === 'red') { loadOffensiveTab(); loadAttackPaths(); }
   if (tabId === 'arch') loadArchitectureTab();
   if (tabId === 'archlab') loadArchLabTab();
@@ -7311,63 +7311,211 @@ async function exportReconciledAssetsCsv() {
   showToast('Inventário reconciliado & hardening exportado (.csv)!', 'success');
 }
 
-/* ---------- Global Interactive Asset Map (100% Air-Gapped SVG, v2027.38) ---------- */
+/* ---------- Global Interactive Asset Map (100% Air-Gapped SVG + Rich Hover + Grid Mode, v2027.39) ---------- */
 const WORLD_CONTINENTS_SVG = `
-  <path d="M95,70 L210,55 L275,90 L285,130 L250,155 L220,175 L205,215 L180,225 L155,195 L130,185 L110,145 L80,120 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
-  <path d="M235,235 L295,245 L335,285 L345,335 L315,390 L280,425 L265,400 L260,340 L230,295 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
-  <path d="M315,35 L395,25 L410,60 L355,75 L320,62 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
-  <path d="M460,80 L555,70 L585,110 L570,140 L510,145 L465,130 L455,105 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
-  <path d="M460,158 L545,155 L585,205 L595,260 L565,335 L525,365 L495,320 L485,260 L455,220 L450,185 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
-  <path d="M575,65 L765,55 L885,95 L875,155 L830,195 L790,235 L735,245 L695,225 L645,215 L605,195 L575,145 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
-  <path d="M785,295 L880,290 L915,335 L895,385 L830,388 L790,355 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+  <defs>
+    <radialGradient id="oceanGlow" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#0e2038" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#050b16" stop-opacity="1"/>
+    </radialGradient>
+    <filter id="nodeGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <g fill="#12243c" stroke="#22456e" stroke-width="0.9">
+    <!-- North & Central America -->
+    <path d="M58,84 C88,60 155,44 218,56 C248,62 288,78 294,102 C276,120 264,132 252,148 C236,158 228,176 206,184 C194,196 196,214 212,226 L204,234 C186,222 172,202 152,190 C128,174 114,154 96,136 C78,120 48,108 58,84 Z"/>
+    <!-- Greenland -->
+    <path d="M312,26 C348,18 390,26 400,48 C384,68 346,76 322,64 C308,52 302,36 312,26 Z"/>
+    <!-- South America -->
+    <path d="M236,232 C264,228 296,244 316,266 C338,288 344,316 326,348 C308,376 284,404 270,420 C258,412 258,382 250,352 C240,322 224,296 220,268 C218,248 224,236 236,232 Z"/>
+    <!-- Europe -->
+    <path d="M454,74 C484,58 532,56 568,68 C584,82 586,104 568,120 C544,126 516,128 492,134 C470,136 452,126 448,108 C446,94 446,82 454,74 Z"/>
+    <!-- UK / Ireland -->
+    <path d="M446,86 C452,82 458,88 456,98 C450,104 444,98 446,86 Z"/>
+    <!-- Africa -->
+    <path d="M454,148 C488,142 536,144 566,164 C586,184 600,214 590,248 C582,276 564,312 544,344 C528,360 510,358 502,334 C494,302 486,274 470,252 C454,232 436,214 438,186 C440,166 444,154 454,148 Z"/>
+    <!-- Asia -->
+    <path d="M578,60 C634,42 738,44 824,62 C874,78 906,102 894,132 C872,158 842,174 824,198 C806,222 786,238 760,236 C734,226 716,204 696,214 C676,222 652,216 632,198 C610,186 588,170 572,146 C560,122 562,76 578,60 Z"/>
+    <!-- Japan / SE Asia -->
+    <path d="M842,156 C856,154 862,168 852,182 C842,184 836,168 842,156 Z"/>
+    <path d="M778,248 C802,248 824,258 828,270 C804,274 780,266 778,248 Z"/>
+    <!-- Australia & NZ -->
+    <path d="M792,294 C832,282 880,290 904,318 C912,344 896,374 866,380 C834,382 802,374 786,352 C776,332 778,308 792,294 Z"/>
+    <path d="M926,374 C936,368 942,376 936,392 C926,394 920,382 926,374 Z"/>
+  </g>
 `;
 
+function setAssetMapViewMode(mode) {
+  state.assetMapMode = mode;
+  const geo = document.getElementById('map-geo-wrapper');
+  const grid = document.getElementById('map-hubs-grid');
+  const bGeo = document.getElementById('map-mode-geo');
+  const bGrid = document.getElementById('map-mode-grid');
+  if (mode === 'grid') {
+    geo?.classList.add('hidden');
+    grid?.classList.remove('hidden');
+    if (bGrid) bGrid.className = 'px-2 py-1 rounded-md bg-cyan-500 text-black font-bold';
+    if (bGeo) bGeo.className = 'px-2 py-1 rounded-md text-gray-300 hover:text-white font-semibold';
+  } else {
+    geo?.classList.remove('hidden');
+    grid?.classList.add('hidden');
+    if (bGeo) bGeo.className = 'px-2 py-1 rounded-md bg-cyan-500 text-black font-bold';
+    if (bGrid) bGrid.className = 'px-2 py-1 rounded-md text-gray-300 hover:text-white font-semibold';
+  }
+}
+
+function showMapHubTooltip(evt, hubCode) {
+  const tip = document.getElementById('map-hover-tooltip');
+  const h = (state.globalMapData?.hubs || []).find(x => x.hub_code === hubCode);
+  if (!tip || !h) return;
+  const stClr = h.worst_status === 'Critical' ? 'text-red-300' : (h.worst_status === 'Exposed' ? 'text-amber-300' : (h.worst_status === 'Protected' ? 'text-emerald-300' : 'text-blue-300'));
+  const provs = Object.entries(h.providers || {}).map(([k, v]) => `${k}:${v}`).join(' · ');
+  const cats = Object.entries(h.categories || {}).map(([k, v]) => `${k}:${v}`).join(' · ');
+  tip.innerHTML = `
+    <div class="flex items-center justify-between gap-2 border-b border-gray-800 pb-1">
+      <span class="font-bold text-white">${escapeHtml(h.hub_code)}</span>
+      <span class="font-mono font-bold uppercase text-[9.5px] ${stClr}">${escapeHtml(h.worst_status)}</span>
+    </div>
+    <div class="text-cyan-200 font-semibold">${escapeHtml(h.label)}</div>
+    <div class="text-[9.5px] text-gray-400 font-mono">${escapeHtml(h.kind)} • Regiões: ${escapeHtml((h.regions || []).join(', '))}</div>
+    <div class="grid grid-cols-3 gap-1 pt-1 font-mono text-[9.5px]">
+      <div class="p-1 rounded bg-gray-900 text-center"><div class="text-white font-bold">${h.asset_count}</div><div class="text-gray-500">ativos</div></div>
+      <div class="p-1 rounded bg-gray-900 text-center"><div class="text-emerald-300 font-bold">${h.avg_hardening}%</div><div class="text-gray-500">hard.</div></div>
+      <div class="p-1 rounded bg-gray-900 text-center"><div class="text-red-300 font-bold">${h.open_cves}</div><div class="text-gray-500">CVEs</div></div>
+    </div>
+    <div class="text-[9.5px] text-gray-300"><b>Providers:</b> ${escapeHtml(provs)}</div>
+    <div class="text-[9.5px] text-gray-300"><b>Tipos:</b> ${escapeHtml(cats)}</div>
+    <div class="text-[9px] text-gray-400 font-mono truncate">Ex.: ${escapeHtml((h.sample_uids || []).slice(0, 3).join(', '))}</div>
+    <div class="text-[9.5px] text-amber-300 font-semibold pt-0.5">→ Clique para filtrar e operar este hub</div>
+  `;
+  tip.classList.remove('hidden');
+  moveMapTooltip(evt);
+}
+
+function showMapAssetTooltip(evt, assetUid) {
+  const tip = document.getElementById('map-hover-tooltip');
+  const a = (state.lastReconciledAssets || []).find(x => x.asset_uid === assetUid);
+  if (!tip || !a) return;
+  const svcs = (a.discovered_services || []).map(s => s.name).slice(0, 4).join(', ');
+  tip.innerHTML = `
+    <div class="flex items-center justify-between gap-2 border-b border-gray-800 pb-1">
+      <span class="font-mono font-bold text-cyan-300 truncate">${escapeHtml(a.asset_uid)}</span>
+      <span class="text-[9.5px] font-bold uppercase text-amber-300">${escapeHtml(a.criticality)}</span>
+    </div>
+    <div class="font-bold text-white">${escapeHtml(a.name)}</div>
+    <div class="text-[9.5px] text-gray-400">${escapeHtml(a.provider_label)} • ${escapeHtml(a.asset_category)} • ${escapeHtml(a.region)} • ${escapeHtml(a.exposure_surface)}</div>
+    <div class="text-[9.5px] text-gray-300"><b>Owner:</b> ${escapeHtml(a.owner)} | <b>Classe:</b> ${escapeHtml(a.data_classification)}</div>
+    <div class="text-[9.5px] text-gray-300"><b>Risco:</b> <span class="text-red-300 font-mono">${a.risk_score}</span> | <b>Hardening:</b> <span class="text-emerald-300 font-mono">${a.hardening_score}%</span> | <b>CVEs:</b> ${a.open_cves_count}</div>
+    <div class="text-[9.5px] text-gray-400 truncate"><b>Serviços:</b> ${escapeHtml(svcs || 'n/a')}</div>
+    <div class="text-[9.5px] text-cyan-300 font-semibold">→ Clique para abrir dossiê e hardening</div>
+  `;
+  tip.classList.remove('hidden');
+  moveMapTooltip(evt);
+}
+
+function moveMapTooltip(evt) {
+  const tip = document.getElementById('map-hover-tooltip');
+  const wrap = document.getElementById('map-geo-wrapper');
+  if (!tip || !wrap || tip.classList.contains('hidden')) return;
+  const rect = wrap.getBoundingClientRect();
+  let x = evt.clientX - rect.left + 14;
+  let y = evt.clientY - rect.top + 14;
+  if (x + 296 > rect.width) x = Math.max(8, x - 310);
+  if (y + 220 > rect.height) y = Math.max(8, y - 220);
+  tip.style.left = `${x}px`;
+  tip.style.top = `${y}px`;
+}
+
+function hideMapTooltip() {
+  document.getElementById('map-hover-tooltip')?.classList.add('hidden');
+}
+
 async function loadGlobalAssetMap() {
-  const res = await apiFetch('/asset-command/global-map');
-  if (!res.ok) return;
-  const d = await res.json();
+  const [mapRes, assetsRes] = await Promise.all([
+    apiFetch('/asset-command/global-map'),
+    apiFetch(`/asset-command/assets?hub_code=${encodeURIComponent(state.selectedMapHub || '')}`),
+  ]);
+  if (!mapRes.ok) return;
+  const d = await mapRes.json();
   state.globalMapData = d;
+  if (assetsRes.ok) {
+    const ad = await assetsRes.json();
+    state.lastReconciledAssets = ad.assets || [];
+  }
   const svg = document.getElementById('global-asset-map-svg');
   if (!svg) return;
 
   const statusColor = (st) => st === 'Critical' ? '#ef4444' : (st === 'Exposed' ? '#f59e0b' : (st === 'Protected' ? '#10b981' : '#3b82f6'));
   const gridLines = [];
-  for (let gx = 100; gx < 1000; gx += 100) gridLines.push(`<line x1="${gx}" y1="0" x2="${gx}" y2="460" stroke="#112033" stroke-width="0.7"/>`);
-  for (let gy = 76; gy < 460; gy += 76) gridLines.push(`<line x1="0" y1="${gy}" x2="1000" y2="${gy}" stroke="#112033" stroke-width="0.7"/>`);
+  for (let gx = 100; gx < 1000; gx += 100) gridLines.push(`<line x1="${gx}" y1="0" x2="${gx}" y2="440" stroke="#0d1e34" stroke-width="0.7"/>`);
+  for (let gy = 73; gy < 440; gy += 73) gridLines.push(`<line x1="0" y1="${gy}" x2="1000" y2="${gy}" stroke="#0d1e34" stroke-width="0.7"/>`);
 
-  const core = d.core_hub || { x: 367, y: 270 };
+  const core = d.core_hub || { x: 380, y: 280 };
   const hubs = d.hubs || [];
 
   const arcs = hubs.map(h => {
     const col = statusColor(h.worst_status);
     const mx = (core.x + h.x) / 2;
-    const my = Math.min(core.y, h.y) - 38;
+    const my = Math.min(core.y, h.y) - 34;
     const isSel = state.selectedMapHub === h.hub_code;
-    return `<path d="M ${core.x} ${core.y} Q ${mx} ${my} ${h.x} ${h.y}" fill="none" stroke="${col}" stroke-width="${isSel ? 2.4 : 1.3}" stroke-opacity="${isSel ? 0.95 : 0.45}" stroke-dasharray="5 5"/>`;
+    return `<path d="M ${core.x} ${core.y} Q ${mx} ${my} ${h.x} ${h.y}" fill="none" stroke="${col}" stroke-width="${isSel ? 2.4 : 1.1}" stroke-opacity="${isSel ? 0.95 : 0.35}" stroke-dasharray="4 6"/>`;
   }).join('');
 
   const nodes = hubs.map(h => {
     const col = statusColor(h.worst_status);
-    const r = Math.min(20, Math.max(9, 7 + Math.sqrt(h.asset_count) * 2.6));
+    const r = Math.min(18, Math.max(10, 7 + Math.sqrt(h.asset_count) * 2.2));
     const isSel = state.selectedMapHub === h.hub_code;
     return `
-      <g class="cursor-pointer" onclick="selectMapHub('${escapeJsAttr(h.hub_code)}')">
-        <circle cx="${h.x}" cy="${h.y}" r="${r + (isSel ? 10 : 6)}" fill="${col}" fill-opacity="${isSel ? 0.28 : 0.14}"/>
-        <circle cx="${h.x}" cy="${h.y}" r="${r}" fill="${col}" fill-opacity="0.9" stroke="${isSel ? '#ffffff' : '#0b1220'}" stroke-width="${isSel ? 2.5 : 1.5}"/>
+      <g class="cursor-pointer" onclick="selectMapHub('${escapeJsAttr(h.hub_code)}')" onmouseenter="showMapHubTooltip(event, '${escapeJsAttr(h.hub_code)}')" onmousemove="moveMapTooltip(event)" onmouseleave="hideMapTooltip()">
+        <circle cx="${h.x}" cy="${h.y}" r="${r + (isSel ? 11 : 6)}" fill="${col}" fill-opacity="${isSel ? 0.32 : 0.16}"/>
+        <circle cx="${h.x}" cy="${h.y}" r="${r}" fill="${col}" fill-opacity="0.95" stroke="${isSel ? '#ffffff' : '#06101f'}" stroke-width="${isSel ? 2.5 : 1.5}" filter="url(#nodeGlow)"/>
         <text x="${h.x}" y="${h.y + 3.5}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="ui-monospace,monospace">${h.asset_count}</text>
-        <text x="${h.x}" y="${h.y + r + 12}" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">${escapeHtml(h.hub_code)}</text>
-        <title>${escapeHtml(h.label)} — ${h.asset_count} ativo(s) | Risco médio ${h.avg_risk} | Hardening ${h.avg_hardening}% | ${h.open_cves} CVE(s)</title>
+        <rect x="${h.x - 36}" y="${h.y + r + 3}" width="72" height="14" rx="4" fill="#060d19" fill-opacity="0.88" stroke="${col}" stroke-opacity="0.45" stroke-width="0.8"/>
+        <text x="${h.x}" y="${h.y + r + 13}" text-anchor="middle" fill="#f1f5f9" font-size="8.2" font-weight="700" font-family="ui-monospace,monospace">${escapeHtml(h.hub_code)}</text>
       </g>
     `;
   }).join('');
 
   svg.innerHTML = `
-    <rect width="1000" height="460" fill="#070d18"/>
+    <rect width="1000" height="440" fill="url(#oceanGlow)"/>
     ${gridLines.join('')}
     ${WORLD_CONTINENTS_SVG}
     ${arcs}
     ${nodes}
   `;
+
+  // Populate clean zero-overlap Hub Grid Mode
+  const grid = document.getElementById('map-hubs-grid');
+  if (grid) {
+    grid.innerHTML = hubs.map(h => {
+      const bdr = h.worst_status === 'Critical' ? 'border-red-500/45' : (h.worst_status === 'Exposed' ? 'border-amber-500/40' : 'border-emerald-500/35');
+      const isSel = state.selectedMapHub === h.hub_code;
+      return `
+        <div class="p-3 rounded-xl bg-gray-950 border ${isSel ? 'border-cyan-400 ring-1 ring-cyan-400/50' : bdr} space-y-1.5 cursor-pointer" onclick="selectMapHub('${escapeJsAttr(h.hub_code)}')">
+          <div class="flex justify-between items-center"><span class="font-mono font-bold text-white">${escapeHtml(h.hub_code)}</span><span class="font-mono text-cyan-300 font-bold">${h.asset_count} ativos</span></div>
+          <div class="text-[10.5px] text-gray-300 truncate">${escapeHtml(h.label)}</div>
+          <div class="flex justify-between font-mono text-[9.5px]"><span class="text-emerald-300">Hard ${h.avg_hardening}%</span><span class="text-red-300">${h.open_cves} CVE • ${h.critical_count} Crít</span></div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Quick hoverable asset chips for current scope
+  const qa = document.getElementById('map-quick-assets');
+  if (qa) {
+    qa.innerHTML = (state.lastReconciledAssets || []).slice(0, 10).map(a => {
+      const dot = a.security_status === 'Critical' ? 'bg-red-500' : (a.security_status === 'Exposed' ? 'bg-amber-400' : (a.security_status === 'Protected' ? 'bg-emerald-400' : 'bg-blue-400'));
+      return `
+        <button type="button" onclick="openAssetDossier('${escapeJsAttr(a.asset_uid)}')" onmouseenter="showMapAssetTooltip(event, '${escapeJsAttr(a.asset_uid)}')" onmousemove="moveMapTooltip(event)" onmouseleave="hideMapTooltip()" title="${escapeHtml(a.name)} | ${escapeHtml(a.provider_label)} | ${escapeHtml(a.owner)} | Risco ${a.risk_score} | Hardening ${a.hardening_score}%" class="px-2 py-1 rounded-lg bg-gray-950 hover:bg-gray-900 border border-gray-800 hover:border-cyan-400/60 flex items-center gap-1.5 transition">
+          <span class="w-1.5 h-1.5 rounded-full ${dot}"></span>
+          <span class="font-mono text-gray-200">${escapeHtml(a.asset_uid.slice(0, 20))}</span>
+          <span class="text-[9px] text-cyan-300">${escapeHtml(a.provider_label)}</span>
+        </button>
+      `;
+    }).join('');
+  }
 
   const insp = document.getElementById('map-hub-inspector');
   if (insp) {
@@ -7386,7 +7534,7 @@ async function loadGlobalAssetMap() {
       `;
     } else {
       insp.innerHTML = `
-        <span class="text-gray-400">Escopo: <b class="text-cyan-300">Global (${d.total_hubs} hubs • ${d.total_assets} ativos)</b> — clique em um nó no mapa para filtrar e comandar.</span>
+        <span class="text-gray-400">Escopo: <b class="text-cyan-300">Global (${d.total_hubs} hubs • ${d.total_assets} ativos)</b> — passe o cursor para detalhes ou clique para comandar.</span>
         <div class="flex items-center gap-3 text-[10px]">
           <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-red-500 inline-block"></i> Critical</span>
           <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-400 inline-block"></i> Exposed</span>
@@ -7413,6 +7561,100 @@ async function loadGlobalAssetMap() {
       `;
     }).join('');
   }
+}
+
+async function quickAlertSelectedHubOwners() {
+  const hub = state.selectedMapHub || null;
+  const res = await apiFetch('/war-room/alert-owners', {
+    method: 'POST',
+    body: JSON.stringify({
+      subject: hub ? `[ALERTA] Revisão Prioritária no Hub ${hub}` : '[ALERTA] Revisão Prioritária de Ativos Críticos/Expostos',
+      body: 'Verifique o Guia P0–P3 de Remediação e Hardening em Ativos & Reconciliação e execute validação com AGT-ASSET-TEST-01.',
+      severity: 'High',
+      hub_code: hub,
+    }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao alertar owners.', 'error');
+  showToast(`Alerta ${d.dispatch_code} enviado para ${d.owners_notified?.length || 0} owner(s) via ${d.channels_count} canal(is)!`, 'success');
+}
+
+/* ---------- War-Room Mass Containment & Owner Alerting (v2027.39) ---------- */
+async function loadWarRoomStatus() {
+  const res = await apiFetch('/war-room/status');
+  if (!res.ok) return;
+  const d = await res.json();
+  const kpi = document.getElementById('war-room-kpis');
+  if (kpi) {
+    kpi.innerHTML = [
+      ['IoCs Pendentes', d.pending_iocs_to_block, d.pending_iocs_to_block > 0 ? 'text-amber-300' : 'text-emerald-300', `de ${d.total_iocs} no feed`],
+      ['Identidades Alto Risco', d.high_risk_identities, 'text-red-300', `${d.caep_revoked_identities} revogadas CAEP`],
+      ['IA Externa (Lockdown)', d.ai_lockdown_active ? 'LOCKDOWN' : `${d.external_ai_enabled}/${d.external_ai_total}`, d.ai_lockdown_active ? 'text-red-300' : 'text-cyan-300', 'AI-LOCAL sempre ativo'],
+      ['Expostos c/ CVE', d.exposed_kev_assets, d.exposed_kev_assets > 0 ? 'text-red-300' : 'text-emerald-300', 'via aprovação 4-olhos'],
+      ['Canais de Alerta', d.active_notification_channels, 'text-purple-300', `${d.resolved_asset_owners_count} owners mapeados`],
+    ].map(([l, v, c, s]) => `
+      <div class="p-2.5 rounded-xl bg-gray-950 border border-gray-800">
+        <div class="text-[9.5px] text-gray-400 uppercase font-semibold">${escapeHtml(l)}</div>
+        <div class="text-lg font-extrabold font-mono ${c}">${escapeHtml(String(v))}</div>
+        <div class="text-[9.5px] text-gray-500">${escapeHtml(s)}</div>
+      </div>
+    `).join('');
+  }
+  const disp = document.getElementById('war-room-dispatches');
+  if (disp) {
+    disp.innerHTML = (d.recent_dispatches || []).map(m => `
+      <div class="p-2 rounded-lg bg-gray-950 border border-gray-800 flex flex-wrap justify-between gap-2 text-[10.5px]">
+        <div><span class="font-mono text-purple-300 font-bold">${escapeHtml(m.dispatch_code)}</span> <span class="text-white font-semibold">${escapeHtml(m.subject)}</span></div>
+        <span class="font-mono text-gray-400">${escapeHtml(m.severity)} • ${escapeHtml(m.status)}</span>
+      </div>
+    `).join('') || '<div class="text-[10.5px] text-gray-500">Nenhum alerta War-Room disparado ainda.</div>';
+  }
+}
+
+async function runWarRoomContainment(dryRun) {
+  const res = await apiFetch('/war-room/contain', {
+    method: 'POST',
+    body: JSON.stringify({ dry_run: dryRun, reason: dryRun ? 'Simulação de blast-radius' : 'Contenção de emergência War-Room' }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro na contenção.', 'error');
+  const box = document.getElementById('war-room-report');
+  if (box) {
+    box.classList.remove('hidden');
+    box.innerHTML = (d.results || []).map(r => `
+      <div class="p-2.5 rounded-lg bg-gray-950 border ${dryRun ? 'border-amber-500/35' : 'border-red-500/40'} flex flex-wrap justify-between gap-2 text-[10.5px]">
+        <div><b class="text-white">${escapeHtml(r.title)}</b> — <span class="text-gray-300">${escapeHtml(r.detail)}</span></div>
+        <span class="font-mono font-bold ${dryRun ? 'text-amber-300' : 'text-red-300'}">${dryRun ? `Alvo: ${r.targeted}` : `Exec: ${r.executed}/${r.targeted}`}</span>
+      </div>
+    `).join('');
+  }
+  showToast(dryRun ? `Dry-Run concluído: ${d.total_targeted} alvo(s) avaliado(s).` : `Contenção em massa executada (${d.total_executed} ação(ões))!`, dryRun ? 'info' : 'warning');
+  loadWarRoomStatus();
+}
+
+async function restoreWarRoom() {
+  const res = await apiFetch('/war-room/restore', { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast('Erro ao restaurar.', 'error');
+  showToast(`Restaurado: ${d.restored_ai_providers} provedor(es) IA e ${d.restored_caep_sessions} sessão(ões) CAEP!`, 'success');
+  loadWarRoomStatus();
+}
+
+async function submitWarRoomOwnerAlert(ev) {
+  ev.preventDefault();
+  const res = await apiFetch('/war-room/alert-owners', {
+    method: 'POST',
+    body: JSON.stringify({
+      subject: document.getElementById('wr-alert-subject')?.value.trim(),
+      body: document.getElementById('wr-alert-body')?.value.trim(),
+      severity: document.getElementById('wr-alert-severity')?.value || 'Critical',
+    }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao disparar alerta.', 'error');
+  ev.target.reset();
+  showToast(`Alerta ${d.dispatch_code}: ${d.channels_count} canal(is), ${d.owners_notified?.length || 0} owner(s)!`, 'success');
+  loadWarRoomStatus();
 }
 
 function selectMapHub(hubCode) {

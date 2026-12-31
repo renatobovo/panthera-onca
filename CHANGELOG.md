@@ -5,6 +5,17 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.39] - 2026-12-31
+
+### Added
+- **Refined Global Interactive Asset Map (`#view-assets`):** Smooth curved dark-cartography SVG coastlines, glowing hub badges, **rich floating hover card (`#map-hover-tooltip`)** showing full hub/asset identification on mouseover, **view mode toggle (`🌐 Mapa` | `🗂️ Grade Hubs`)**, hoverable quick-access individual asset strip, and direct **`📣 Alertar Owners`** command.
+- **War-Room Mass-Attack Containment & Multi-Channel Owner Alerting (`#view-blue`):**
+  - [mass_containment_service.py](backend/app/services/mass_containment_service.py) + [mass_containment.py](backend/app/api/v1/mass_containment.py): 5 coordinated playbooks (`block_pending_iocs`, `freeze_high_risk_identities`, `lockdown_external_ai_egress`, `queue_exposed_kev_isolation`, `broadcast_owner_war_room`), `dry_run` preview, post-incident `restore`, SSRF-guarded webhook fan-out over `NotificationChannel`, owner resolution from `ReconciledAsset`, and SHA-256 receipts.
+- **Honest Hyperscaler & Frontier AI Readiness Memo:** [docs/HYPERSCALER_AI_READINESS.md](docs/HYPERSCALER_AI_READINESS.md).
+
+### Changed
+- Verified inventory updated: **`253` endpoints**, **`35` routers**, **`22` views**, **`144/144` HTML handlers**, **`942` unique PT/EN/ES phrases**, **`121` tests** across **`37` files**.
+
 ## [2027.38] - 2026-12-31
 
 ### Added

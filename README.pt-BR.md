@@ -25,7 +25,7 @@ A **Panthera onca** substitui ferramentas isoladas por uma plataforma operaciona
 
 Projetada para **corporações, órgãos governamentais, defesa e aeroespacial, ONGs, universidades e escolas (K-12)**, integra governança executiva, **26 agentes autônomos agnósticos a IA** (**8 provedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM e `AI-LOCAL`), **23 linhas de base regulatórias globais segregadas**, **verificação criptográfica de SBOM**, **compartilhamento STIX 2.1 / MISP / TAXII 2.1**, **backups imutáveis com Break-the-Glass** e **Sala de Operação Espacial (XR)**.
 
-> **Air-Gapped (SRI SHA-384) · Mapa Global de Ativos · Defesa Ativa/Reativa/Proativa · 22 Views · 249 Endpoints · 120 Testes**
+> **Air-Gapped (SRI SHA-384) · Mapa Global Refinado · War-Room & Alerta Owners · 253 Endpoints · 121 Testes**
 
 > **Especificação Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 

@@ -25,7 +25,7 @@
 
 Built for **corporations, government agencies, defense/aerospace, nonprofits/NGOs, universities, and K-12 schools**, it unifies executive governance, **26 provider-agnostic autonomous AI agents** (across **8 AI services** including OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM, and air-gapped Local), **global segregated regulatory baselines (23 norms across BR/US/EU/UK/APAC/GLOBAL)**, **cryptographic SBOM verification**, **STIX 2.1 / MISP / TAXII 2.1 Threat Intelligence sharing**, **immutable encrypted backups with Break-the-Glass**, and a **Hybrid XR Spatial Operations Room**.
 
-> **Air-Gapped (SRI SHA-384) · Global Asset Map · Active/Reactive/Proactive Defense · 22 Views · 249 Endpoints · 120 Tests**
+> **Air-Gapped (SRI SHA-384) · Refined Asset Map · War-Room Mass Containment · Owner Alerting · 253 Endpoints · 121 Tests**
 
 > **Full Technical Specification:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 

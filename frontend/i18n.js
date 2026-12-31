@@ -1210,6 +1210,13 @@ const PANTHERA_PHRASES = {
   '🤖 Testar (Ativo)': ['🤖 Test (Active)', '🤖 Probar (Activo)'],
   '⚡ Conter 4-Olhos (Reativo)': ['⚡ Contain 4-Eyes (Reactive)', '⚡ Contener 4 Ojos (Reactivo)'],
   'Aplicar Melhoria': ['Apply Improvement', 'Aplicar Mejora'],
+  '🌐 Mapa': ['🌐 Map', '🌐 Mapa'],
+  '🗂️ Grade Hubs': ['🗂️ Hub Grid', '🗂️ Cuadrícula Hubs'],
+  '📣 Alertar Owners': ['📣 Alert Owners', '📣 Alertar Propietarios'],
+  'War-Room: Contenção em Massa & Alerta aos Owners': ['War-Room: Mass Containment & Owner Alerting', 'War-Room: Contención Masiva y Alerta a Propietarios'],
+  '🚨 Conter Ataque em Massa': ['🚨 Contain Mass Attack', '🚨 Contener Ataque Masivo'],
+  '↩️ Restaurar Pós-Incidente': ['↩️ Post-Incident Restore', '↩️ Restaurar Post-Incidente'],
+  '📣 Disparar Alerta Global': ['📣 Broadcast Global Alert', '📣 Enviar Alerta Global'],
 };
 
 const PANTHERA_REGEX_RULES = [

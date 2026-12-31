@@ -33,6 +33,7 @@ from app.api.v1.readiness import router as readiness_router
 from app.api.v1.attack_paths import router as attack_paths_router
 from app.api.v1.approvals import router as approvals_router
 from app.api.v1.asset_command import router as asset_command_router
+from app.api.v1.mass_containment import router as war_room_router
 
 api_v1_router = APIRouter(prefix="/v1")
 
@@ -70,3 +71,4 @@ api_v1_router.include_router(readiness_router)
 api_v1_router.include_router(attack_paths_router)
 api_v1_router.include_router(approvals_router)
 api_v1_router.include_router(asset_command_router)
+api_v1_router.include_router(war_room_router)
