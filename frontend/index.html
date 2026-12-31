@@ -104,6 +104,9 @@
         </button>
 
         <div class="sidebar-section-label" data-i18n="navGroupGov">Governança & Resiliência</div>
+        <button onclick="switchTab('regulatory')" id="tab-regulatory" class="tab-btn">
+          <i data-lucide="globe-2" class="w-4 h-4 text-cyan-400"></i> <span data-i18n="tabRegulatory">Regulação & Operação</span>
+        </button>
         <button onclick="switchTab('grc')" id="tab-grc" class="tab-btn">
           <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400"></i> <span data-i18n="tabGrc">GRC & Riscos</span>
         </button>
@@ -873,6 +876,131 @@
             <button onclick="compileRegoPolicy(true)" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-black rounded-lg text-xs font-bold">Compilar & Persistir</button>
           </div>
           <pre id="rego-compile-output" class="hidden p-3 rounded-lg bg-black border border-gray-800 text-[11px] text-emerald-300 overflow-x-auto"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB: REGULAÇÃO GLOBAL & OPERAÇÃO SEGREGADA ==================== -->
+    <div id="view-regulatory" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="globe-2" class="w-5 h-5 text-cyan-400"></i> Regulação Global, Linhas de Base & Operação Segregada
+          </h2>
+          <p class="text-xs text-gray-400">Separação cirúrgica entre operação universal, setores críticos regulados e soberanos/defesa — com evolução periódica de normas mundiais e customizador para CISOs</p>
+        </div>
+        <button type="button" onclick="syncRegulatoryBaselines()" class="px-3 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-black font-bold text-xs rounded-lg">🔄 Atualizar Linhas de Base</button>
+      </div>
+
+      <div id="reg-tiers-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs"></div>
+
+      <form onsubmit="submitCustomizeOperation(event)" class="glass-card jaguar-surface rounded-2xl p-5 space-y-4 border border-amber-500/35 text-xs">
+        <div class="jaguar-coat-strip"></div>
+        <div>
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="sliders" class="w-4 h-4 text-amber-400"></i> Customizar Plataforma para sua Operação (CISO / Operador)
+          </h3>
+          <p class="text-[11px] text-gray-400">Descreva sua operação, mercados e dados — a plataforma define o nível segregado, normas aplicáveis, SLAs de incidente, requisitos de privacidade e controles GRC</p>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input id="reg-op-name" required placeholder="Nome da Operação (ex: Banco Digital LatAm/UE)" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white font-semibold" />
+          <select id="reg-op-sector" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+            <option value="">Setor: Detectar pela descrição</option>
+            <option value="finance">🏦 Bancos & Finanças</option>
+            <option value="healthcare">🏥 Saúde & Hospitais</option>
+            <option value="industrial">⚡ Indústria, Energia & OT/ICS</option>
+            <option value="telecom">📡 Telecom & Infraestrutura</option>
+            <option value="defense_aerospace">🛡️ Defesa & Aeroespacial</option>
+            <option value="government">🏛️ Governo & Setor Público</option>
+            <option value="technology">💻 Tecnologia, Cloud & SaaS</option>
+            <option value="retail">🛒 Varejo & E-Commerce</option>
+            <option value="logistics">🚜 Logística & Agronegócio</option>
+            <option value="university">🎓 Universidades & Pesquisa</option>
+            <option value="school">🏫 Escolas (K-12)</option>
+            <option value="nonprofit">🌱 ONGs & 3º Setor</option>
+          </select>
+          <select id="reg-op-tier" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+            <option value="">Nível: Auto-Segregar</option>
+            <option value="standard">🟢 Padrão / Adoção Universal</option>
+            <option value="regulated_critical">🟠 Crítico & Regulado</option>
+            <option value="sovereign_defense">🔴 Governamental / Defesa / Soberano</option>
+          </select>
+        </div>
+        <textarea id="reg-op-desc" required rows="2" placeholder="Descreva sua operação (ex: Banco digital com Pix no Brasil e filial na UE sujeito a DORA/NIS2 e LGPD, com IA no atendimento)..." class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">Banco digital com Pix no Brasil e operação em Portugal, tratando dados financeiros pessoais e usando IA para prevenção a fraude.</textarea>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-[11px]">
+            <span class="text-gray-400 font-semibold">Mercados:</span>
+            <label class="flex items-center gap-1 bg-gray-950 border border-gray-800 px-2 py-1 rounded cursor-pointer"><input type="checkbox" class="reg-region-cb accent-cyan-400" value="BR" checked /> BR</label>
+            <label class="flex items-center gap-1 bg-gray-950 border border-gray-800 px-2 py-1 rounded cursor-pointer"><input type="checkbox" class="reg-region-cb accent-cyan-400" value="US" /> US</label>
+            <label class="flex items-center gap-1 bg-gray-950 border border-gray-800 px-2 py-1 rounded cursor-pointer"><input type="checkbox" class="reg-region-cb accent-cyan-400" value="EU" checked /> EU</label>
+            <label class="flex items-center gap-1 bg-gray-950 border border-gray-800 px-2 py-1 rounded cursor-pointer"><input type="checkbox" class="reg-region-cb accent-cyan-400" value="UK" /> UK</label>
+            <label class="flex items-center gap-1 bg-gray-950 border border-gray-800 px-2 py-1 rounded cursor-pointer"><input type="checkbox" class="reg-region-cb accent-cyan-400" value="APAC" /> APAC</label>
+            <label class="flex items-center gap-1 bg-gray-950 border border-gray-800 px-2 py-1 rounded cursor-pointer"><input type="checkbox" class="reg-region-cb accent-cyan-400" value="GLOBAL" checked /> GLOBAL</label>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-1.5 text-amber-200 cursor-pointer"><input id="reg-op-apply" type="checkbox" checked class="accent-amber-500" /> Provisionar controles GRC & risco</label>
+            <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg">🎯 Customizar Operação</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="reg-custom-result" class="space-y-3"></div>
+
+      <div class="glass-card rounded-2xl p-5 space-y-4 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="search" class="w-4 h-4 text-cyan-400"></i> Catálogo Global de Linhas de Base & Regulamentações
+          </h3>
+          <div class="flex flex-wrap gap-2">
+            <input id="reg-filter-q" oninput="loadRegulatoryBaselines()" placeholder="Buscar norma, país, SLA..." class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]" />
+            <select id="reg-filter-region" onchange="loadRegulatoryBaselines()" class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]">
+              <option value="">Todas as Regiões</option>
+              <option value="BR">BR / LATAM</option>
+              <option value="US">Estados Unidos</option>
+              <option value="EU">União Europeia</option>
+              <option value="UK">Reino Unido</option>
+              <option value="APAC">APAC</option>
+              <option value="GLOBAL">Global</option>
+            </select>
+            <select id="reg-filter-tier" onchange="loadRegulatoryBaselines()" class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white text-[11px]">
+              <option value="">Todos os Níveis</option>
+              <option value="standard">🟢 Padrão</option>
+              <option value="regulated_critical">🟠 Crítico & Regulado</option>
+              <option value="sovereign_defense">🔴 Soberano & Defesa</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-[11.5px]">
+            <thead class="bg-gray-950 text-gray-400 uppercase border-b border-gray-800">
+              <tr>
+                <th class="p-2.5">Norma / Código</th>
+                <th class="p-2.5">Região / Nível</th>
+                <th class="p-2.5">Versão (Delta)</th>
+                <th class="p-2.5">SLA Incidente</th>
+                <th class="p-2.5">Status</th>
+              </tr>
+            </thead>
+            <tbody id="reg-baselines-tbody" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="history" class="w-4 h-4 text-amber-400"></i> Evolução Regulatória (Timeline)
+          </h3>
+          <div id="reg-evolution-list" class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar pr-1"></div>
+        </div>
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i data-lucide="upload-cloud" class="w-4 h-4 text-emerald-400"></i> Alimentar Novo Pacote Regulatório (JSON / Air-Gap)
+          </h3>
+          <textarea id="reg-pack-json" rows="7" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 font-mono text-[10.5px] text-emerald-300" placeholder='{"source_label":"Circular Setorial 2026","baselines":[{"baseline_code":"BR-XYZ-2026","name":"Norma Exemplo","authority":"Regulador","region":"BR","sectors_csv":"finance","operational_tier":"regulated_critical","baseline_version":"1.0","incident_sla":"24h"}]}'></textarea>
+          <button type="button" onclick="submitRegulatoryPack()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">Alimentar Baseline</button>
+          <h4 class="text-[11px] font-bold text-gray-300 pt-2 border-t border-gray-800">Perfis Operacionais Salvos</h4>
+          <div id="reg-profiles-list" class="space-y-2 max-h-40 overflow-y-auto custom-scrollbar"></div>
         </div>
       </div>
     </div>
@@ -2870,8 +2998,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.24"></script>
-  <script src="spatial_webcam.js?v=2027.24"></script>
-  <script src="app.js?v=2027.24"></script>
+  <script src="i18n.js?v=2027.25"></script>
+  <script src="spatial_webcam.js?v=2027.25"></script>
+  <script src="app.js?v=2027.25"></script>
 </body>
 </html>

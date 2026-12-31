@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import hmac
 import os
 import sqlite3
 import tempfile
@@ -100,13 +101,18 @@ def verify_encrypted_snapshot(
     expected_plaintext_sha256: str,
 ) -> Tuple[bool, str]:
     """Verify ciphertext SHA-256, Fernet HMAC decryption, plaintext SHA-256 & SQLite integrity_check."""
-    path = Path(file_path)
+    path = Path(file_path).resolve()
+    vault_root = VAULT_DIR.resolve()
+    try:
+        path.relative_to(vault_root)
+    except ValueError:
+        return False, "ALERTA: caminho de backup fora do diretório seguro do cofre (bloqueio de path traversal)."
     if not path.exists():
         return False, "Arquivo de backup não encontrado no cofre."
 
     encrypted = path.read_bytes()
     actual_cipher_hash = hashlib.sha256(encrypted).hexdigest()
-    if actual_cipher_hash != expected_ciphertext_sha256:
+    if not hmac.compare_digest(actual_cipher_hash, str(expected_ciphertext_sha256 or "").lower()):
         return False, "ALERTA: hash SHA-256 do arquivo criptografado diverge do manifesto!"
 
     try:
@@ -115,7 +121,7 @@ def verify_encrypted_snapshot(
         return False, "ALERTA: falha na autenticação/descriptografia HMAC-Fernet (chave ou conteúdo adulterado)!"
 
     actual_plain_hash = hashlib.sha256(plaintext).hexdigest()
-    if actual_plain_hash != expected_plaintext_sha256:
+    if not hmac.compare_digest(actual_plain_hash, str(expected_plaintext_sha256 or "").lower()):
         return False, "ALERTA: hash SHA-256 do conteúdo descriptografado diverge do manifesto!"
 
     with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:

@@ -49,6 +49,7 @@ from app.models.resilience_btg import (
     BreakGlassSession,
 )
 from app.models.organizations import Organization
+from app.models.regulatory import RegulatoryBaseline, RegulatorySyncRun, OperationProfile
 
 __all__ = [
     "BaseModel",

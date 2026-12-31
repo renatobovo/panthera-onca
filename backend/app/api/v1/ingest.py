@@ -184,7 +184,7 @@ async def ingest_csv_upload(
 ):
     raw_bytes = await file.read()
     if len(raw_bytes) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="CSV file exceeds 5 MB limit.")
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="CSV file exceeds 5 MB limit.")
     try:
         csv_text = raw_bytes.decode("utf-8-sig")
         actor = current_user.get("username") or current_user.get("sub", "csv_upload")

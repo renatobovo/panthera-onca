@@ -1,5 +1,9 @@
 import hashlib
+import hmac
+import threading
 from typing import Any, Dict, List, Optional
+
+_audit_chain_lock = threading.Lock()
 from sqlalchemy.orm import Session
 
 from app.core.rbac import ROLE_PERMISSIONS, UserRole
@@ -82,26 +86,27 @@ def append_chained_audit_log(
     status_code: Optional[int] = None,
     user_agent: Optional[str] = None,
 ) -> AuditLog:
-    last = db.query(AuditLog).filter(AuditLog.event_hash.isnot(None)).order_by(AuditLog.id.desc()).first()
-    prev_hash = last.event_hash if (last and last.event_hash) else "GENESIS"
-    ev_hash = compute_audit_hash(prev_hash, actor_username, action, resource_type, resource_id, details, ip_address)
-    entry = AuditLog(
-        actor_username=actor_username,
-        actor_role=actor_role,
-        action=action,
-        resource_type=resource_type,
-        resource_id=resource_id,
-        details=details,
-        ip_address=ip_address,
-        http_method=http_method,
-        endpoint_path=endpoint_path,
-        status_code=status_code,
-        user_agent=(user_agent or "")[:250] if user_agent else None,
-        previous_hash=prev_hash,
-        event_hash=ev_hash,
-    )
-    db.add(entry)
-    return entry
+    with _audit_chain_lock:
+        last = db.query(AuditLog).filter(AuditLog.event_hash.isnot(None)).order_by(AuditLog.id.desc()).first()
+        prev_hash = last.event_hash if (last and last.event_hash) else "GENESIS"
+        ev_hash = compute_audit_hash(prev_hash, actor_username, action, resource_type, resource_id, details, ip_address)
+        entry = AuditLog(
+            actor_username=actor_username,
+            actor_role=actor_role,
+            action=action,
+            resource_type=resource_type,
+            resource_id=resource_id,
+            details=details,
+            ip_address=ip_address,
+            http_method=http_method,
+            endpoint_path=endpoint_path,
+            status_code=status_code,
+            user_agent=(user_agent or "")[:250] if user_agent else None,
+            previous_hash=prev_hash,
+            event_hash=ev_hash,
+        )
+        db.add(entry)
+        return entry
 
 
 def verify_audit_chain(db: Session) -> Dict[str, Any]:
@@ -110,7 +115,7 @@ def verify_audit_chain(db: Session) -> Dict[str, Any]:
         return {"valid": True, "checked_records": 0, "broken_at_id": None, "message": "No hash-chained records yet."}
     expected_prev = "GENESIS"
     for e in entries:
-        if e.previous_hash != expected_prev:
+        if not hmac.compare_digest(str(e.previous_hash or ""), expected_prev):
             return {
                 "valid": False,
                 "checked_records": len(entries),
@@ -120,7 +125,7 @@ def verify_audit_chain(db: Session) -> Dict[str, Any]:
         recomputed = compute_audit_hash(
             e.previous_hash, e.actor_username, e.action, e.resource_type, e.resource_id, e.details, e.ip_address
         )
-        if e.event_hash != recomputed:
+        if not hmac.compare_digest(str(e.event_hash or ""), recomputed):
             return {
                 "valid": False,
                 "checked_records": len(entries),

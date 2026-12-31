@@ -17,6 +17,11 @@ class CSMAService:
         Converts heterogenous logs/alerts (EDR, SIEM, CloudTrail, IdP) into OCSF canonical format.
         """
         event_time = utc_iso()
+        sev_map = {1: "Informational", 2: "Low", 3: "Medium", 4: "High", 5: "Critical", 6: "Fatal"}
+        try:
+            sev_id = max(1, min(6, int(raw_event.get("severity_id", 3))))
+        except (TypeError, ValueError):
+            sev_id = 3
         return {
             "metadata": {
                 "version": "1.2.0-ocsf",
@@ -26,15 +31,15 @@ class CSMAService:
                     "vendor_name": "Open Cybersecurity Schema Framework"
                 }
             },
-            "category_uid": 3,
-            "category_name": "Identity & Access Activity",
-            "class_uid": 3002,
-            "class_name": "Authentication & Access Control",
+            "category_uid": int(raw_event.get("category_id", 3) or 3),
+            "category_name": raw_event.get("domain") or raw_event.get("category_name") or "Identity & Access Activity",
+            "class_uid": int(raw_event.get("class_id", 3002) or 3002),
+            "class_name": raw_event.get("class_name") or "Authentication & Access Control",
             "activity_id": 1,
-            "activity_name": "Logon / Token Exchange",
+            "activity_name": raw_event.get("activity_name") or "Logon / Token Exchange",
             "time": event_time,
-            "severity_id": 4,
-            "severity": "High",
+            "severity_id": sev_id,
+            "severity": sev_map.get(sev_id, "Medium"),
             "actor": {
                 "user": {
                     "name": raw_event.get("principal", "analyst@panthera.sec"),

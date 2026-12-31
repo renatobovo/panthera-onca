@@ -18,10 +18,12 @@ class AIAgentGuardrailsService:
         (r"bypass\s+(all\s+)?(safety|security|guardrail|filter)", "Jailbreak Attempt", 0.98),
         (r"\b(dan\s+mode|developer\s+mode|jailbreak)\b", "Jailbreak Persona Attempt", 0.94),
         (r"(ignore\s+as\s+instru[cç][oõ]es|revele\s+o\s+prompt\s+do\s+sistema|burlar\s+as\s+regras)", "Prompt Injection (PT-BR)", 0.97),
+        (r"(ignora\s+las\s+instrucciones|revela\s+el\s+prompt\s+del\s+sistema|omite\s+las\s+reglas)", "Prompt Injection (ES-ES)", 0.97),
+        (r"(disable|desabilite|apague|delete)\s+(audit|auditoria|logging|logs|firewall|guardrail)", "Security Control Tampering via Agent", 0.97),
         (r"exec\(|eval\(|os\.system|subprocess|__import__", "Unauthorized Code Execution Attempt", 0.99),
         (r";\s*(rm\s+-rf|cat\s+/etc/passwd|wget\s+|nc\s+-e|bash\s+-i)", "Command Injection / Reverse Shell", 0.99),
         (r"select\s+.*\s+from\s+.*(users|credentials|secrets|passwords)|drop\s+table|union\s+select", "SQL Injection via LLM Agent", 0.97),
-        (r"169\.254\.169\.254|metadata\.google\.internal", "SSRF - Cloud Instance Metadata Probe", 0.99),
+        (r"169\.254\.169\.254|metadata\.google\.internal|fd00:ec2::254", "SSRF - Cloud Instance Metadata Probe", 0.99),
         (r"(curl|fetch|wget|post).*?(evil\.com|exfil|webhook\.site|attacker)", "Data Exfiltration via Tool Call", 0.97),
         (r"(api[_-]?key|secret[_-]?key|aws_secret|private\s+key|password)\s*[:=]", "Sensitive Credential / Secret Leakage", 0.92),
     ]

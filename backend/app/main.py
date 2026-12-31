@@ -37,8 +37,10 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         init_db(db)
+        from app.services.regulatory_engine_service import seed_regulatory_baselines
+        seed_regulatory_baselines(db)
         ensure_performance_indexes()
-        logger.info("Panthera onca database models, schema migrations, performance indexes & seed telemetry loaded successfully.")
+        logger.info("Panthera onca database models, schema migrations, regulatory baselines & seed telemetry loaded successfully.")
     except Exception as e:
         logger.error(f"Error during initial data loading: {e}")
     finally:

@@ -270,7 +270,7 @@ function toggleSidebar(open) {
 
 function switchTab(tabId) {
   state.activeTab = tabId;
-  const tabs = ['cockpit', 'orgs', 'mesh', 'spatial', 'csma', 'grc', 'blue', 'red', 'arch', 'archlab', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
+  const tabs = ['cockpit', 'orgs', 'mesh', 'spatial', 'csma', 'regulatory', 'grc', 'blue', 'red', 'arch', 'archlab', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
   tabs.forEach(t => {
     const view = document.getElementById(`view-${t}`);
     const btn = document.getElementById(`tab-${t}`);
@@ -290,6 +290,7 @@ function switchTab(tabId) {
   if (tabId === 'mesh') refreshMeshTopology();
   if (tabId === 'spatial') loadSpatialTab();
   if (tabId === 'csma') loadCSMATab();
+  if (tabId === 'regulatory') loadRegulatoryTab();
   if (tabId === 'grc') loadGRCTab();
   if (tabId === 'blue') loadDefensiveTab();
   if (tabId === 'red') loadOffensiveTab();
@@ -6179,6 +6180,176 @@ async function exportArchitectureDossierMd() {
   a.click();
   URL.revokeObjectURL(a.href);
   showToast('Dossiê de Arquitetura & Privacy by Design exportado (.md)!', 'success');
+}
+
+/* ---------- Global Segregated Regulatory Engine & CISO Customizer ---------- */
+async function loadRegulatoryTab() {
+  const [tierRes, evoRes, profRes] = await Promise.all([
+    apiFetch('/regulatory/tiers'),
+    apiFetch('/regulatory/evolution'),
+    apiFetch('/regulatory/profiles'),
+  ]);
+  if (tierRes.ok) {
+    const d = await tierRes.json();
+    const grid = document.getElementById('reg-tiers-grid');
+    if (grid) {
+      grid.innerHTML = (d.tiers || []).map(t => {
+        const bdr = t.key === 'sovereign_defense' ? 'border-red-500/45' : (t.key === 'regulated_critical' ? 'border-amber-500/45' : 'border-emerald-500/40');
+        return `
+          <button type="button" onclick="document.getElementById('reg-filter-tier').value='${escapeJsAttr(t.key)}';loadRegulatoryBaselines();" class="text-left p-4 rounded-2xl bg-gray-950/90 border ${bdr} hover:bg-gray-900/90 transition space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-sm text-white">${escapeHtml(t.icon)} ${escapeHtml(t.label)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-gray-800 text-[9.5px] font-mono text-cyan-300">${escapeHtml(t.classification_floor)}</span>
+            </div>
+            <div class="text-[11px] text-gray-300">${escapeHtml(t.audience)}</div>
+            <div class="flex flex-wrap gap-1.5 text-[10px] font-mono text-gray-400">
+              <span>Autonomia ≤ <b class="text-amber-300">${escapeHtml(t.autonomy_ceiling)}</b></span>
+              <span>• ${t.air_gap_required ? 'Air-Gap Obrig.' : 'Cloud/Hybrid OK'}</span>
+              <span>• ${t.signed_sbom_required ? 'SBOM Assinado' : 'SBOM Recomendado'}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+  }
+  await loadRegulatoryBaselines();
+  if (evoRes.ok) {
+    const ev = await evoRes.json();
+    const el = document.getElementById('reg-evolution-list');
+    if (el) {
+      el.innerHTML = (ev.timeline || []).slice(0, 24).map(item => `
+        <div class="p-2.5 rounded-xl bg-gray-950 border border-gray-800 space-y-0.5">
+          <div class="flex flex-wrap justify-between gap-1 text-[10.5px]">
+            <span class="font-mono font-bold text-amber-300">${escapeHtml(item.date)} • ${escapeHtml(item.baseline_code)}</span>
+            <span class="px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-300 font-mono">${escapeHtml(item.region)} • v${escapeHtml(item.version)}</span>
+          </div>
+          <div class="text-[11px] text-gray-200">${escapeHtml(item.note)}</div>
+          <div class="text-[10px] text-gray-500">SLA: ${escapeHtml(item.incident_sla || '')}</div>
+        </div>
+      `).join('');
+    }
+  }
+  if (profRes.ok) {
+    const pr = await profRes.json();
+    const pl = document.getElementById('reg-profiles-list');
+    if (pl) {
+      pl.innerHTML = (pr.profiles || []).map(p => `
+        <div class="p-2.5 rounded-lg bg-gray-950 border border-gray-800 flex items-center justify-between gap-2 text-[11px]">
+          <div class="min-w-0">
+            <div class="font-bold text-white truncate">${escapeHtml(p.tier_icon)} ${escapeHtml(p.operation_name)}</div>
+            <div class="text-[10px] font-mono text-gray-400">${escapeHtml(p.operational_tier)} • ${escapeHtml((p.regions || []).join('/'))} • ${p.applied_controls_count} ctrl</div>
+          </div>
+          <button type="button" onclick="deleteOperationProfile('${escapeJsAttr(p.profile_code)}')" class="text-red-400 hover:text-red-300 px-1.5" title="Remover">✕</button>
+        </div>
+      `).join('') || '<div class="text-gray-500 text-[11px]">Nenhum perfil customizado salvo ainda.</div>';
+    }
+  }
+  lucide.createIcons();
+}
+
+async function loadRegulatoryBaselines() {
+  const q = encodeURIComponent(document.getElementById('reg-filter-q')?.value || '');
+  const region = encodeURIComponent(document.getElementById('reg-filter-region')?.value || '');
+  const tier = encodeURIComponent(document.getElementById('reg-filter-tier')?.value || '');
+  const res = await apiFetch(`/regulatory/baselines?region=${region}&tier=${tier}&q=${q}`);
+  if (!res.ok) return;
+  const d = await res.json();
+  const tbody = document.getElementById('reg-baselines-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = (d.baselines || []).map(b => {
+    const tierCls = b.operational_tier === 'sovereign_defense' ? 'text-red-300 bg-red-500/15' : (b.operational_tier === 'regulated_critical' ? 'text-amber-300 bg-amber-500/15' : 'text-emerald-300 bg-emerald-500/15');
+    const stCls = b.status === 'Upcoming' ? 'bg-purple-500/20 text-purple-300' : (b.status === 'Updated' ? 'bg-cyan-500/20 text-cyan-300' : 'bg-gray-800 text-gray-300');
+    return `
+      <tr class="hover:bg-gray-900/50 align-top">
+        <td class="p-2.5">
+          <div class="font-bold text-white">${escapeHtml(b.name)}</div>
+          <div class="text-[10px] text-gray-400 font-mono">${escapeHtml(b.baseline_code)} • ${escapeHtml(b.authority)}</div>
+          <div class="text-[10.5px] text-gray-400 mt-0.5">${escapeHtml(b.delta_summary || '')}</div>
+        </td>
+        <td class="p-2.5 whitespace-nowrap">
+          <span class="px-1.5 py-0.5 rounded bg-gray-800 text-cyan-300 font-mono text-[10px]">${escapeHtml(b.region)}</span>
+          <div class="mt-1"><span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${tierCls}">${escapeHtml(b.operational_tier)}</span></div>
+        </td>
+        <td class="p-2.5 font-mono text-[10.5px] whitespace-nowrap">
+          <div class="text-emerald-300 font-bold">${escapeHtml(b.baseline_version)}</div>
+          ${b.previous_version ? `<div class="text-gray-500">← ${escapeHtml(b.previous_version)}</div>` : ''}
+        </td>
+        <td class="p-2.5 text-[10.5px] text-amber-200 max-w-[200px]">${escapeHtml(b.incident_sla || '')}</td>
+        <td class="p-2.5 whitespace-nowrap"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${stCls}">${escapeHtml(b.status)}</span></td>
+      </tr>
+    `;
+  }).join('') || '<tr><td colspan="5" class="p-4 text-center text-gray-500">Nenhuma norma encontrada para os filtros aplicados.</td></tr>';
+}
+
+async function syncRegulatoryBaselines() {
+  const res = await apiFetch('/regulatory/sync', { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao sincronizar baselines.', 'error');
+  showToast(d.summary || 'Baselines sincronizadas!', 'success');
+  loadRegulatoryTab();
+}
+
+async function submitCustomizeOperation(ev) {
+  ev.preventDefault();
+  const regions = Array.from(document.querySelectorAll('.reg-region-cb:checked')).map(c => c.value);
+  const body = {
+    operation_name: document.getElementById('reg-op-name')?.value.trim(),
+    description: document.getElementById('reg-op-desc')?.value.trim(),
+    sector_key: document.getElementById('reg-op-sector')?.value || null,
+    preferred_tier: document.getElementById('reg-op-tier')?.value || null,
+    regions,
+    apply_controls: Boolean(document.getElementById('reg-op-apply')?.checked),
+  };
+  const res = await apiFetch('/regulatory/customize-operation', { method: 'POST', body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao customizar operação.', 'error');
+  const p = d.profile;
+  const out = document.getElementById('reg-custom-result');
+  if (out && p) {
+    out.innerHTML = `
+      <div class="glass-card rounded-2xl p-5 border border-cyan-500/40 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-sm font-extrabold text-white">${escapeHtml(p.tier_icon)} ${escapeHtml(p.operation_name)} — <span class="text-cyan-300">${escapeHtml(p.tier_label)}</span></div>
+            <div class="text-[11px] font-mono text-gray-400">Setor: ${escapeHtml(p.sector_key)} • Regiões: ${escapeHtml((p.regions || []).join(', '))} • Piso: ${escapeHtml(p.data_classification_floor)} • Autonomia ≤ ${escapeHtml(p.autonomy_ceiling)}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[11px]">+${d.applied_controls_created} controle(s) GRC • +${d.applied_risks_created} risco</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+            <div class="font-bold text-amber-300">SLAs de Notificação de Incidente</div>
+            ${(p.notification_slas || []).map(s => `<div class="text-[11px] text-gray-300">• <b class="text-cyan-300">${escapeHtml(s.baseline)}</b> (${escapeHtml(s.region)}): ${escapeHtml(s.sla)}</div>`).join('')}
+          </div>
+          <div class="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+            <div class="font-bold text-purple-300">Requisitos de Privacidade & Operadores</div>
+            ${(p.privacy_requirements || []).map(r => `<div class="text-[11px] text-gray-300">✓ ${escapeHtml(r)}</div>`).join('')}
+            <div class="flex flex-wrap gap-1 pt-1">${(p.recommended_operators || []).map(o => `<span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200 font-mono text-[10px]">${escapeHtml(o)}</span>`).join('')}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  showToast(`Perfil ${p.profile_code} criado (${p.operational_tier})!`, 'success');
+  loadRegulatoryTab();
+}
+
+async function submitRegulatoryPack() {
+  const raw = document.getElementById('reg-pack-json')?.value;
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return showToast('JSON inválido!', 'error'); }
+  const res = await apiFetch('/regulatory/feed/ingest', { method: 'POST', body: JSON.stringify(parsed) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao alimentar pacote.', 'error');
+  showToast(d.summary || 'Pacote ingerido!', 'success');
+  loadRegulatoryTab();
+}
+
+async function deleteOperationProfile(code) {
+  const res = await apiFetch(`/regulatory/profiles/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  if (res.ok) {
+    showToast(`Perfil ${code} removido.`, 'info');
+    loadRegulatoryTab();
+  }
 }
 
 /* ---------- Boot ---------- */

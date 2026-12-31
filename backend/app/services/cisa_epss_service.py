@@ -13,14 +13,16 @@ class CisaEpssService:
         """
         Prioritizes exposure based on active exploitation probability.
         """
+        cvss_safe = max(0.0, min(10.0, float(cvss or 0.0)))
+        epss_safe = max(0.0, min(1.0, float(epss or 0.0)))
         # Composite risk score formula (EPSS heavily weighted for active weaponization)
-        composite_score = (cvss * 0.3) + (epss * 10.0 * 0.4) + (3.0 if in_cisa_kev else 0.0)
+        composite_score = (cvss_safe * 0.3) + (epss_safe * 10.0 * 0.4) + (3.0 if in_cisa_kev else 0.0)
         composite_score = min(10.0, round(composite_score, 2))
 
-        if in_cisa_kev or epss >= 0.85:
+        if in_cisa_kev or epss_safe >= 0.85:
             sla_days = 2 # Immediate emergency remediation
             tier = "CRITICAL_EXPLOITED_ACTIVE"
-        elif epss >= 0.5 or cvss >= 9.0:
+        elif epss_safe >= 0.5 or cvss_safe >= 9.0:
             sla_days = 7
             tier = "HIGH_PROBABLE_EXPLOIT"
         else:
