@@ -5,6 +5,17 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.32] - 2026-12-31
+
+### Added
+- **Comprehensive Technical Specification (`SPECIFICATION.md`):** End-to-end architecture diagram, verified live metrics (`223` endpoints, `29` routers, `21` views, `26` active agents, `8` AI providers, `23` global baselines, `10` monitored regulatory sources, `109` tests across `31` files), traceability matrix, and honest scope boundaries.
+- **Guided Institutional Security Lifecycle (`v2027.31`):** 6-step live readiness checklist, smart JSON auto-detect ingestion (`SARIF`, `CycloneDX`, `STIX`, `ITDR`, `SASE`, `CTEM`, `Resilience`, `DevSecOps`, `XDR/OCSF`), and one-click Identify → Contain → Remediate pipeline (`dry_run` & live execution).
+- **Enhanced Regulatory Monitoring (`v2027.30`):** 10 official monitored sources (`ANPD`, `BACEN`, `NIST`, `CISA`, `DoD CMMC`, `ENISA`, `EBA/DORA`, `UK NCSC`, `CERT-In`, `Air-Gap Drop`), XXE-safe RSS 2.0/Atom XML collector, file upload, and deduplicated `RegulatoryAlert` → baseline adoption workflow.
+- **Precision PT/EN/ES i18n (`v2027.30`):** Expanded to `895` unique exact phrases (`0` duplicates, `0` untranslated HTML nodes) + dynamic regex rules.
+
+### Changed
+- Synchronized `CAPABILITIES.md`, `EDITIONS.md`, `SECURITY.md`, and trilingual READMEs (`README.md`, `README.pt-BR.md`, `README.es-ES.md`) to verified `v2027.32` inventory.
+
 ## [2027.28] - 2026-12-31
 
 ### Added

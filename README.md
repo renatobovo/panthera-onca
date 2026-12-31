@@ -25,7 +25,9 @@
 
 Built for **corporations, government agencies, defense/aerospace, nonprofits/NGOs, universities, and K-12 schools**, it unifies executive governance, **26 provider-agnostic autonomous AI agents** (across **8 AI services** including OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM, and air-gapped Local), **global segregated regulatory baselines (23 norms across BR/US/EU/UK/APAC/GLOBAL)**, **cryptographic SBOM verification**, **STIX 2.1 / MISP / TAXII 2.1 Threat Intelligence sharing**, **immutable encrypted backups with Break-the-Glass**, and a **Hybrid XR Spatial Operations Room**.
 
-> **Zero Vendor Lock-In · 100% Air-Gapped Frontend (SRI SHA-384) · 21 Specialized Views · 213 API Endpoints · 102+ Tests Passing**
+> **Zero Vendor Lock-In · 100% Air-Gapped Frontend (SRI SHA-384) · 21 Specialized Views · 223 API Endpoints · 109 Tests Passing**
+
+> **Full Technical Specification:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 
 ---
 
@@ -34,7 +36,8 @@ Built for **corporations, government agencies, defense/aerospace, nonprofits/NGO
 | Area | Highlights |
 | :--- | :--- |
 | **Multi-Company Portfolio & Sector Specialization** | Manage **multiple organizations in one environment** across **6 adopter categories** (*Corporate, Government, Nonprofits/NGOs, Universities, K-12 Schools, Defense & Aerospace*) and **12 sector packs** (incl. *CMMC 2.0 / NIST 800-171 / DO-326A / ITAR-EAR*). One-click **Specialize** provisions real GRC controls, risks, and CTEM assets, plus **90-day adoption roadmaps**. |
-| **Segregated Global Regulatory Engine & CISO Customizer** | **3 segregated operational tiers** (*Universal Standard, Critical Regulated, Sovereign/Defense*), **23 global baselines** (*BR/US/EU/UK/APAC/GLOBAL*), evolution timeline, signed JSON pack feed, and deterministic **CISO Operation Customizer** mapping exact notification SLAs (`6h CERT-In`, `3bd ANPD`, `24h NIS2`, `72h DFARS/GDPR`). |
+| **Segregated Global Regulatory Engine & CISO Customizer** | **3 segregated operational tiers** (*Universal Standard, Critical Regulated, Sovereign/Defense*), **23 global baselines** (*BR/US/EU/UK/APAC/GLOBAL*), **10 monitored official sources**, XXE-safe **RSS 2.0/Atom XML** & signed JSON pack collector, alert adoption workflow, and deterministic **CISO Operation Customizer** (`6h CERT-In`, `3bd ANPD`, `24h NIS2`, `72h DFARS/GDPR`). |
+| **Guided Institutional Lifecycle** | **6-step readiness checklist**, smart JSON **auto-detect ingestion** (`SARIF`, `CycloneDX`, `STIX`, `ITDR`, `SASE`, `CTEM`, `Resilience`, `XDR/OCSF`), automatic `CUI/Restricted` classification, cryptographic SBOM verification, and one-click **Identify → Contain → Remediate** (`dry_run` & live, SHA-256 audited). |
 | **26 Autonomous Agents & Universal AI Runtime** | **12 Security**, **6 ITSM**, **4 Dev Auto-Fix**, and **4 Cloud/Infra Ops** operators running on **any AI service** (`AI-LOCAL`, `Ollama`, `vLLM/Groq/Mistral/DeepSeek`, `OpenAI`, `Anthropic`, `Gemini`, `Azure OpenAI`, `AWS Bedrock`) with **BYOK Fernet vault**, **CUI/Restricted ceiling gate**, and **PII redaction**. |
 | **Threat Intel Hub (STIX 2.1 / MISP / TAXII 2.1)** | Automatically harvests internal discoveries (*ITDR, Incidents, CTEM/CISA-KEV, Pentest, tampered SBOM hashes*) with **TLP 2.0** markings, anti-private-IP safety filters, and **SSRF-guarded** publishing. |
 | **8-Domain Complete Ops Visibility** | Live end-to-end health matrix covering *SOC/XDR*, *CTEM/Red Team*, *Identity/Zero Trust/ITDR*, *SASE/DevSecOps/PQC*, *GRC/LGPD/SoD*, *26 AI Agents & ITSM*, *Resilience/Vault/DR*, and *Panthera Academy* — alongside SHA-256 chain status, online connectors, OCSF volume, and SoD conflict count. |

@@ -25,7 +25,9 @@
 
 Diseñada para **corporaciones, gobiernos, defensa y aeroespacial, ONGs, universidades y escuelas (K-12)**, integra gobernanza ejecutiva, **26 agentes autónomos agnósticos a IA** (**8 proveedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM y `AI-LOCAL`), **23 líneas base regulatorias globales segregadas**, **verificación criptográfica de SBOM**, **compartición STIX 2.1 / MISP / TAXII 2.1**, **backups inmutables con Break-the-Glass** y **Sala de Operación Espacial (XR)**.
 
-> **Frontend 100% Air-Gapped (SRI SHA-384) · 21 Vistas · 213 Endpoints REST · 102+ Pruebas Aprobadas**
+> **Frontend 100% Air-Gapped (SRI SHA-384) · 21 Vistas · 223 Endpoints REST · 109 Pruebas Aprobadas**
+
+> **Especificación Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 
 > **Sin Lock-In de Proveedor · Self-Hosted · 19 Vistas Especializadas · 133+ Endpoints REST · 33 Informes Exportables**
 
@@ -36,7 +38,8 @@ Diseñada para **corporaciones, gobiernos, defensa y aeroespacial, ONGs, univers
 | Área | Aspectos Destacados |
 | :--- | :--- |
 | **Portafolio Multi-Empresa y Especialización Sectorial** | Gestiona **múltiples organizaciones en un solo entorno** en **6 categorías** (*Corporativo, Gobierno, ONGs, Universidades, Escuelas K-12, Defensa y Aeroespacial*) y **12 perfiles sectoriales** (incl. *CMMC 2.0 / NIST 800-171 / DO-326A / ITAR-EAR*). El botón **Especializar** aprovisiona controles GRC, riesgos y activos CTEM reales con **plan de adopción de 90 días**. |
-| **Regulación Global Segregada y Personalizador CISO** | **3 niveles segregados** (*Estándar, Crítico Regulado, Soberano/Defensa*), **23 normas globales** (`BR/US/EU/UK/APAC/GLOBAL`), evolución regulatoria, feed JSON firmado y personalizador CISO con SLAs exactos (`ANPD 3d`, `DFARS 72h`, `NIS2 24h/72h`, `CERT-In 6h`). |
+| **Regulación Global Segregada y Personalizador CISO** | **3 niveles segregados** (*Estándar, Crítico Regulado, Soberano/Defensa*), **23 normas globales** (`BR/US/EU/UK/APAC/GLOBAL`), **10 fuentes oficiales monitoreadas**, colector **JSON / RSS-Atom XML (anti-XXE)**, adopción de alertas y personalizador CISO (`ANPD 3d`, `DFARS 72h`, `NIS2 24h/72h`, `CERT-In 6h`). |
+| **Jornada Guiada Institucional** | Checklist vivo de **6 etapas**, ingestión inteligente con **auto-detección de formato**, clasificación **`CUI/Restricted`**, verificación de SBOM firmado y ciclo **Identificar → Contener → Corregir** (`dry_run` y real, auditado en **SHA-256**). |
 | **26 Agentes y Runtime Universal de IA** | **12 Seguridad, 6 ITSM, 4 Dev Auto-Fix y 4 Cloud/Infra Ops** ejecutándose en **cualquier servicio de IA** con BYOK Fernet, techo `CUI/Restricted` y redacción de PII. |
 | **Hub Threat Intel (STIX 2.1 / MISP / TAXII 2.1)** | Recolecta hallazgos internos (*ITDR, Incidentes, CTEM/KEV, Pentest, SBOM manipulado*) con **TLP 2.0**, filtro anti-IP privada y protección SSRF. |
 | **Visibilidad Completa (8 Dominios)** | Matriz en vivo de salud operativa de extremo a extremo: *SOC/XDR*, *CTEM/Red Team*, *Identidad/Zero Trust/ITDR*, *SASE/DevSecOps/PQC*, *GRC/LGPD/SoD*, *18 Agentes IA e ITSM*, *Resiliencia/Bóveda/DR* y *Panthera Academy* — con estado SHA-256, conectores activos, volumen OCSF y conflictos SoD. |

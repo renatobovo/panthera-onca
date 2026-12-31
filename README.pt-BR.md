@@ -25,7 +25,9 @@ A **Panthera onca** substitui ferramentas isoladas por uma plataforma operaciona
 
 Projetada para **corporações, órgãos governamentais, defesa e aeroespacial, ONGs, universidades e escolas (K-12)**, integra governança executiva, **26 agentes autônomos agnósticos a IA** (**8 provedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM e `AI-LOCAL`), **23 linhas de base regulatórias globais segregadas**, **verificação criptográfica de SBOM**, **compartilhamento STIX 2.1 / MISP / TAXII 2.1**, **backups imutáveis com Break-the-Glass** e **Sala de Operação Espacial (XR)**.
 
-> **Frontend 100% Air-Gapped (SRI SHA-384) · 21 Views · 213 Endpoints REST · 102+ Testes Passando**
+> **Frontend 100% Air-Gapped (SRI SHA-384) · 21 Views · 223 Endpoints REST · 109 Testes Passando**
+
+> **Especificação Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 
 > **Sem Vendor Lock-In · Self-Hosted · 19 Views Especializadas · 133+ Endpoints REST · 33 Relatórios Exportáveis**
 
@@ -36,7 +38,8 @@ Projetada para **corporações, órgãos governamentais, defesa e aeroespacial, 
 | Área | Destaques |
 | :--- | :--- |
 | **Portfólio Multi-Empresa & Especialização Setorial** | Gerencie **múltiplas entidades no mesmo ambiente** em **6 categorias** (*Corporativo, Governo, ONGs, Universidades, Escolas K-12, Defesa & Aeroespacial*) e **12 perfis setoriais** (incl. *CMMC 2.0 / NIST 800-171 / DO-326A / ITAR-EAR*). O botão **Especializar** provisiona controles GRC, riscos e ativos CTEM reais com **plano de adoção de 90 dias**. |
-| **Regulação Global Segregada & Customizador CISO** | **3 níveis segregados** (*Padrão, Crítico Regulado, Soberano/Defesa*), **23 normas globais** (`BR/US/EU/UK/APAC/GLOBAL`), timeline de evolução, feed JSON assinado e customizador CISO com SLAs exatos (`ANPD 3d úteis`, `DFARS 72h`, `NIS2 24h/72h`, `CERT-In 6h`). |
+| **Regulação Global Segregada & Customizador CISO** | **3 níveis segregados** (*Padrão, Crítico Regulado, Soberano/Defesa*), **23 normas globais** (`BR/US/EU/UK/APAC/GLOBAL`), **10 fontes oficiais monitoradas**, coletor **JSON / RSS-Atom XML (anti-XXE)**, adoção de alertas e customizador CISO (`ANPD 3d úteis`, `DFARS 72h`, `NIS2 24h/72h`, `CERT-In 6h`). |
+| **Jornada Guiada Institucional** | Checklist vivo de **6 etapas**, ingestão inteligente com **auto-detecção de formato**, classificação **`CUI/Restricted`**, verificação de SBOM assinado e ciclo **Identificar → Conter → Corrigir** (`dry_run` e real, auditado em **SHA-256**). |
 | **26 Agentes & Runtime Universal de IA** | **12 Segurança, 6 ITSM, 4 Dev Auto-Fix e 4 Cloud/Infra Ops** rodando em **qualquer serviço de IA** com BYOK Fernet, teto `CUI/Restricted` e redação de PII. |
 | **Hub Threat Intel (STIX 2.1 / MISP / TAXII 2.1)** | Coleta descobertas internas (*ITDR, Incidentes, CTEM/KEV, Pentest, SBOM adulterado*) com **TLP 2.0**, filtro anti-IP privado e guarda SSRF. |
 | **Visibilidade Completa (8 Domínios)** | Matriz ao vivo de saúde operacional ponta a ponta: *SOC/XDR*, *CTEM/Red Team*, *Identidade/Zero Trust/ITDR*, *SASE/DevSecOps/PQC*, *GRC/LGPD/SoD*, *18 Agentes IA & ITSM*, *Resiliência/Cofre/DR* e *Panthera Academy* — com status da cadeia SHA-256, conectores online, volume OCSF e conflitos SoD. |

@@ -1,6 +1,6 @@
-# Panthera onca — Mapa Organizado de Capacidades & Defesa Ativa (`v=2027.28`)
+# Panthera onca — Mapa Organizado de Capacidades & Defesa Ativa (`v=2027.32`)
 
-Organização executiva e operacional das **21 views**, **26 operadores autônomos agnósticos a IA**, **29 módulos REST (213 endpoints)** e **controles de defesa ativa** em **5 Pilares Operacionais** — com operação **100% offline / air-gapped** (zero CDN externo).
+Organização executiva e operacional das **21 views**, **26 operadores autônomos agnósticos a IA**, **29 módulos REST (223 endpoints)** e **controles de defesa ativa** em **5 Pilares Operacionais** — com operação **100% offline / air-gapped** (zero CDN externo) e especificação técnica completa em [SPECIFICATION.md](SPECIFICATION.md).
 
 ---
 
