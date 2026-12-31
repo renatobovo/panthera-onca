@@ -5,6 +5,18 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.36] - 2026-12-31
+
+### Added
+- **Continuous Attack Path & Blast Radius Engine (`#2`):** Correlates live CISA KEV/EPSS CVEs, Pentest findings, privileged identities (`IdentityFabricNode`/`ITDR`), active incidents, and `CTEMAsset` crown jewels into 3-hop attack paths with Risk Score, Blast Radius, MITRE detection coverage, and ranked **Choke Points** ([attack_path_service.py](backend/app/services/attack_path_service.py), [attack_paths.py](backend/app/api/v1/attack_paths.py), UI in `#view-red`).
+- **Dual-Control / 4-Eyes Approval Queue (`#4` — Maker-Checker):** New `ApprovalRequest` model & queue enforcing strict anti-self-approval (`HTTP 403` when `approver == requester`), status workflow (`pending → approved/rejected → executed`), SHA-256 chained auditing, and choke-point integration ([approvals.py](backend/app/api/v1/approvals.py), UI in `#view-iam`).
+- **Ed25519 Signed Evidence Packs & Tenant Context (`#3`):**
+  - Asymmetric **Ed25519** signing (`GET /api/v1/readiness/evidence-pack/signed`), public key distribution (`/public-key`), and **offline mathematical verification** (`POST /api/v1/readiness/evidence-pack/verify`) detecting any 1-byte tampering ([evidence_signing_service.py](backend/app/services/evidence_signing_service.py), UI button in `#view-audit`).
+  - Parameterized tenant context middleware (`X-Tenant-Code` / `org_code`) + PostgreSQL `set_config('app.current_tenant', ...)` RLS helper ([tenant_context.py](backend/app/core/tenant_context.py)).
+
+### Changed
+- Verified inventory updated: **`238` endpoints**, **`33` routers**, **`924` unique PT/EN/ES phrases**, **`118` tests** across **`35` files**.
+
 ## [2027.35] - 2026-12-31
 
 ### Added

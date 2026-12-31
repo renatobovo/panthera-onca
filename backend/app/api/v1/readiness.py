@@ -1,10 +1,15 @@
 """Production Readiness Scorecard & Auditor Evidence Pack API (v2027.35)."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.rbac import require_permission
+from app.services.evidence_signing_service import (
+    get_public_key_info,
+    sign_evidence_payload,
+    verify_signed_evidence,
+)
 from app.services.export_service import render_printable_html, to_csv_response
 from app.services.production_readiness_service import build_evidence_pack, compute_production_scorecard
 
@@ -106,3 +111,30 @@ def export_evidence_pack(
         )
 
     return pack
+
+
+@router.get("/evidence-pack/public-key")
+def get_evidence_signing_public_key(
+    current_user: dict = Depends(require_permission("audit:read")),
+):
+    pub_pem, fp = get_public_key_info()
+    return {"algorithm": "Ed25519", "key_fingerprint": fp, "public_key_pem": pub_pem}
+
+
+@router.get("/evidence-pack/signed")
+def export_signed_evidence_pack(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("audit:read")),
+):
+    """Return cryptographically signed Ed25519 evidence pack verifiable offline."""
+    pack = build_evidence_pack(db)
+    return sign_evidence_payload(pack)
+
+
+@router.post("/evidence-pack/verify")
+def verify_evidence_pack(
+    envelope: dict = Body(...),
+    current_user: dict = Depends(require_permission("audit:read")),
+):
+    """Mathematically verify SHA-256 canonical digest and Ed25519 signature of any evidence pack."""
+    return verify_signed_evidence(envelope)

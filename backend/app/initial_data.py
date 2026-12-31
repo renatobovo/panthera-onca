@@ -13,6 +13,8 @@ from app.models.governance_ops import (
 from app.models.agents import AutonomousSecurityAgent
 from app.services.academy_seed import seed_academy_courses
 from app.services.sector_specialization_service import seed_organizations
+from app.models.approvals import ApprovalRequest  # noqa: F401
+from app.services.approval_service import seed_approval_requests
 from app.core.security import get_password_hash
 from app.models.users import User, AuditLog
 from app.models.grc import GRCControl, GRCRisk, ControlStatus
@@ -2299,3 +2301,6 @@ def init_db(db: Session) -> None:
     # 25. Idempotent global data freshness & credibility upgrade (real CISA KEV CVEs, safe reference IoCs, GRC, Sigma/KQL, STRIDE, alerts)
     from app.services.data_refresh_service import refresh_and_upgrade_platform_data
     refresh_and_upgrade_platform_data(db)
+
+    # 26. Seed Dual-Control / 4-Eyes Maker-Checker approval queue
+    seed_approval_requests(db)

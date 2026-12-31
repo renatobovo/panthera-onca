@@ -18,6 +18,7 @@ from app.core.security import decode_token
 from app.initial_data import init_db
 from app.api.v1.router import api_v1_router
 from app.services.sod_service import append_chained_audit_log
+from app.core.tenant_context import set_current_tenant
 
 logging.basicConfig(
     level=logging.INFO,
@@ -106,6 +107,9 @@ async def security_and_observability_middleware(request: Request, call_next):
                 content={"detail": "Rate limit exceeded. Please try again shortly."},
                 headers={"Retry-After": "60", "X-Request-ID": request_id},
             )
+
+    # Bind per-request tenant context (for application isolation & PostgreSQL RLS helper)
+    set_current_tenant(request.headers.get("X-Tenant-Code") or request.query_params.get("org_code"))
 
     response = await call_next(request)
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)

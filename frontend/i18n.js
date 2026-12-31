@@ -1191,6 +1191,11 @@ const PANTHERA_PHRASES = {
   'Evidence CSV': ['Evidence CSV', 'Evidencia CSV'],
   'Evidence JSON': ['Evidence JSON', 'Evidencia JSON'],
   'Evidence HTML/PDF': ['Evidence HTML/PDF', 'Evidencia HTML/PDF'],
+  'Caminhos de Ataque & Blast Radius (Choke Points)': ['Attack Paths & Blast Radius (Choke Points)', 'Rutas de Ataque y Radio de Impacto (Choke Points)'],
+  'Fila de Aprovação Humana (Dual-Control / 4-Olhos)': ['Human Approval Queue (Dual-Control / 4-Eyes)', 'Cola de Aprobación Humana (Control Dual / 4 Ojos)'],
+  '🔐 Assinar Ed25519': ['🔐 Sign Ed25519', '🔐 Firmar Ed25519'],
+  'Solicitar Aprovação 4-Olhos': ['Request 4-Eyes Approval', 'Solicitar Aprobación 4 Ojos'],
+  '+ Solicitar 4-Olhos': ['+ Request 4-Eyes', '+ Solicitar 4 Ojos'],
 };
 
 const PANTHERA_REGEX_RULES = [

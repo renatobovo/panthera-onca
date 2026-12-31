@@ -1416,6 +1416,36 @@
         </div>
         <div id="ctem-cycle-grid" class="grid grid-cols-1 md:grid-cols-5 gap-3 text-xs"></div>
       </div>
+
+      <!-- Continuous Attack Path & Blast Radius Engine (v2027.36) -->
+      <div class="glass-card rounded-2xl p-5 space-y-4 border border-red-500/35">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="waypoints" class="w-4 h-4 text-red-400"></i> Caminhos de Ataque & Blast Radius (Choke Points)
+            </h3>
+            <p class="text-[11px] text-gray-400">Correlação automática de CVEs CISA KEV + Pentest + Identidades Privilegiadas (ITDR/Fabric) → Ativos Críticos (Tier-0 / CUI)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px]">
+            <select id="ap-severity-filter" onchange="loadAttackPaths()" class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white">
+              <option value="">Todas as Severidades</option>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+            <button type="button" onclick="loadAttackPaths()" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold">Recalcular</button>
+          </div>
+        </div>
+        <div id="ap-summary-pills" class="flex flex-wrap gap-2 text-[11px]"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 text-xs">
+          <div class="lg:col-span-3 space-y-2.5" id="ap-paths-list"></div>
+          <div class="lg:col-span-2 space-y-2">
+            <div class="text-[11px] font-bold uppercase text-amber-300 tracking-wide">Top Choke Points (Maior Alavancagem)</div>
+            <div id="ap-chokes-list" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ==================== TAB 7: SECURE ARCHITECTURE ==================== -->
@@ -2003,6 +2033,39 @@
         </div>
         <div id="sod-roles-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
       </div>
+
+      <!-- Dual-Control / 4-Eyes Maker-Checker Approval Queue (v2027.36) -->
+      <div class="glass-card rounded-2xl p-5 space-y-4 border border-cyan-500/35">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="shield-check" class="w-4 h-4 text-cyan-400"></i> Fila de Aprovação Humana (Dual-Control / 4-Olhos)
+            </h3>
+            <p class="text-[11px] text-gray-400">Princípio Maker-Checker: solicitante nunca pode aprovar a própria ação crítica (isolamento Tier-0, TLP:AMBER, rotação de chaves, patches de choke point)</p>
+          </div>
+          <div id="apr-summary-pills" class="flex flex-wrap gap-1.5 text-[10.5px]"></div>
+        </div>
+        <form onsubmit="submitApprovalRequestForm(event)" class="grid grid-cols-1 md:grid-cols-5 gap-2 text-xs p-3 rounded-xl bg-gray-950/70 border border-gray-800">
+          <select id="apr-action-type" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white">
+            <option value="isolate_tier0_host">Isolar Host Tier-0</option>
+            <option value="revoke_admin_token">Revogar Token Admin</option>
+            <option value="publish_tlp_amber_ioc">Publicar IoC TLP:AMBER</option>
+            <option value="apply_choke_patch">Patch de Choke Point</option>
+            <option value="rotate_vault_key">Rotacionar Chave Vault</option>
+            <option value="break_glass_emergency">Break-the-Glass</option>
+          </select>
+          <input id="apr-target" required placeholder="Alvo (ex: DB-CORE-01)" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+          <input id="apr-title" required placeholder="Título curto da ação crítica" class="md:col-span-2 bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white" />
+          <button type="submit" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black font-bold">+ Solicitar 4-Olhos</button>
+          <input id="apr-justification" required placeholder="Justificativa técnica e janela de rollback..." class="md:col-span-4 bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white" />
+          <select id="apr-risk-tier" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-1.5 text-white">
+            <option value="Critical">Risco Critical</option>
+            <option value="High" selected>Risco High</option>
+            <option value="Medium">Risco Medium</option>
+          </select>
+        </form>
+        <div id="apr-requests-list" class="space-y-2 text-xs"></div>
+      </div>
     </div>
 
     <!-- ==================== TAB: AUTONOMOUS SECURITY AGENTS ==================== -->
@@ -2369,9 +2432,11 @@
             <button type="button" onclick="exportEvidencePack('csv')" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-emerald-300 font-semibold">Evidence CSV</button>
             <button type="button" onclick="exportEvidencePack('json')" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-blue-300 font-semibold">Evidence JSON</button>
             <button type="button" onclick="exportEvidencePack('html')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold">Evidence HTML/PDF</button>
+            <button type="button" onclick="signAndVerifyEvidencePack()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold">🔐 Assinar Ed25519</button>
           </div>
         </div>
         <div id="readiness-summary-pills" class="flex flex-wrap gap-2 text-[11px]"></div>
+        <div id="evidence-signature-banner" class="hidden p-3 rounded-xl bg-gray-950 border border-emerald-500/40 text-[11px] font-mono text-emerald-200 space-y-1"></div>
         <div id="readiness-checks-grid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs"></div>
       </div>
     </div>
@@ -3221,8 +3286,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.35"></script>
-  <script src="spatial_webcam.js?v=2027.35"></script>
-  <script src="app.js?v=2027.35"></script>
+  <script src="i18n.js?v=2027.36"></script>
+  <script src="spatial_webcam.js?v=2027.36"></script>
+  <script src="app.js?v=2027.36"></script>
 </body>
 </html>

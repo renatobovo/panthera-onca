@@ -293,7 +293,7 @@ function switchTab(tabId) {
   if (tabId === 'regulatory') loadRegulatoryTab();
   if (tabId === 'grc') loadGRCTab();
   if (tabId === 'blue') loadDefensiveTab();
-  if (tabId === 'red') loadOffensiveTab();
+  if (tabId === 'red') { loadOffensiveTab(); loadAttackPaths(); }
   if (tabId === 'arch') loadArchitectureTab();
   if (tabId === 'archlab') loadArchLabTab();
   if (tabId === 'sase') loadSaseAndDevSecOpsTab();
@@ -301,7 +301,7 @@ function switchTab(tabId) {
   if (tabId === 'academy') loadAcademyTab();
   if (tabId === 'ingest') loadIngestTab();
   if (tabId === 'itsm') loadItsmAndDispatchTab();
-  if (tabId === 'iam') loadIamTab();
+  if (tabId === 'iam') { loadIamTab(); loadApprovalsQueue(); }
   if (tabId === 'agents') loadAgentsTab();
   if (tabId === 'connectors') loadConnectors();
   if (tabId === 'audit') { loadAuditLogs(); loadReadinessScorecard(); }
@@ -6899,6 +6899,183 @@ async function exportEvidencePack(format) {
   const blob = await res.blob();
   triggerBlobDownload(blob, `panthera-assurance-evidence-pack.${format}`);
   showToast(`Evidence Pack (.${format}) exportado!`, 'success');
+}
+
+async function signAndVerifyEvidencePack() {
+  const signRes = await apiFetch('/readiness/evidence-pack/signed');
+  if (!signRes.ok) return showToast('Erro ao assinar Evidence Pack.', 'error');
+  const env = await signRes.json();
+  const verRes = await apiFetch('/readiness/evidence-pack/verify', {
+    method: 'POST',
+    body: JSON.stringify(env),
+  });
+  const ver = verRes.ok ? await verRes.json() : { valid: false, reason: 'Falha na verificação' };
+  const banner = document.getElementById('evidence-signature-banner');
+  if (banner) {
+    banner.classList.remove('hidden');
+    banner.className = `p-3 rounded-xl bg-gray-950 border ${ver.valid ? 'border-emerald-500/45 text-emerald-200' : 'border-red-500/50 text-red-200'} text-[11px] font-mono space-y-1`;
+    banner.innerHTML = `
+      <div class="font-bold">${ver.valid ? '✓ Assinatura Ed25519 Verificada Offline (Íntegra)' : '✕ Falha na Assinatura Ed25519'}</div>
+      <div>Key Fingerprint: <span class="text-cyan-300">${escapeHtml(env.key_fingerprint)}</span> • Alg: ${escapeHtml(env.algorithm)}</div>
+      <div class="truncate">SHA-256: <span class="text-amber-300">${escapeHtml(env.canonical_sha256)}</span></div>
+      <div class="text-[10px] text-gray-400">Assinado em ${escapeHtml(env.signed_at)} — Baixado arquivo JSON verificável offline.</div>
+    `;
+  }
+  const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+  triggerBlobDownload(blob, 'panthera-evidence-pack.ed25519.signed.json');
+  showToast(ver.valid ? `Evidence Pack assinado (${env.key_fingerprint}) e verificado!` : 'Assinatura inválida!', ver.valid ? 'success' : 'error');
+}
+
+/* ---------- Continuous Attack Paths & Blast Radius (v2027.36) ---------- */
+async function loadAttackPaths() {
+  const sev = encodeURIComponent(document.getElementById('ap-severity-filter')?.value || '');
+  const res = await apiFetch(`/attack-paths/analyze?severity=${sev}`);
+  if (!res.ok) return;
+  const d = await res.json();
+  const pills = document.getElementById('ap-summary-pills');
+  if (pills) {
+    pills.innerHTML = `
+      <span class="px-2.5 py-1 rounded-full bg-gray-900 border border-gray-800 text-gray-200 font-bold">${d.total_paths} caminhos</span>
+      <span class="px-2.5 py-1 rounded-full bg-red-500/15 border border-red-500/35 text-red-300 font-bold">${d.critical_active_paths} críticos ativos</span>
+      <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold">Blast Radius máx: ${d.max_blast_radius_assets} ativos</span>
+      <span class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-bold">${d.active_incidents_correlated} incidentes ativos</span>
+    `;
+  }
+  const plist = document.getElementById('ap-paths-list');
+  if (plist) {
+    plist.innerHTML = (d.paths || []).slice(0, 8).map(p => {
+      const sCls = p.severity === 'Critical' ? 'bg-red-500/20 text-red-300' : (p.severity === 'High' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300');
+      const hopsHtml = (p.hops || []).map((h, i) => `
+        <div class="flex items-center gap-1.5 min-w-0">
+          ${i > 0 ? '<span class="text-red-400 font-bold">→</span>' : ''}
+          <span class="px-2 py-1 rounded-lg bg-gray-900 border border-gray-800 text-[10px] truncate max-w-[200px]" title="${escapeHtml(h.stage + ': ' + h.node)}">
+            <b class="text-cyan-300">${escapeHtml(h.mitre)}</b> ${escapeHtml(h.node)}
+          </span>
+        </div>
+      `).join('');
+      return `
+        <div class="p-3 rounded-xl bg-gray-950 border ${p.is_active_risk ? 'border-red-500/30' : 'border-emerald-500/25'} space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="font-bold text-white text-[11px]">${escapeHtml(p.path_id)} • ${escapeHtml(p.category)}</div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-mono text-[10.5px] font-bold text-amber-300">Score ${p.risk_score}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${sCls}">${escapeHtml(p.severity)}</span>
+              <span class="text-[9.5px] text-gray-400 font-mono">Detecção ${p.detection_coverage_pct}%</span>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">${hopsHtml}</div>
+        </div>
+      `;
+    }).join('') || '<div class="p-3 text-gray-500">Nenhum caminho encontrado neste filtro.</div>';
+  }
+  const clist = document.getElementById('ap-chokes-list');
+  if (clist) {
+    clist.innerHTML = (d.top_choke_points || []).map(c => `
+      <div class="p-3 rounded-xl bg-gray-950 border border-amber-500/30 space-y-1.5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="font-bold text-white text-[11px]">${escapeHtml(c.label)}</span>
+          <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-[9.5px] font-bold whitespace-nowrap">Quebra ${c.paths_broken}x</span>
+        </div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(c.control_type)} • ${escapeHtml(c.recommendation)}</div>
+        <button type="button" onclick="queueChokePointApproval('${escapeJsAttr(c.choke_id)}', '${escapeJsAttr(c.label)}', '${escapeJsAttr(c.target)}', '${escapeJsAttr(c.recommendation)}')" class="w-full py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500 hover:text-black border border-cyan-500/35 text-cyan-200 font-bold text-[10px] transition">Solicitar Aprovação 4-Olhos</button>
+      </div>
+    `).join('');
+  }
+}
+
+async function queueChokePointApproval(chokeId, label, target, recommendation) {
+  const res = await apiFetch(`/attack-paths/choke-points/${encodeURIComponent(chokeId)}/remediate`, {
+    method: 'POST',
+    body: JSON.stringify({ label, target, recommendation, risk_tier: 'High' }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao enfileirar remediação.', 'error');
+  showToast(d.message || 'Enviado para Fila 4-Olhos!', 'success');
+}
+
+/* ---------- Dual-Control / 4-Eyes Approval Queue (v2027.36) ---------- */
+async function loadApprovalsQueue() {
+  const res = await apiFetch('/approvals/');
+  if (!res.ok) return;
+  const d = await res.json();
+  const pills = document.getElementById('apr-summary-pills');
+  if (pills && d.summary) {
+    pills.innerHTML = `
+      <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-bold">${d.summary.pending} pendentes</span>
+      <span class="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 font-bold">${d.summary.approved} aprovadas</span>
+      <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">${d.summary.executed} executadas</span>
+      <span class="px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 font-bold">${d.summary.rejected} rejeitadas</span>
+    `;
+  }
+  const list = document.getElementById('apr-requests-list');
+  if (list) {
+    list.innerHTML = (d.requests || []).map(r => {
+      const sCls = r.status === 'executed' ? 'bg-emerald-500/20 text-emerald-300' : (r.status === 'approved' ? 'bg-cyan-500/20 text-cyan-300' : (r.status === 'rejected' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'));
+      return `
+        <div class="p-3 rounded-xl bg-gray-950 border border-gray-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-0.5 min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-mono font-bold text-cyan-300">${escapeHtml(r.request_code)}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold uppercase ${sCls}">${escapeHtml(r.status)}</span>
+              <span class="text-white font-bold">${escapeHtml(r.title)}</span>
+            </div>
+            <div class="text-[10.5px] text-gray-400">Alvo: <span class="font-mono text-gray-300">${escapeHtml(r.target_resource)}</span> • Maker: <span class="text-amber-300">${escapeHtml(r.requested_by)}</span>${r.approved_by ? ` • Checker: <span class="text-emerald-300">${escapeHtml(r.approved_by)}</span>` : ''}</div>
+            <div class="text-[10px] text-gray-500">${escapeHtml(r.execution_result || r.decision_notes || r.justification)}</div>
+          </div>
+          <div class="flex flex-wrap gap-1.5 text-[10.5px]">
+            ${r.status === 'pending' ? `
+              <button type="button" onclick="decideApproval('${escapeJsAttr(r.request_code)}', 'approve')" class="px-2.5 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-200 hover:text-white font-bold">Aprovar (CISO)</button>
+              <button type="button" onclick="decideApproval('${escapeJsAttr(r.request_code)}', 'reject')" class="px-2.5 py-1 rounded bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white font-semibold">Rejeitar</button>
+            ` : ''}
+            ${r.status === 'approved' ? `
+              <button type="button" onclick="executeApproval('${escapeJsAttr(r.request_code)}')" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-black font-bold">Executar</button>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+async function submitApprovalRequestForm(ev) {
+  ev.preventDefault();
+  const payload = {
+    action_type: document.getElementById('apr-action-type')?.value,
+    target_resource: document.getElementById('apr-target')?.value.trim(),
+    title: document.getElementById('apr-title')?.value.trim(),
+    justification: document.getElementById('apr-justification')?.value.trim(),
+    risk_tier: document.getElementById('apr-risk-tier')?.value || 'High',
+  };
+  const res = await apiFetch('/approvals/', { method: 'POST', body: JSON.stringify(payload) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao criar solicitação.', 'error');
+  ev.target.reset();
+  showToast(`Solicitação ${d.request_code} criada e registrada em trilha SHA-256!`, 'success');
+  loadApprovalsQueue();
+}
+
+async function decideApproval(code, decision) {
+  const res = await apiFetch(`/approvals/${encodeURIComponent(code)}/decide`, {
+    method: 'POST',
+    body: JSON.stringify({
+      decision,
+      notes: decision === 'approve' ? 'Aprovado após revisão 4-olhos.' : 'Rejeitado na revisão 4-olhos.',
+      reviewer_username: 'ciso_lead',
+      reviewer_role: 'ciso_grc',
+    }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Bloqueado pela política 4-Olhos.', 'error');
+  showToast(`Solicitação ${code}: ${d.status}!`, 'success');
+  loadApprovalsQueue();
+}
+
+async function executeApproval(code) {
+  const res = await apiFetch(`/approvals/${encodeURIComponent(code)}/execute`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao executar.', 'error');
+  showToast(`Solicitação ${code} executada e auditada!`, 'success');
+  loadApprovalsQueue();
 }
 
 /* ---------- Boot ---------- */
