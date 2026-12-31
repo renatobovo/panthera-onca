@@ -50,6 +50,7 @@ from app.models.resilience_btg import (
 )
 from app.models.organizations import Organization
 from app.models.regulatory import RegulatoryBaseline, RegulatorySyncRun, OperationProfile
+from app.models.ai_providers import AIProviderConfig, AgentAIBinding
 
 __all__ = [
     "BaseModel",

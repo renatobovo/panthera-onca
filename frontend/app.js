@@ -3272,6 +3272,7 @@ function filterAgentsGroup(group) {
 
 async function loadAgentsTab() {
   loadActiveDefensePanel();
+  if (typeof loadAiProvidersPanel === 'function') loadAiProvidersPanel();
   const grp = state.agentGroupFilter || 'all';
   const grpQuery = grp === 'all' ? '' : `?group=${encodeURIComponent(grp)}`;
   const [agRes, logRes, sampRes] = await Promise.all([
@@ -6350,6 +6351,90 @@ async function deleteOperationProfile(code) {
     showToast(`Perfil ${code} removido.`, 'info');
     loadRegulatoryTab();
   }
+}
+
+/* ---------- Universal Provider-Agnostic AI Runtime ---------- */
+async function loadAiProvidersPanel() {
+  const [pRes, aRes] = await Promise.all([apiFetch('/ai-providers/'), apiFetch('/agents/')]);
+  if (!pRes.ok) return;
+  const pd = await pRes.json();
+  const providers = pd.providers || [];
+  const grid = document.getElementById('ai-providers-grid');
+  if (grid) {
+    grid.innerHTML = providers.map(p => {
+      const bdr = p.is_default ? 'border-purple-500/60' : (p.is_air_gapped ? 'border-emerald-500/35' : 'border-gray-800');
+      const stBadge = p.credentials_ready
+        ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-bold">PRONTO</span>'
+        : '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[9.5px] font-bold">BYOK</span>';
+      return `
+        <div class="p-3 rounded-xl bg-gray-950 border ${bdr} space-y-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold text-white truncate text-[11px]">${escapeHtml(p.provider_code)}</span>
+            ${stBadge}
+          </div>
+          <div class="text-[10.5px] text-gray-300 line-clamp-1">${escapeHtml(p.name)}</div>
+          <div class="text-[9.5px] font-mono text-gray-400">Model: <span class="text-cyan-300">${escapeHtml(p.default_model)}</span></div>
+          <div class="flex flex-wrap gap-1 text-[9.5px] font-mono">
+            <span class="px-1 py-0.2 rounded bg-gray-800 text-amber-300">Teto: ${escapeHtml(p.data_classification_ceiling)}</span>
+            ${p.is_air_gapped ? '<span class="px-1 py-0.2 rounded bg-emerald-500/15 text-emerald-300">air-gap</span>' : '<span class="px-1 py-0.2 rounded bg-sky-500/15 text-sky-300">cloud</span>'}
+            ${p.is_default ? '<span class="px-1 py-0.2 rounded bg-purple-500/25 text-purple-200">default</span>' : ''}
+          </div>
+          <div class="flex gap-1 pt-1">
+            <button type="button" onclick="testAiProvider('${escapeJsAttr(p.provider_code)}')" class="flex-1 py-1 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded text-[10px] font-semibold">Testar</button>
+            ${p.is_default ? '' : `<button type="button" onclick="setDefaultAiProvider('${escapeJsAttr(p.provider_code)}')" class="px-2 py-1 bg-purple-600/25 hover:bg-purple-600 text-purple-200 rounded text-[10px] font-semibold">Padrão</button>`}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+  const pSel = document.getElementById('ai-inv-provider');
+  if (pSel) {
+    pSel.innerHTML = providers.map(p => `<option value="${escapeHtml(p.provider_code)}" ${p.is_default ? 'selected' : ''}>${escapeHtml(p.provider_code)} (${escapeHtml(p.provider_type)})</option>`).join('');
+  }
+  if (aRes.ok) {
+    const agents = await aRes.json();
+    const aSel = document.getElementById('ai-inv-agent');
+    if (aSel) {
+      aSel.innerHTML = agents.map(a => `<option value="${escapeHtml(a.agent_code)}">${escapeHtml(a.agent_code)} — ${escapeHtml(a.name.slice(0, 26))}</option>`).join('');
+    }
+  }
+}
+
+async function testAiProvider(code) {
+  const res = await apiFetch(`/ai-providers/${encodeURIComponent(code)}/test`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao testar provedor.', 'error');
+  showToast(`[${code}] ${d.message}`, d.ready ? 'success' : 'info');
+}
+
+async function setDefaultAiProvider(code) {
+  const res = await apiFetch(`/ai-providers/${encodeURIComponent(code)}`, { method: 'PUT', body: JSON.stringify({ is_default: true }) });
+  if (res.ok) {
+    showToast(`Provedor padrão alterado para ${code}!`, 'success');
+    loadAiProvidersPanel();
+  }
+}
+
+async function invokeAgentOnSelectedAi() {
+  const agent_code = document.getElementById('ai-inv-agent')?.value;
+  const provider_code_override = document.getElementById('ai-inv-provider')?.value;
+  const data_classification = document.getElementById('ai-inv-class')?.value || 'Internal';
+  const prompt = document.getElementById('ai-inv-prompt')?.value.trim();
+  if (!agent_code || !prompt) return showToast('Selecione o agente e informe a instrução.', 'error');
+  const res = await apiFetch('/ai-providers/invoke-agent', {
+    method: 'POST',
+    body: JSON.stringify({ agent_code, provider_code_override, data_classification, prompt }),
+  });
+  const d = await res.json().catch(() => ({}));
+  const out = document.getElementById('ai-inv-output');
+  if (out) {
+    const meta = d.blocked_by_guardrail
+      ? `BLOCKED_BY_GUARDRAIL`
+      : `requested=${d.requested_provider} | used=${d.used_provider} (${d.model}) | class=${d.data_classification} | fallback=${d.fallback_used} | pii_redacted=${d.pii_redacted_count} | ${d.latency_ms}ms`;
+    out.textContent = `${meta}${d.fallback_reason ? `\nMotivo fallback: ${d.fallback_reason}` : ''}\n\n${d.output || d.detail || ''}`;
+  }
+  if (res.ok) showToast(d.blocked_by_guardrail ? 'Bloqueado pelo Guardrail!' : `Executado via ${d.used_provider}!`, d.blocked_by_guardrail ? 'error' : 'success');
+  else showToast(d.detail || 'Erro ao executar agente.', 'error');
 }
 
 /* ---------- Boot ---------- */

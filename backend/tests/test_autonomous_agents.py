@@ -26,13 +26,14 @@ def test_list_eight_specialized_agents(client):
     res = client.get("/api/v1/agents/")
     assert res.status_code == 200
     agents = res.json()
-    assert len(agents) == 22
+    assert len(agents) == 26
     sec_agents = [a for a in agents if a["group"] == "security"]
-    assert len(sec_agents) == 8
+    assert len(sec_agents) == 12
     codes = {a["agent_code"] for a in sec_agents}
     assert codes == {
         "AGT-GRC-01", "AGT-BLUE-01", "AGT-ITDR-01", "AGT-RED-01",
         "AGT-SASE-01", "AGT-DSO-01", "AGT-ARCH-01", "AGT-RES-01",
+        "AGT-REG-01", "AGT-SBOM-01", "AGT-CUI-01", "AGT-HUNT-01",
     }
 
 
@@ -79,8 +80,8 @@ def test_orchestrate_full_autonomous_swarm(client):
     orch = client.post("/api/v1/agents/orchestrate")
     assert orch.status_code == 200
     data = orch.json()
-    assert data["orchestrated_agents"] == 22
-    assert data["active_agents_run"] == 22
+    assert data["orchestrated_agents"] == 26
+    assert data["active_agents_run"] == 26
     assert data["total_actions_executed"] >= 2
 
     # Verify AI agent guardrail was self-healed

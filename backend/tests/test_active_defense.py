@@ -26,7 +26,7 @@ def test_active_defense_status_and_environments(client):
     res = client.get("/api/v1/active-defense/status")
     assert res.status_code == 200
     d = res.json()
-    assert d["total_operators"] == 22
+    assert d["total_operators"] == 26
     assert len(d["complex_environments"]) == 8
     assert len(d["guardrails"]) == 6
     assert d["defense_posture"]["level"] in {"NORMAL", "ELEVATED", "CONTAINMENT", "LOCKDOWN"}

@@ -1854,7 +1854,7 @@
           <h2 class="text-xl font-bold text-white flex items-center gap-2">
             <i data-lucide="bot" class="w-5 h-5 text-amber-400"></i> Central de Agentes Autônomos (Segurança, ITSM & Dev)
           </h2>
-          <p class="text-xs text-gray-400">22 agentes e operadores especializados: 8 de Segurança, 6 de ITSM/TI, 4 de Dev Auto-Fix e 4 de Cloud/Infra Ops (Multi-Hyperscaler)</p>
+          <p class="text-xs text-gray-400">26 agentes e operadores especializados (agnósticos a IA): 12 de Segurança, 6 de ITSM/TI, 4 de Dev Auto-Fix e 4 de Cloud/Infra Ops (Multi-Hyperscaler)</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button onclick="exportReport('autonomous_agents', 'csv')" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-emerald-300 font-semibold text-xs rounded-lg">CSV Agentes</button>
@@ -1868,8 +1868,8 @@
 
       <!-- Group Filter Pills -->
       <div class="flex flex-wrap gap-2 text-xs">
-        <button onclick="filterAgentsGroup('all')" id="agt-pill-all" class="agt-pill px-3 py-1.5 rounded-full bg-amber-500 text-black font-bold">Todos (22)</button>
-        <button onclick="filterAgentsGroup('security')" id="agt-pill-security" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🛡️ Segurança (8)</button>
+        <button onclick="filterAgentsGroup('all')" id="agt-pill-all" class="agt-pill px-3 py-1.5 rounded-full bg-amber-500 text-black font-bold">Todos (26)</button>
+        <button onclick="filterAgentsGroup('security')" id="agt-pill-security" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🛡️ Segurança (12)</button>
         <button onclick="filterAgentsGroup('itsm')" id="agt-pill-itsm" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🎫 ITSM / Time de TI (6)</button>
         <button onclick="filterAgentsGroup('dev')" id="agt-pill-dev" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">💻 Dev & Auto-Fix (4)</button>
         <button onclick="filterAgentsGroup('ops')" id="agt-pill-ops" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">☁️ Cloud & Infra Ops (4)</button>
@@ -1915,6 +1915,44 @@
       </div>
 
       <div id="agents-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+
+      <!-- Universal Provider-Agnostic AI Runtime Hub (Zero Lock-In / Air-Gap BYOK) -->
+      <div class="glass-card jaguar-surface rounded-2xl p-5 space-y-4 border border-purple-500/35 text-xs">
+        <div class="jaguar-coat-strip"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="cpu" class="w-4 h-4 text-purple-400"></i> Runtime Universal de IA (Agnóstico • BYOK • Air-Gap Safe)
+            </h3>
+            <p class="text-[11px] text-gray-400">Execute qualquer um dos 26 agentes em OpenAI, Anthropic, Gemini, Azure OpenAI, AWS Bedrock, Ollama local, vLLM/OpenAI-compatible (Groq/Mistral/DeepSeek) ou Motor Determinístico Air-Gapped — com teto de classificação CUI/Restricted e mascaramento PII</p>
+          </div>
+          <button type="button" onclick="loadAiProvidersPanel()" class="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-purple-300 rounded-lg font-semibold">Atualizar Provedores</button>
+        </div>
+
+        <div id="ai-providers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2 border-t border-gray-800">
+          <div class="space-y-2">
+            <div class="font-bold text-purple-300">Executar Agente em Qualquer Serviço de IA</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="ai-inv-agent" class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-2 text-white"></select>
+              <select id="ai-inv-provider" class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-2 text-white"></select>
+              <select id="ai-inv-class" class="bg-gray-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-amber-200 font-semibold">
+                <option value="Internal">Internal</option>
+                <option value="Public">Public</option>
+                <option value="CUI">CUI (Protegido)</option>
+                <option value="Restricted">Restricted (Air-Gap)</option>
+              </select>
+            </div>
+            <textarea id="ai-inv-prompt" rows="2" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white" placeholder="Instrução para o agente...">Resuma os principais riscos ativos, status de SBOMs e prazos regulatórios prioritários.</textarea>
+            <button type="button" onclick="invokeAgentOnSelectedAi()" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-lg">▶ Executar via Runtime Universal</button>
+          </div>
+          <div class="space-y-1.5">
+            <div class="font-bold text-cyan-300">Saída Auditada & Telemetria de Fallback</div>
+            <pre id="ai-inv-output" class="p-3 rounded-xl bg-black border border-gray-800 text-[10.5px] text-emerald-300 overflow-x-auto max-h-44 whitespace-pre-wrap">Selecione um agente e um provedor de IA para executar com Guardrails + teto de classificação.</pre>
+          </div>
+        </div>
+      </div>
 
       <!-- Developer Code Review & Automated Remediation Studio -->
       <div class="glass-card jaguar-surface rounded-2xl p-5 space-y-4 border border-cyan-500/30">
@@ -2998,8 +3036,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.25"></script>
-  <script src="spatial_webcam.js?v=2027.25"></script>
-  <script src="app.js?v=2027.25"></script>
+  <script src="i18n.js?v=2027.26"></script>
+  <script src="spatial_webcam.js?v=2027.26"></script>
+  <script src="app.js?v=2027.26"></script>
 </body>
 </html>

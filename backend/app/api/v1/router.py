@@ -25,6 +25,7 @@ from app.api.v1.system_health import router as system_health_router
 from app.api.v1.arch_lab import router as arch_lab_router
 from app.api.v1.active_defense import router as active_defense_router
 from app.api.v1.regulatory import router as regulatory_router
+from app.api.v1.ai_providers import router as ai_providers_router
 
 api_v1_router = APIRouter(prefix="/v1")
 
@@ -54,3 +55,4 @@ api_v1_router.include_router(system_health_router)
 api_v1_router.include_router(arch_lab_router)
 api_v1_router.include_router(active_defense_router)
 api_v1_router.include_router(regulatory_router)
+api_v1_router.include_router(ai_providers_router)

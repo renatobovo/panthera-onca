@@ -38,7 +38,9 @@ async def lifespan(app: FastAPI):
     try:
         init_db(db)
         from app.services.regulatory_engine_service import seed_regulatory_baselines
+        from app.services.ai_provider_service import seed_ai_providers
         seed_regulatory_baselines(db)
+        seed_ai_providers(db)
         ensure_performance_indexes()
         logger.info("Panthera onca database models, schema migrations, regulatory baselines & seed telemetry loaded successfully.")
     except Exception as e:

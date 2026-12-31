@@ -720,7 +720,100 @@ AGENT_HANDLERS = {
     "AGT-OPS-AZG-02": _run_ops_azg_agent,
     "AGT-OPS-K8S-03": _run_ops_k8s_agent,
     "AGT-OPS-FIN-04": _run_ops_finops_agent,
+    # 4 Specialized Regulatory, Supply Chain, Sovereign AI Boundary & Threat Hunting Agents (v=2027.26)
+    "AGT-REG-01": lambda db, agent, can_act: _run_regulatory_sentinel_agent(db, agent, can_act),
+    "AGT-SBOM-01": lambda db, agent, can_act: _run_sbom_verifier_agent(db, agent, can_act),
+    "AGT-CUI-01": lambda db, agent, can_act: _run_cui_ai_boundary_agent(db, agent, can_act),
+    "AGT-HUNT-01": lambda db, agent, can_act: _run_threat_hunter_agent(db, agent, can_act),
 }
+
+
+def _run_regulatory_sentinel_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    from app.models.regulatory import RegulatoryBaseline
+    findings, actions, recs = [], [], []
+    upcoming = db.query(RegulatoryBaseline).filter(RegulatoryBaseline.status == "Upcoming").all()
+    updated = db.query(RegulatoryBaseline).filter(RegulatoryBaseline.status == "Updated").all()
+    critical_slas = [b for b in db.query(RegulatoryBaseline).all() if any(t in (b.incident_sla or "").lower() for t in ("6 hora", "1h", "4h", "24h"))]
+    for b in upcoming:
+        findings.append(f"Norma próxima/vigência futura: {b.baseline_code} ({b.region}) — {b.effective_date}")
+        recs.append(f"Executar análise de aderência para {b.baseline_code} antes de {b.effective_date}.")
+    for b in updated[:6]:
+        findings.append(f"Norma atualizada: {b.baseline_code} v{b.baseline_version} (SLA: {b.incident_sla})")
+    if critical_slas:
+        recs.append(f"{len(critical_slas)} linha(s) de base exigem resposta/notificação ultra-rápida (≤ 24h) — valide runbooks SOAR.")
+    if can_act and upcoming:
+        actions.append(f"Sinalizadas {len(upcoming)} norma(s) Upcoming para revisão executiva GRC.")
+    return findings, actions, recs
+
+
+def _run_sbom_verifier_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    findings, actions, recs = [], [], []
+    budget = agent.max_actions_per_cycle
+    bad_runs = db.query(DevSecOpsPipelineRun).filter(DevSecOpsPipelineRun.signature_status == "invalid").all()
+    unsigned_runs = db.query(DevSecOpsPipelineRun).filter(DevSecOpsPipelineRun.signature_status.in_(["unsigned", "unverified_missing_key"])).all()
+    for r in bad_runs:
+        findings.append(f"CRÍTICO: assinatura inválida em {r.repository} ({r.run_id})")
+        if can_act and len(actions) < budget:
+            if r.gate_status != "Blocked":
+                r.gate_status = "Blocked"
+                actions.append(f"Gate de CI/CD bloqueado forçadamente para {r.run_id} ({r.repository}).")
+            if _maybe_create_itsm_ticket(
+                db, "Jira", f"[SBOM Tamper] Assinatura inválida em {r.repository}",
+                f"Execução {r.run_id} bloqueada pelo agente {agent.agent_code}. Verifique proveniência Ed25519/ECDSA/Cosign.",
+                "Critical", "DevSecOps / Supply Chain", "DEVSECOPS_RUN", r.run_id, agent.agent_code,
+            ):
+                actions.append(f"Ticket crítico aberto para adulteração em {r.run_id}.")
+    if unsigned_runs:
+        findings.append(f"{len(unsigned_runs)} pipeline(s)/SBOM(s) sem assinatura verificada (unsigned ou sem chave pública).")
+        recs.append("Adotar assinatura obrigatória Ed25519 / Cosign em CI/CD antes de promover artefatos.")
+    return findings, actions, recs
+
+
+def _run_cui_ai_boundary_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    from app.models.ai_providers import AIProviderConfig
+    from app.models.platform_pillars import IngestionRecord
+    findings, actions, recs = [], [], []
+    cui_count = db.query(IngestionRecord).filter(IngestionRecord.data_classification.in_(["CUI", "Restricted"])).count()
+    risky_providers = db.query(AIProviderConfig).filter(
+        AIProviderConfig.is_air_gapped == False,  # noqa: E712
+        AIProviderConfig.data_classification_ceiling == "Restricted",
+    ).all()
+    external_no_redact = db.query(AIProviderConfig).filter(
+        AIProviderConfig.is_air_gapped == False,  # noqa: E712
+        AIProviderConfig.redact_pii == False,  # noqa: E712
+    ).all()
+    if cui_count:
+        findings.append(f"{cui_count} lote(s) marcado(s) como CUI/Restricted sob fiscalização ativa.")
+    for p in risky_providers:
+        findings.append(f"ALERTA: provedor externo '{p.provider_code}' permite classificação Restricted!")
+        if can_act:
+            p.data_classification_ceiling = "Internal"
+            actions.append(f"Teto de '{p.provider_code}' reduzido automaticamente de Restricted → Internal.")
+    for p in external_no_redact:
+        findings.append(f"Provedor externo '{p.provider_code}' está sem mascaramento PII.")
+        if can_act:
+            p.redact_pii = True
+            actions.append(f"Mascaramento PII/Secrets ativado em '{p.provider_code}'.")
+    if not risky_providers and not external_no_redact:
+        recs.append("Fronteira de IA/CUI íntegra: dados Restricted permanecem em provedores air-gapped (AI-LOCAL / Ollama).")
+    return findings, actions, recs
+
+
+def _run_threat_hunter_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    from app.models.csma import OCSFSecurityEvent
+    findings, actions, recs = [], [], []
+    high_ocsf = db.query(OCSFSecurityEvent).filter(OCSFSecurityEvent.severity_id >= 4).count()
+    open_itdr = db.query(ITDRThreatEvent).filter(ITDRThreatEvent.response_status.in_(["Detected", "Step-Up Triggered"])).all()
+    iocs = db.query(ThreatIntelIndicator).filter(ThreatIntelIndicator.is_blocked == False).count()  # noqa: E712
+    if high_ocsf:
+        findings.append(f"{high_ocsf} evento(s) OCSF de severidade High/Critical disponíveis para hunt.")
+    for ev in open_itdr[:5]:
+        findings.append(f"Identidade suspeita {ev.identity_principal} ({ev.threat_type}, risco {ev.risk_score}).")
+        recs.append(f"Correlacionar {ev.identity_principal} nos logs OCSF e avaliar revogação CAEP.")
+    if iocs:
+        findings.append(f"{iocs} IoC(s) de Threat Intel ainda não bloqueados na borda.")
+        recs.append("Bloquear IoCs pendentes no WAF/SASE e rodar caça retroativa.")
+    return findings, actions, recs
 
 
 def execute_agent_cycle(
