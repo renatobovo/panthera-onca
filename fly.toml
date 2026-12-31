@@ -1,0 +1,40 @@
+# Fly.io Deployment Configuration — Panthera onca (v2027.40)
+# Usage:
+#   fly launch --no-deploy
+#   fly secrets set SECRET_KEY="$(openssl rand -hex 32)" \
+#     PANTHERA_VAULT_KEY="$(python3 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" \
+#     ITSM_WEBHOOK_SECRET="$(openssl rand -hex 32)" \
+#     ALLOW_DEMO_MODE=False
+#   fly deploy
+
+app = "panthera-onca"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ENVIRONMENT = "production"
+  DEBUG = "False"
+  PORT = "8000"
+  RATE_LIMIT_ENABLED = "True"
+  RATE_LIMIT_PER_MINUTE = "600"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "15s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

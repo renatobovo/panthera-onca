@@ -5,6 +5,14 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.40] - 2026-12-31
+
+### Added
+- **Online Cloud Deployment Kit & Security Pre-Flight Checklist:**
+  - Unified non-root root [Dockerfile](Dockerfile) serving both `backend/` and air-gapped `frontend/` with `psycopg[binary]`, `redis`, dynamic `${PORT:-8000}`, and `/health` check.
+  - Ready-to-deploy manifests: [render.yaml](render.yaml) (Render HTTPS Blueprint + Postgres), [fly.toml](fly.toml) (Fly.io `gru`, `force_https`), [railway.json](railway.json), and hardened Kubernetes bundle [infra/k8s/deployment.yaml](infra/k8s/deployment.yaml) (`restricted` PSA, non-root, `NetworkPolicy`, TLS `Ingress`, `HPA`).
+  - [scripts/generate_prod_env.py](scripts/generate_prod_env.py) (mode `0600` strong key generator + 10/10 pre-flight checklist) and [docs/DEPLOY_ONLINE.md](docs/DEPLOY_ONLINE.md).
+
 ## [2027.39] - 2026-12-31
 
 ### Added
