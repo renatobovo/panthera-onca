@@ -49,7 +49,13 @@ from app.models.resilience_btg import (
     BreakGlassSession,
 )
 from app.models.organizations import Organization
-from app.models.regulatory import RegulatoryBaseline, RegulatorySyncRun, OperationProfile
+from app.models.regulatory import (
+    RegulatoryBaseline,
+    RegulatorySyncRun,
+    OperationProfile,
+    RegulatoryWatchlistSource,
+    RegulatoryAlert,
+)
 from app.models.ai_providers import AIProviderConfig, AgentAIBinding
 
 __all__ = [

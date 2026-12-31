@@ -799,18 +799,39 @@ def ingest_custom_regulatory_pack(
     if sig_info["status"] == "invalid":
         raise ValueError("Assinatura do pacote regulatório INVÁLIDA — ingestão rejeitada para proteção da baseline!")
 
-    added = updated = 0
+    added = updated = alerts_created = 0
+    from app.services.regulatory_monitor_service import record_regulatory_alert
     for raw in baselines:
         if not raw.get("baseline_code") or not raw.get("name"):
             raise ValueError("Cada item precisa de 'baseline_code' e 'name'.")
         res = _upsert_baseline(db, raw, sig_status=sig_info["status"])
         if res == "added":
             added += 1
+            if record_regulatory_alert(
+                db, "custom_pack", raw["name"], raw.get("authority", source_label),
+                raw.get("region", "GLOBAL").upper(), raw.get("sectors_csv", "all"),
+                raw.get("operational_tier", "regulated_critical"), "new_regulation",
+                raw.get("impact_level", "High"),
+                raw.get("delta_summary") or f"Nova regulamentação ingerida via {source_label}.",
+                baseline_code=raw["baseline_code"], detected_version=raw.get("baseline_version"),
+                detected_sla=raw.get("incident_sla"), reference_url=raw.get("source_reference"),
+            ):
+                alerts_created += 1
         elif res == "updated":
             updated += 1
+            if record_regulatory_alert(
+                db, "custom_pack", f"[Atualização] {raw['name']}", raw.get("authority", source_label),
+                raw.get("region", "GLOBAL").upper(), raw.get("sectors_csv", "all"),
+                raw.get("operational_tier", "regulated_critical"), "version_update",
+                raw.get("impact_level", "High"),
+                raw.get("delta_summary") or f"Versão atualizada para {raw.get('baseline_version')}.",
+                baseline_code=raw["baseline_code"], detected_version=raw.get("baseline_version"),
+                detected_sla=raw.get("incident_sla"), reference_url=raw.get("source_reference"),
+            ):
+                alerts_created += 1
 
     sync_id = f"RSYNC-PACK-{uuid.uuid4().hex[:5].upper()}"
-    summary = f"Pacote customizado '{source_label}' ingerido [sig:{sig_info['status']}]: {len(baselines)} verificadas, +{added} novas, {updated} atualizadas."
+    summary = f"Pacote customizado '{source_label}' ingerido [sig:{sig_info['status']}]: {len(baselines)} verificadas, +{added} novas, {updated} atualizadas, {alerts_created} alerta(s)."
     db.add(RegulatorySyncRun(
         sync_id=sync_id,
         sync_mode="custom_pack",
@@ -831,6 +852,7 @@ def ingest_custom_regulatory_pack(
         "baselines_checked": len(baselines),
         "baselines_added": added,
         "baselines_updated": updated,
+        "alerts_created": alerts_created,
         "summary": summary,
     }
 

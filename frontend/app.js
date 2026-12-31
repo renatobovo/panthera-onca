@@ -6186,10 +6186,12 @@ async function exportArchitectureDossierMd() {
 
 /* ---------- Global Segregated Regulatory Engine & CISO Customizer ---------- */
 async function loadRegulatoryTab() {
-  const [tierRes, evoRes, profRes] = await Promise.all([
+  const [tierRes, evoRes, profRes, srcRes, alertRes] = await Promise.all([
     apiFetch('/regulatory/tiers'),
     apiFetch('/regulatory/evolution'),
     apiFetch('/regulatory/profiles'),
+    apiFetch('/regulatory/sources'),
+    apiFetch('/regulatory/alerts'),
   ]);
   if (tierRes.ok) {
     const d = await tierRes.json();
@@ -6244,6 +6246,48 @@ async function loadRegulatoryTab() {
           <button type="button" onclick="deleteOperationProfile('${escapeJsAttr(p.profile_code)}')" class="text-red-400 hover:text-red-300 px-1.5" title="Remover">✕</button>
         </div>
       `).join('') || '<div class="text-gray-500 text-[11px]">Nenhum perfil customizado salvo ainda.</div>';
+    }
+  }
+  if (srcRes && srcRes.ok) {
+    const sd = await srcRes.json();
+    const sc = document.getElementById('reg-sources-count');
+    if (sc) sc.textContent = `${sd.total} fonte(s)`;
+    const sl = document.getElementById('reg-sources-list');
+    if (sl) {
+      sl.innerHTML = (sd.sources || []).map(s => `
+        <div class="p-2.5 rounded-xl bg-gray-950 border border-gray-800 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-white text-[11px] truncate">${escapeHtml(s.name)}</div>
+            <div class="text-[10px] font-mono text-gray-400">${escapeHtml(s.region)} • ${escapeHtml(s.source_type)} • ${s.items_detected_total || 0} detect.</div>
+            ${s.last_status_note ? `<div class="text-[10px] text-cyan-300/80 truncate">${escapeHtml(s.last_status_note)}</div>` : ''}
+          </div>
+          <button type="button" onclick="pollRegulatorySource('${escapeJsAttr(s.source_code)}')" class="shrink-0 px-2.5 py-1 bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 rounded font-bold text-[10px]">Coletar</button>
+        </div>
+      `).join('');
+    }
+  }
+  if (alertRes && alertRes.ok) {
+    const ad = await alertRes.json();
+    const ab = document.getElementById('reg-alerts-badge');
+    if (ab) ab.textContent = `${ad.new_count || 0} novos`;
+    const al = document.getElementById('reg-alerts-list');
+    if (al) {
+      al.innerHTML = (ad.alerts || []).map(a => `
+        <div class="p-2.5 rounded-xl bg-gray-950 border ${a.status === 'new' ? 'border-amber-500/45' : 'border-gray-800'} space-y-1">
+          <div class="flex flex-wrap justify-between gap-1 text-[10px]">
+            <span class="font-mono font-bold text-amber-300">${escapeHtml(a.region)} • ${escapeHtml(a.impact_level)} • ${escapeHtml(a.status)}</span>
+            <span class="text-gray-500 font-mono">${escapeHtml(a.alert_code)}</span>
+          </div>
+          <div class="font-bold text-white text-[11px]">${escapeHtml(a.title)}</div>
+          <div class="text-[10.5px] text-gray-400">${escapeHtml(a.summary || '')}</div>
+          ${a.status === 'adopted' ? '' : `
+            <div class="flex gap-1.5 pt-1">
+              <button type="button" onclick="updateRegAlertStatus('${escapeJsAttr(a.alert_code)}', 'reviewed')" class="px-2 py-0.5 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded text-[10px]">Revisar</button>
+              <button type="button" onclick="updateRegAlertStatus('${escapeJsAttr(a.alert_code)}', 'adopted')" class="px-2 py-0.5 bg-emerald-600/30 hover:bg-emerald-600 text-emerald-200 rounded font-bold text-[10px]">Adotar na Baseline</button>
+            </div>
+          `}
+        </div>
+      `).join('') || '<div class="text-gray-500 text-[11px]">Nenhum alerta regulatório pendente.</div>';
     }
   }
   lucide.createIcons();
@@ -6352,6 +6396,91 @@ async function deleteOperationProfile(code) {
     showToast(`Perfil ${code} removido.`, 'info');
     loadRegulatoryTab();
   }
+}
+
+function loadRegTemplate(kind) {
+  const el = document.getElementById('reg-pack-json');
+  if (!el) return;
+  if (kind === 'xml') {
+    el.value = `<rss version="2.0">\n  <channel>\n    <title>Boletim Regulatório Oficial</title>\n    <item>\n      <title>Nova Diretiva de Notificação de Incidentes em 24h</title>\n      <link>https://www.enisa.europa.eu</link>\n      <description>Obrigação obrigatória de reporte inicial em 24h e SBOM CycloneDX.</description>\n      <pubDate>2026-12-31</pubDate>\n    </item>\n  </channel>\n</rss>`;
+  } else {
+    el.value = JSON.stringify({
+      source_label: 'Circular Setorial Oficial 2026',
+      baselines: [{
+        baseline_code: 'BR-CIRC-2026',
+        name: 'Circular Cibernética Setorial 2026',
+        authority: 'Regulador Nacional',
+        region: 'BR',
+        sectors_csv: 'finance',
+        operational_tier: 'regulated_critical',
+        baseline_version: '2026.1',
+        incident_sla: '24h',
+        delta_summary: 'Novos controles de cadeia de suprimentos e MFA resistente a phishing.',
+      }],
+    }, null, 2);
+  }
+}
+
+function loadRegPackFile(ev) {
+  const file = ev.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const el = document.getElementById('reg-pack-json');
+    if (el) el.value = String(reader.result || '');
+    showToast(`Arquivo carregado: ${file.name}`, 'info');
+  };
+  reader.readAsText(file);
+}
+
+async function submitRegulatoryXml() {
+  const xml_content = document.getElementById('reg-pack-json')?.value || '';
+  const region = document.getElementById('reg-filter-region')?.value || 'GLOBAL';
+  const res = await apiFetch('/regulatory/feed/ingest-xml', {
+    method: 'POST',
+    body: JSON.stringify({ source_label: 'RSS/Atom Upload', xml_content, region, sectors_csv: 'all' }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao ingerir XML/RSS.', 'error');
+  showToast(d.summary || 'Feed XML coletado!', 'success');
+  loadRegulatoryTab();
+}
+
+async function submitAddRegSource(ev) {
+  ev.preventDefault();
+  const payload = {
+    source_code: document.getElementById('reg-src-code')?.value.trim().toUpperCase(),
+    name: document.getElementById('reg-src-name')?.value.trim(),
+    authority: 'Regulador / Operador',
+    region: document.getElementById('reg-filter-region')?.value || 'GLOBAL',
+    source_type: document.getElementById('reg-src-url')?.value.trim() ? 'official_rss' : 'airgap_drop',
+    feed_url: document.getElementById('reg-src-url')?.value.trim() || null,
+  };
+  const res = await apiFetch('/regulatory/sources', { method: 'POST', body: JSON.stringify(payload) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao adicionar fonte.', 'error');
+  showToast(`Fonte ${d.source_code} adicionada ao monitoramento!`, 'success');
+  ev.target.reset();
+  loadRegulatoryTab();
+}
+
+async function pollRegulatorySource(code) {
+  const res = await apiFetch(`/regulatory/sources/${encodeURIComponent(code)}/poll`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao coletar fonte.', 'error');
+  showToast(`[${code}] ${d.message}`, d.status === 'polled' ? 'success' : 'info');
+  loadRegulatoryTab();
+}
+
+async function updateRegAlertStatus(code, status) {
+  const res = await apiFetch(`/regulatory/alerts/${encodeURIComponent(code)}/status`, {
+    method: 'POST',
+    body: JSON.stringify({ status }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao atualizar alerta.', 'error');
+  showToast(status === 'adopted' ? `Adotado na baseline ${d.baseline_code}!` : `Alerta marcado como ${status}.`, 'success');
+  loadRegulatoryTab();
 }
 
 /* ---------- Universal Provider-Agnostic AI Runtime ---------- */

@@ -994,13 +994,52 @@
           <div id="reg-evolution-list" class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar pr-1"></div>
         </div>
         <div class="glass-card rounded-2xl p-5 space-y-3">
-          <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <i data-lucide="upload-cloud" class="w-4 h-4 text-emerald-400"></i> Alimentar Novo Pacote Regulatório (JSON / Air-Gap)
-          </h3>
-          <textarea id="reg-pack-json" rows="7" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 font-mono text-[10.5px] text-emerald-300" placeholder='{"source_label":"Circular Setorial 2026","baselines":[{"baseline_code":"BR-XYZ-2026","name":"Norma Exemplo","authority":"Regulador","region":"BR","sectors_csv":"finance","operational_tier":"regulated_critical","baseline_version":"1.0","incident_sla":"24h"}]}'></textarea>
-          <button type="button" onclick="submitRegulatoryPack()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">Alimentar Baseline</button>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-emerald-400"></i> Coletor Regulatório Multi-Formato (JSON / RSS-XML / Air-Gap)
+            </h3>
+            <div class="flex flex-wrap gap-1.5 text-[10.5px]">
+              <button type="button" onclick="loadRegTemplate('json')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-amber-300 rounded font-semibold">Exemplo JSON</button>
+              <button type="button" onclick="loadRegTemplate('xml')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-cyan-300 rounded font-semibold">Exemplo RSS/XML</button>
+              <label class="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-emerald-300 rounded font-semibold cursor-pointer">Upload Arquivo<input type="file" accept=".json,.xml,.rss" class="hidden" onchange="loadRegPackFile(event)" /></label>
+            </div>
+          </div>
+          <textarea id="reg-pack-json" rows="6" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 font-mono text-[10.5px] text-emerald-300" placeholder='Cole um pacote JSON estruturado ou feed RSS 2.0 / Atom XML de órgão regulador...'></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="submitRegulatoryPack()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">Alimentar Baseline (JSON)</button>
+            <button type="button" onclick="submitRegulatoryXml()" class="px-3 py-1.5 bg-cyan-600/30 hover:bg-cyan-600/50 border border-cyan-500/40 text-cyan-200 font-bold rounded-lg">Coletar Feed XML / RSS</button>
+          </div>
           <h4 class="text-[11px] font-bold text-gray-300 pt-2 border-t border-gray-800">Perfis Operacionais Salvos</h4>
-          <div id="reg-profiles-list" class="space-y-2 max-h-40 overflow-y-auto custom-scrollbar"></div>
+          <div id="reg-profiles-list" class="space-y-2 max-h-36 overflow-y-auto custom-scrollbar"></div>
+        </div>
+      </div>
+
+      <!-- Regulatory Watchlist Monitoring & New Regulation Alerts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 text-xs">
+        <div class="glass-card rounded-2xl p-5 space-y-3 border border-cyan-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="radar" class="w-4 h-4 text-cyan-400"></i> Fontes Oficiais Monitoradas (Reguladores)
+            </h3>
+            <span id="reg-sources-count" class="text-[10.5px] font-mono text-cyan-300"></span>
+          </div>
+          <div id="reg-sources-list" class="space-y-2 max-h-64 overflow-y-auto custom-scrollbar pr-1"></div>
+          <form onsubmit="submitAddRegSource(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-gray-800 text-[11px]">
+            <input id="reg-src-code" required placeholder="Código (SRC-XX)" class="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-white font-mono uppercase" />
+            <input id="reg-src-name" required placeholder="Nome da fonte" class="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-white" />
+            <input id="reg-src-url" placeholder="URL RSS/JSON oficial" class="bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-white" />
+            <button type="submit" class="px-2.5 py-1.5 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded-lg">+ Nova Fonte</button>
+          </form>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5 space-y-3 border border-amber-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="bell-ring" class="w-4 h-4 text-amber-400"></i> Alertas de Novas Regulações & Mudanças
+            </h3>
+            <span id="reg-alerts-badge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px]">0 novos</span>
+          </div>
+          <div id="reg-alerts-list" class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar pr-1"></div>
         </div>
       </div>
     </div>
@@ -1920,7 +1959,7 @@
             <h3 class="text-base font-bold text-white flex items-center gap-2">
               <i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i> Defesa Ativa & Controle de Autonomia (Humano ↔ IA)
             </h3>
-            <p class="text-[11px] text-gray-400">Governe o nível de autonomia dos 22 operadores no grupo selecionado e execute varreduras de defesa ativa com guardrails de precisão</p>
+            <p class="text-[11px] text-gray-400">Governe o nível de autonomia dos 26 operadores no grupo selecionado e execute varreduras de defesa ativa com guardrails de precisão</p>
           </div>
           <span id="ad-posture-badge" class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-extrabold">POSTURA: --</span>
         </div>
@@ -3071,8 +3110,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.27"></script>
-  <script src="spatial_webcam.js?v=2027.27"></script>
-  <script src="app.js?v=2027.27"></script>
+  <script src="i18n.js?v=2027.30"></script>
+  <script src="spatial_webcam.js?v=2027.29"></script>
+  <script src="app.js?v=2027.29"></script>
 </body>
 </html>

@@ -8,7 +8,19 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.rbac import require_permission
-from app.models.regulatory import OperationProfile, RegulatoryBaseline, RegulatorySyncRun
+from app.models.regulatory import (
+    OperationProfile,
+    RegulatoryAlert,
+    RegulatoryBaseline,
+    RegulatorySyncRun,
+    RegulatoryWatchlistSource,
+)
+from app.services.regulatory_monitor_service import (
+    adopt_alert_as_baseline,
+    ingest_xml_regulatory_feed,
+    poll_watchlist_source,
+    seed_watchlist_sources,
+)
 from app.services.regulatory_engine_service import (
     OPERATIONAL_TIERS,
     REGIONS,
@@ -210,3 +222,194 @@ def delete_operation_profile(
     db.delete(prof)
     db.commit()
     return {"deleted": True, "profile_code": profile_code}
+
+
+class WatchlistSourceCreate(BaseModel):
+    source_code: str = Field(..., min_length=3, max_length=50, pattern="^[A-Za-z0-9_-]+$")
+    name: str = Field(..., min_length=3, max_length=200)
+    authority: str = Field(..., min_length=2, max_length=160)
+    region: str = Field(default="GLOBAL", max_length=30)
+    sectors_csv: str = Field(default="all", max_length=240)
+    source_type: str = Field(default="official_rss", pattern="^(official_rss|official_api|json_feed|airgap_drop)$")
+    feed_url: Optional[str] = Field(default=None, max_length=400)
+    poll_interval_hours: int = Field(default=24, ge=0, le=720)
+
+
+class XmlFeedIngestRequest(BaseModel):
+    source_label: str = Field(default="Offline RSS/Atom Feed", min_length=2, max_length=150)
+    xml_content: str = Field(..., min_length=20, max_length=2000000)
+    region: str = Field(default="GLOBAL", max_length=30)
+    sectors_csv: str = Field(default="all", max_length=240)
+
+
+class AlertStatusUpdate(BaseModel):
+    status: str = Field(..., pattern="^(new|reviewed|adopted|dismissed)$")
+
+
+@router.get("/sources")
+def list_watchlist_sources(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("dashboard:read")),
+):
+    seed_watchlist_sources(db)
+    rows = db.query(RegulatoryWatchlistSource).order_by(RegulatoryWatchlistSource.region.asc(), RegulatoryWatchlistSource.source_code.asc()).all()
+    new_alerts = db.query(RegulatoryAlert).filter(RegulatoryAlert.status == "new").count()
+    return {
+        "total": len(rows),
+        "new_alerts_count": new_alerts,
+        "sources": [
+            {
+                "source_code": s.source_code,
+                "name": s.name,
+                "authority": s.authority,
+                "region": s.region,
+                "sectors_csv": s.sectors_csv,
+                "source_type": s.source_type,
+                "feed_url": s.feed_url,
+                "poll_interval_hours": s.poll_interval_hours,
+                "status": s.status,
+                "items_detected_total": s.items_detected_total or 0,
+                "last_status_note": s.last_status_note,
+                "last_checked_at": s.last_checked_at.isoformat() if s.last_checked_at else None,
+            }
+            for s in rows
+        ],
+    }
+
+
+@router.post("/sources", status_code=status.HTTP_201_CREATED)
+def create_watchlist_source(
+    payload: WatchlistSourceCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("grc:write")),
+):
+    from app.core.validators import validate_http_url
+    code = payload.source_code.upper()
+    if db.query(RegulatoryWatchlistSource).filter(RegulatoryWatchlistSource.source_code == code).first():
+        raise HTTPException(status_code=409, detail=f"Fonte '{code}' já existe.")
+    if payload.feed_url:
+        validate_http_url(payload.feed_url, "feed_url", allow_private=False)
+    src = RegulatoryWatchlistSource(
+        source_code=code,
+        name=payload.name.strip(),
+        authority=payload.authority.strip(),
+        region=payload.region.upper(),
+        sectors_csv=payload.sectors_csv,
+        source_type=payload.source_type,
+        feed_url=payload.feed_url,
+        poll_interval_hours=payload.poll_interval_hours,
+    )
+    db.add(src)
+    db.commit()
+    db.refresh(src)
+    return {"source_code": src.source_code, "name": src.name, "status": src.status}
+
+
+@router.delete("/sources/{source_code}")
+def delete_watchlist_source(
+    source_code: str,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("grc:write")),
+):
+    src = db.query(RegulatoryWatchlistSource).filter(RegulatoryWatchlistSource.source_code == source_code).first()
+    if not src:
+        raise HTTPException(status_code=404, detail="Fonte não encontrada.")
+    db.delete(src)
+    db.commit()
+    return {"deleted": True, "source_code": source_code}
+
+
+@router.post("/sources/{source_code}/poll")
+def poll_source_endpoint(
+    source_code: str,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("grc:write")),
+):
+    seed_watchlist_sources(db)
+    src = db.query(RegulatoryWatchlistSource).filter(RegulatoryWatchlistSource.source_code == source_code).first()
+    if not src:
+        raise HTTPException(status_code=404, detail="Fonte não encontrada.")
+    actor = current_user.get("username") or current_user.get("sub", "ciso")
+    role = current_user.get("role", "ciso_grc")
+    return poll_watchlist_source(db, src, actor=actor, actor_role=role)
+
+
+@router.post("/feed/ingest-xml", status_code=status.HTTP_201_CREATED)
+def ingest_xml_endpoint(
+    payload: XmlFeedIngestRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("grc:write")),
+):
+    actor = current_user.get("username") or current_user.get("sub", "ciso")
+    role = current_user.get("role", "ciso_grc")
+    try:
+        return ingest_xml_regulatory_feed(
+            db=db,
+            source_label=payload.source_label,
+            xml_text=payload.xml_content,
+            region=payload.region.upper(),
+            sectors_csv=payload.sectors_csv,
+            actor=actor,
+            actor_role=role,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
+@router.get("/alerts")
+def list_regulatory_alerts(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    region: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("dashboard:read")),
+):
+    q = db.query(RegulatoryAlert)
+    if status_filter:
+        q = q.filter(RegulatoryAlert.status == status_filter)
+    if region:
+        q = q.filter(RegulatoryAlert.region == region.upper())
+    rows = q.order_by(RegulatoryAlert.detected_at.desc(), RegulatoryAlert.id.desc()).limit(100).all()
+    return {
+        "total": len(rows),
+        "new_count": sum(1 for r in rows if r.status == "new"),
+        "alerts": [
+            {
+                "alert_code": a.alert_code,
+                "source_code": a.source_code,
+                "baseline_code": a.baseline_code,
+                "title": a.title,
+                "authority": a.authority,
+                "region": a.region,
+                "operational_tier": a.operational_tier,
+                "detected_version": a.detected_version,
+                "detected_sla": a.detected_sla,
+                "impact_level": a.impact_level,
+                "alert_type": a.alert_type,
+                "reference_url": a.reference_url,
+                "summary": a.summary,
+                "status": a.status,
+                "detected_at": a.detected_at.isoformat() if a.detected_at else None,
+            }
+            for a in rows
+        ],
+    }
+
+
+@router.post("/alerts/{alert_code}/status")
+def update_regulatory_alert_status(
+    alert_code: str,
+    payload: AlertStatusUpdate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("grc:write")),
+):
+    alert = db.query(RegulatoryAlert).filter(RegulatoryAlert.alert_code == alert_code).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alerta regulatório não encontrado.")
+    actor = current_user.get("username") or current_user.get("sub", "ciso")
+    role = current_user.get("role", "ciso_grc")
+    if payload.status == "adopted":
+        baseline = adopt_alert_as_baseline(db, alert, actor=actor, actor_role=role)
+        return {"alert_code": alert_code, "status": "adopted", "baseline_code": baseline.baseline_code}
+    alert.status = payload.status
+    db.commit()
+    return {"alert_code": alert_code, "status": alert.status}

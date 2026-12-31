@@ -72,3 +72,44 @@ class OperationProfile(BaseModel):
     applied_controls_count = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
     created_by = Column(String(100), default="ciso")
+
+
+class RegulatoryWatchlistSource(BaseModel):
+    """Official or custom regulatory source monitored for new rules & baseline deltas."""
+    __tablename__ = "regulatory_watchlist_sources"
+
+    source_code = Column(String(50), unique=True, index=True, nullable=False)
+    name = Column(String(200), nullable=False)
+    authority = Column(String(160), nullable=False)
+    region = Column(String(30), index=True, default="GLOBAL")
+    sectors_csv = Column(String(240), default="all")
+    source_type = Column(String(30), default="official_rss")  # official_rss | official_api | json_feed | airgap_drop
+    feed_url = Column(String(400), nullable=True)
+    poll_interval_hours = Column(Integer, default=24)
+    status = Column(String(30), default="active")  # active | paused | offline
+    items_detected_total = Column(Integer, default=0)
+    last_status_note = Column(Text, nullable=True)
+    last_checked_at = Column(DateTime, nullable=True)
+
+
+class RegulatoryAlert(BaseModel):
+    """Alert generated whenever monitoring or feed ingestion detects a new/updated regulation."""
+    __tablename__ = "regulatory_alerts"
+
+    alert_code = Column(String(60), unique=True, index=True, nullable=False)
+    source_code = Column(String(60), index=True, default="custom_pack")
+    baseline_code = Column(String(60), index=True, nullable=True)
+    title = Column(String(260), nullable=False)
+    authority = Column(String(160), default="Regulator")
+    region = Column(String(30), index=True, default="GLOBAL")
+    sectors_csv = Column(String(240), default="all")
+    operational_tier = Column(String(30), default="regulated_critical")
+    detected_version = Column(String(40), nullable=True)
+    detected_sla = Column(String(120), nullable=True)
+    impact_level = Column(String(20), default="High")  # Low | Medium | High | Critical
+    alert_type = Column(String(30), default="new_regulation")  # new_regulation | version_update | rss_bulletin
+    reference_url = Column(String(400), nullable=True)
+    summary = Column(Text, nullable=True)
+    status = Column(String(20), index=True, default="new")  # new | reviewed | adopted | dismissed
+    detected_at = Column(DateTime, default=datetime.datetime.utcnow)
+
