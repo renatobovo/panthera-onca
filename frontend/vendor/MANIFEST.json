@@ -1,0 +1,36 @@
+{
+  "mode": "air-gapped-self-hosted",
+  "external_cdn_required": false,
+  "libraries": [
+    {
+      "file": "tailwindcss.min.js",
+      "package": "tailwindcss",
+      "version": "3.4.17",
+      "license": "MIT",
+      "bytes": 407279,
+      "sha256": "176e894661aa9cdc9a5cba6c720044cbbf7b8bd80d1c9a142a7c24b1b6c50d15",
+      "sri_sha384": "sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K",
+      "source_origin": "https://cdn.tailwindcss.com/3.4.17"
+    },
+    {
+      "file": "lucide.min.js",
+      "package": "lucide",
+      "version": "0.460.0",
+      "license": "ISC",
+      "bytes": 355975,
+      "sha256": "1b22c6c04a1c69b75a41c64c7ea992657e8f628dabd6324984ffc61c3761a56a",
+      "sri_sha384": "sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge",
+      "source_origin": "https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"
+    },
+    {
+      "file": "chart.umd.min.js",
+      "package": "chart.js",
+      "version": "4.4.4",
+      "license": "MIT",
+      "bytes": 205749,
+      "sha256": "b38076762f7363bc9e912b68b8e034826798db5df26bb61f000ec2e7a3137bc7",
+      "sri_sha384": "sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt",
+      "source_origin": "https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
+    }
+  ]
+}

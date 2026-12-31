@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Panthera onca - Cybersecurity Mesh Operating Platform (CSMA 2027)</title>
   <link rel="icon" type="image/jpeg" href="assets/panthera-logo.jpg" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="vendor/tailwindcss.min.js" integrity="sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K"></script>
+  <script src="vendor/lucide.min.js" integrity="sha384-ieG+IKD0d/ZPXyCBTMVAbqsQdns8QGJR/e26WMw7M4fkaI/rHcS/YIoi+ah9WGge"></script>
+  <script src="vendor/chart.umd.min.js" integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -53,49 +53,57 @@
       </div>
 
       <nav class="flex-1 mt-1 space-y-0.5">
-        <div class="sidebar-section-label" data-i18n="navGroupOverview">Visão Geral</div>
+        <div class="sidebar-section-label" data-i18n="navGroupOverview">Comando & Visão</div>
         <button onclick="switchTab('cockpit')" id="tab-cockpit" class="tab-btn is-active">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i> <span data-i18n="tabCockpit">Cockpit Geral</span>
         </button>
         <button onclick="switchTab('orgs')" id="tab-orgs" class="tab-btn">
           <i data-lucide="building-2" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabOrgs">Empresas & Setores</span>
         </button>
-        <button onclick="switchTab('mesh')" id="tab-mesh" class="tab-btn">
-          <i data-lucide="share-2" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabMesh">Malha CSMA</span>
-        </button>
         <button onclick="switchTab('spatial')" id="tab-spatial" class="tab-btn">
           <i data-lucide="hand" class="w-4 h-4 text-cyan-400"></i> <span data-i18n="tabSpatial">Sala Espacial (XR)</span>
         </button>
-        <button onclick="switchTab('csma')" id="tab-csma" class="tab-btn">
-          <i data-lucide="network" class="w-4 h-4 text-emerald-400"></i> <span data-i18n="tabCsma">4 Camadas CSMA</span>
-        </button>
 
-        <div class="sidebar-section-label" data-i18n="navGroupOps">Defesa & Operações</div>
+        <div class="sidebar-section-label" data-i18n="navGroupOps">Defesa Ativa & Resposta</div>
         <button onclick="switchTab('blue')" id="tab-blue" class="tab-btn">
           <i data-lucide="shield" class="w-4 h-4 text-blue-400"></i> <span data-i18n="tabBlue">Blue Team</span>
         </button>
         <button onclick="switchTab('red')" id="tab-red" class="tab-btn">
           <i data-lucide="target" class="w-4 h-4 text-red-400"></i> <span data-i18n="tabRed">Red Team & CTEM</span>
         </button>
-        <button onclick="switchTab('sase')" id="tab-sase" class="tab-btn">
-          <i data-lucide="cloud-cog" class="w-4 h-4 text-sky-400"></i> <span data-i18n="tabSase">SASE & DevSecOps</span>
+        <button onclick="switchTab('csma')" id="tab-csma" class="tab-btn">
+          <i data-lucide="network" class="w-4 h-4 text-emerald-400"></i> <span data-i18n="tabCsma">4 Camadas CSMA</span>
         </button>
-        <button onclick="switchTab('agents')" id="tab-agents" class="tab-btn">
-          <i data-lucide="bot" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabAgents">Agentes IA</span>
+        <button onclick="switchTab('mesh')" id="tab-mesh" class="tab-btn">
+          <i data-lucide="share-2" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabMesh">Malha CSMA</span>
         </button>
 
-        <div class="sidebar-section-label" data-i18n="navGroupArch">Arquitetura & Dados</div>
+        <div class="sidebar-section-label" data-i18n="navGroupAutonomy">Autonomia & Operadores</div>
+        <button onclick="switchTab('agents')" id="tab-agents" class="tab-btn">
+          <i data-lucide="bot" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabAgents">Agentes & Defesa Ativa</span>
+        </button>
+        <button onclick="switchTab('itsm')" id="tab-itsm" class="tab-btn">
+          <i data-lucide="ticket" class="w-4 h-4 text-pink-400"></i> <span data-i18n="tabItsm">ITSM & Pares</span>
+        </button>
+        <button onclick="switchTab('archlab')" id="tab-archlab" class="tab-btn">
+          <i data-lucide="drafting-compass" class="w-4 h-4 text-cyan-400"></i> <span data-i18n="tabArchLab">Lab de Arquitetura</span>
+        </button>
+
+        <div class="sidebar-section-label" data-i18n="navGroupArch">Infraestrutura & Dados</div>
         <button onclick="switchTab('arch')" id="tab-arch" class="tab-btn">
           <i data-lucide="cpu" class="w-4 h-4 text-purple-400"></i> <span data-i18n="tabArch">Arquitetura (AI/PQC)</span>
         </button>
-        <button onclick="switchTab('ingest')" id="tab-ingest" class="tab-btn">
-          <i data-lucide="database-zap" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabIngest">Ingestão</span>
+        <button onclick="switchTab('sase')" id="tab-sase" class="tab-btn">
+          <i data-lucide="cloud-cog" class="w-4 h-4 text-sky-400"></i> <span data-i18n="tabSase">SASE & DevSecOps</span>
         </button>
         <button onclick="switchTab('connectors')" id="tab-connectors" class="tab-btn">
           <i data-lucide="plug-zap" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabConnectors">Conectores</span>
         </button>
+        <button onclick="switchTab('ingest')" id="tab-ingest" class="tab-btn">
+          <i data-lucide="database-zap" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabIngest">Ingestão</span>
+        </button>
 
-        <div class="sidebar-section-label" data-i18n="navGroupGov">Governança & Pares</div>
+        <div class="sidebar-section-label" data-i18n="navGroupGov">Governança & Resiliência</div>
         <button onclick="switchTab('grc')" id="tab-grc" class="tab-btn">
           <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-400"></i> <span data-i18n="tabGrc">GRC & Riscos</span>
         </button>
@@ -104,9 +112,6 @@
         </button>
         <button onclick="switchTab('academy')" id="tab-academy" class="tab-btn">
           <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-400"></i> <span data-i18n="tabAcademy">Panthera Academy</span>
-        </button>
-        <button onclick="switchTab('itsm')" id="tab-itsm" class="tab-btn">
-          <i data-lucide="ticket" class="w-4 h-4 text-pink-400"></i> <span data-i18n="tabItsm">ITSM & Pares</span>
         </button>
         <button onclick="switchTab('iam')" id="tab-iam" class="tab-btn">
           <i data-lucide="user-cog" class="w-4 h-4 text-indigo-400"></i> <span data-i18n="tabIam">Usuários & SoD</span>
@@ -430,6 +435,7 @@
         <button type="button" onclick="filterOrganizations('nonprofit')" id="org-cat-nonprofit" class="org-cat-pill px-3 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🌱 ONGs / 3º Setor</button>
         <button type="button" onclick="filterOrganizations('university')" id="org-cat-university" class="org-cat-pill px-3 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🎓 Universidades</button>
         <button type="button" onclick="filterOrganizations('school')" id="org-cat-school" class="org-cat-pill px-3 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🏫 Escolas (K-12)</button>
+        <button type="button" onclick="filterOrganizations('defense_aerospace')" id="org-cat-defense_aerospace" class="org-cat-pill px-3 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🛡️ Defesa & Aeroespacial</button>
       </div>
 
       <!-- Comparison Chart & Portfolio Highlights -->
@@ -1216,6 +1222,102 @@
       </div>
     </div>
 
+    <!-- ==================== TAB 7A-LAB: LABORATÓRIO DE ARQUITETURA & PRIVACY BY DESIGN ==================== -->
+    <div id="view-archlab" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="drafting-compass" class="w-5 h-5 text-cyan-400"></i> Laboratório de Arquitetura, Threat Modeling & Privacy by Design
+          </h2>
+          <p class="text-xs text-gray-400">Conceba qualquer solução, avalie ameaças STRIDE, mitigações, 7 princípios de Privacy by Design (LGPD), guardrails IaC e compare as edições Open (MIT) vs Commercial Enterprise</p>
+        </div>
+        <button type="button" onclick="exportArchitectureDossierMd()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-lg">Exportar Dossiê (.md)</button>
+      </div>
+
+      <!-- Ready Blueprints -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="text-gray-400 font-semibold">Blueprints Rápidos:</span>
+        <div id="archlab-blueprints-bar" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Proposal Form -->
+      <form onsubmit="analyzeArchitectureProposal(event)" class="glass-card jaguar-surface rounded-2xl p-5 space-y-4 border border-cyan-500/30 text-xs">
+        <div class="jaguar-coat-strip"></div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input id="al-name" required value="API Open Finance & Pix Instantâneo" placeholder="Nome da Solução" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white font-semibold" />
+          <select id="al-type" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+            <option value="Microservices/API">Microservices / API</option>
+            <option value="Web/SaaS">Web / SaaS</option>
+            <option value="AI/LLM/RAG">AI / LLM / RAG</option>
+            <option value="Data Lake/Analytics">Data Lake / Analytics</option>
+            <option value="Mobile/Edge/IoT">Mobile / Edge / IoT</option>
+            <option value="Hybrid TI/OT">Hybrid TI / OT</option>
+          </select>
+          <select id="al-exposure" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+            <option value="Internet-Facing">Internet-Facing</option>
+            <option value="Partner/API">Partner / API</option>
+            <option value="Internal-Only">Internal-Only</option>
+            <option value="Air-Gapped">Air-Gapped</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <select id="al-data" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+            <option value="Public">Dados Públicos</option>
+            <option value="Internal">Dados Internos</option>
+            <option value="Confidential">Confidenciais / Negócio</option>
+            <option value="CUI">CUI (Controlled Unclassified — NIST 800-171 / CMMC)</option>
+            <option value="Restricted">Restricted (Export-Controlled ITAR/EAR / DO-326A)</option>
+            <option value="Personal/LGPD" selected>Pessoais (LGPD)</option>
+            <option value="Sensitive/Children-Art.14">Sensíveis / Crianças (LGPD Art. 11/14)</option>
+          </select>
+          <input id="al-clouds" value="AWS, Azure" placeholder="Hyperscalers (ex: AWS, Azure, GCP, OCI, On-Prem)" class="md:col-span-2 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white" />
+        </div>
+        <textarea id="al-desc" required rows="2" placeholder="Descreva o fluxo, integrações, usuários e dados tratados..." class="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">Gateway transacional multi-cloud exposto a parceiros e clientes finais com liquidação e auditoria em tempo real.</textarea>
+
+        <div class="space-y-1.5">
+          <div class="text-[11px] font-bold text-cyan-300 uppercase">Controles Security & Privacy by Design Adotados</div>
+          <div id="al-controls-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[11px]"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800">
+          <label class="flex items-center gap-2 text-amber-200 cursor-pointer">
+            <input id="al-save-tm" type="checkbox" class="accent-amber-500" />
+            <span>Salvar resultado no repositório oficial STRIDE (Auditoria SHA-256)</span>
+          </label>
+          <button type="submit" class="px-5 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded-lg">🔎 Analisar Ameaças & Privacy by Design</button>
+        </div>
+      </form>
+
+      <!-- Analysis Results -->
+      <div id="archlab-results" class="space-y-4"></div>
+
+      <!-- Open Edition (MIT) vs Commercial Enterprise Edition -->
+      <div class="glass-card rounded-2xl p-5 space-y-4 border border-amber-500/30">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="layers" class="w-4 h-4 text-amber-400"></i> Edições da Plataforma: Open Edition (MIT) vs Commercial Enterprise
+            </h3>
+            <p class="text-xs text-gray-400">Modelo Open Core transparente — aberto para adoção imediata e estruturado para operação comercial em larga escala</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">docker-compose.enterprise.yml</span>
+        </div>
+        <div id="archlab-editions-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs"></div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-gray-950 text-gray-400 uppercase border-b border-gray-800">
+              <tr>
+                <th class="p-2.5">Capacidade</th>
+                <th class="p-2.5 text-emerald-300">Open Edition (MIT)</th>
+                <th class="p-2.5 text-amber-300">Commercial Enterprise</th>
+              </tr>
+            </thead>
+            <tbody id="archlab-editions-tbody" class="divide-y divide-gray-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== TAB 7B: SASE/SSE & DEVSECOPS ==================== -->
     <div id="view-sase" class="hidden space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1341,6 +1443,25 @@
         </div>
         <div id="resilience-tests-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
       </div>
+
+      <!-- High-Volume Data Architecture, Scale & Retention Panel -->
+      <div class="glass-card rounded-2xl p-5 space-y-4 border border-cyan-500/30">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="database" class="w-4 h-4 text-cyan-400"></i> Arquitetura de Dados, Escala (Hot/Warm/Cold) & Retenção
+            </h3>
+            <p class="text-[11px] text-gray-400">Auditoria ao vivo de índices compostos, pooling PostgreSQL, proteção DoS (413), revogação JWT (`jti`), CSP e política de retenção</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="arch-readiness-badge" class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-bold">--%</span>
+            <button type="button" onclick="previewTelemetryRetention()" class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-amber-300 font-semibold">Preview Retenção (90d)</button>
+          </div>
+        </div>
+        <div id="arch-posture-controls" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+        <div id="arch-scaling-tiers" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+        <div id="arch-retention-output" class="hidden p-3 rounded-xl bg-gray-950 border border-cyan-500/30 text-[11px] text-cyan-200 font-mono"></div>
+      </div>
     </div>
 
     <!-- ==================== TAB 7C-BIS: PANTHERA ACADEMY & CULTURA ==================== -->
@@ -1416,9 +1537,18 @@
           </div>
           <textarea id="ingest-json-input" rows="12" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 font-mono text-[11px] text-emerald-300" placeholder="Cole seu payload JSON ou clique em um template acima..."></textarea>
           <div class="flex flex-wrap items-center gap-3">
+            <select id="ingest-classification" aria-label="Classificação de dados" class="bg-gray-950 border border-amber-500/40 rounded-lg px-2.5 py-2 text-xs text-amber-200 font-semibold">
+              <option value="">Classificação: Auto (CUI/Restricted detect)</option>
+              <option value="Public">Public</option>
+              <option value="Internal">Internal</option>
+              <option value="CUI">CUI (CMMC / 800-171)</option>
+              <option value="Restricted">Restricted (ITAR/EAR / DO-326A)</option>
+            </select>
             <button onclick="submitUniversalIngest()" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-lg">Ingerir & Correlacionar</button>
+            <button type="button" onclick="verifyArtifactIntegrity()" class="px-3 py-2 bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 font-bold text-xs rounded-lg">🔐 Verificar Assinatura / SHA-256</button>
             <span id="ingest-result-status" class="text-xs text-gray-300"></span>
           </div>
+          <div class="text-[10.5px] text-gray-400">Para validar assinatura de SBOM/artefato, inclua <code class="text-cyan-300">"signature_bundle"</code> (<code class="text-gray-300">Ed25519</code>, <code class="text-gray-300">ECDSA/Cosign</code>, <code class="text-gray-300">RSA</code> ou <code class="text-gray-300">HMAC-SHA256</code>) + chave pública/certificado no JSON. Artefatos sem chave nunca são marcados como verificados.</div>
           <pre id="ingest-result-output" class="hidden p-3 rounded-lg bg-black border border-gray-800 text-[11px] text-emerald-300 overflow-x-auto"></pre>
         </div>
 
@@ -1596,7 +1726,7 @@
           <h2 class="text-xl font-bold text-white flex items-center gap-2">
             <i data-lucide="bot" class="w-5 h-5 text-amber-400"></i> Central de Agentes Autônomos (Segurança, ITSM & Dev)
           </h2>
-          <p class="text-xs text-gray-400">18 agentes especializados: 8 de Segurança, 6 de ITSM/TI divididos por função e 4 de Avaliação & Correção Automatizada de Código</p>
+          <p class="text-xs text-gray-400">22 agentes e operadores especializados: 8 de Segurança, 6 de ITSM/TI, 4 de Dev Auto-Fix e 4 de Cloud/Infra Ops (Multi-Hyperscaler)</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button onclick="exportReport('autonomous_agents', 'csv')" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-emerald-300 font-semibold text-xs rounded-lg">CSV Agentes</button>
@@ -1610,13 +1740,52 @@
 
       <!-- Group Filter Pills -->
       <div class="flex flex-wrap gap-2 text-xs">
-        <button onclick="filterAgentsGroup('all')" id="agt-pill-all" class="agt-pill px-3 py-1.5 rounded-full bg-amber-500 text-black font-bold">Todos (18)</button>
+        <button onclick="filterAgentsGroup('all')" id="agt-pill-all" class="agt-pill px-3 py-1.5 rounded-full bg-amber-500 text-black font-bold">Todos (22)</button>
         <button onclick="filterAgentsGroup('security')" id="agt-pill-security" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🛡️ Segurança (8)</button>
         <button onclick="filterAgentsGroup('itsm')" id="agt-pill-itsm" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">🎫 ITSM / Time de TI (6)</button>
         <button onclick="filterAgentsGroup('dev')" id="agt-pill-dev" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">💻 Dev & Auto-Fix (4)</button>
+        <button onclick="filterAgentsGroup('ops')" id="agt-pill-ops" class="agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700">☁️ Cloud & Infra Ops (4)</button>
       </div>
 
       <div id="agents-kpi-bar" class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs"></div>
+
+      <!-- Active Defense & Human-Agent Autonomy Control Plane -->
+      <div class="glass-card jaguar-surface rounded-2xl p-5 space-y-4 border border-emerald-500/30">
+        <div class="jaguar-coat-strip"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-emerald-400"></i> Defesa Ativa & Controle de Autonomia (Humano ↔ IA)
+            </h3>
+            <p class="text-[11px] text-gray-400">Governe o nível de autonomia dos 22 operadores no grupo selecionado e execute varreduras de defesa ativa com guardrails de precisão</p>
+          </div>
+          <span id="ad-posture-badge" class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-extrabold">POSTURA: --</span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setAutonomyPolicy('co_pilot')" class="px-3 py-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600 border border-cyan-500/40 text-cyan-100 font-bold transition">👤 Co-Pilot (Human-in-the-Loop)</button>
+            <button type="button" onclick="setAutonomyPolicy('autonomous')" class="px-3 py-1.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-100 font-bold transition">🤖 Autônomo (Com Guardrails)</button>
+            <button type="button" onclick="setAutonomyPolicy('paused')" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-red-700 border border-gray-700 text-gray-200 hover:text-white font-semibold transition">⏸ Manual / Pausado</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="runActiveDefenseSweep(true)" class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-amber-300 font-semibold">Simular Varredura (Dry-Run)</button>
+            <button type="button" onclick="runActiveDefenseSweep(false)" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold">⚡ Executar Defesa Ativa</button>
+          </div>
+        </div>
+
+        <div id="ad-sweep-result" class="hidden p-3 rounded-xl bg-gray-950 border border-emerald-500/35 text-xs space-y-1.5"></div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-[10.5px] font-bold uppercase text-gray-400">
+            <span>Ambientes & Arquiteturas Complexas Protegidas</span>
+            <span id="ad-env-coverage-lbl" class="text-emerald-400 font-mono"></span>
+          </div>
+          <div id="ad-complex-envs-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+        <div id="ad-guardrails-strip" class="flex flex-wrap gap-2 pt-2 border-t border-gray-800/80 text-[10.5px]"></div>
+      </div>
+
       <div id="agents-cards-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
 
       <!-- Developer Code Review & Automated Remediation Studio -->
@@ -1911,6 +2080,7 @@
             <option value="nonprofit">🌱 Entidade sem Fins Lucrativos (ONG)</option>
             <option value="university">🎓 Universidade & Pesquisa</option>
             <option value="school">🏫 Escola / Educação Básica (K-12)</option>
+            <option value="defense_aerospace">🛡️ Defesa, Aeroespacial & Espaço</option>
           </select>
           <select id="org-sector" class="bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
             <option value="finance">🏦 Bancos & Finanças</option>
@@ -1924,6 +2094,7 @@
             <option value="nonprofit">🌱 ONGs & Fundações</option>
             <option value="university">🎓 Universidades & Pesquisa</option>
             <option value="school">🏫 Escolas (K-12)</option>
+            <option value="defense_aerospace">🛡️ Defesa & Aeroespacial (CMMC / DO-326A / ITAR)</option>
           </select>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2699,8 +2870,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.20"></script>
-  <script src="spatial_webcam.js?v=2027.20"></script>
-  <script src="app.js?v=2027.20"></script>
+  <script src="i18n.js?v=2027.24"></script>
+  <script src="spatial_webcam.js?v=2027.24"></script>
+  <script src="app.js?v=2027.24"></script>
 </body>
 </html>

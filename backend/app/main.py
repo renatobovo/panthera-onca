@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from app.core.config import settings
-from app.core.database import SessionLocal
+from app.core.database import SessionLocal, ensure_performance_indexes
+from app.core.cache import response_cache
 from app.core.security import decode_token
 from app.initial_data import init_db
 from app.api.v1.router import api_v1_router
@@ -30,10 +31,14 @@ _rate_buckets = defaultdict(deque)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Initializing Panthera onca Security Engine & Database...")
+    from app.core.database import Base, engine
+    Base.metadata.create_all(bind=engine)
+    ensure_performance_indexes()
     db = SessionLocal()
     try:
         init_db(db)
-        logger.info("Panthera onca database models & seed telemetry loaded successfully.")
+        ensure_performance_indexes()
+        logger.info("Panthera onca database models, schema migrations, performance indexes & seed telemetry loaded successfully.")
     except Exception as e:
         logger.error(f"Error during initial data loading: {e}")
     finally:
@@ -54,7 +59,7 @@ app = FastAPI(
 )
 
 # CORS Middleware configuration (explicit methods & headers)
-app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.add_middleware(GZipMiddleware, minimum_size=512)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -69,6 +74,19 @@ app.add_middleware(
 async def security_and_observability_middleware(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
     start = time.perf_counter()
+
+    # Payload size guard (prevents memory exhaustion DoS on ingestion endpoints)
+    content_len_hdr = request.headers.get("content-length")
+    if content_len_hdr:
+        try:
+            if int(content_len_hdr) > settings.MAX_REQUEST_BODY_BYTES:
+                return JSONResponse(
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    content={"detail": f"Request payload exceeds limit ({settings.MAX_REQUEST_BODY_BYTES // (1024 * 1024)} MB)."},
+                    headers={"X-Request-ID": request_id},
+                )
+        except ValueError:
+            pass
 
     # Optional lightweight rate limiting for API endpoints
     if settings.RATE_LIMIT_ENABLED and request.url.path.startswith("/api/"):
@@ -93,8 +111,9 @@ async def security_and_observability_middleware(request: Request, call_next):
     response = await call_next(request)
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
 
-    # Automatic tamper-evident traceability for all mutating API operations
+    # Automatic cache invalidation + tamper-evident traceability for all mutating API operations
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path.startswith("/api/"):
+        response_cache.invalidate_all()
         if not request.url.path.endswith(("/auth/login", "/auth/passkey-login")):
             actor_name = "anonymous_demo" if settings.demo_mode_enabled else "unauthenticated"
             actor_role = "admin" if settings.demo_mode_enabled else "unknown"
@@ -132,12 +151,28 @@ async def security_and_observability_middleware(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(self), microphone=(self), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; "
+        "font-src 'self' data:; "
+        "media-src 'self' blob: mediastream:; "
+        "connect-src 'self'; "
+        "object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+    )
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
+    elif request.url.path.startswith(("/assets/", "/vendor/")):
+        response.headers["Cache-Control"] = "public, max-age=86400"
+    elif request.url.path.endswith((".js", ".css")):
+        response.headers["Cache-Control"] = "public, max-age=3600"
+    elif request.url.path == "/" or request.url.path.endswith(".html"):
+        response.headers["Cache-Control"] = "no-cache"
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Process-Time-Ms"] = str(elapsed_ms)
     return response

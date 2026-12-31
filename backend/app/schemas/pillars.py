@@ -111,3 +111,11 @@ class UniversalIngestRequest(BaseModel):
     source_vendor: str = "Generic Webhook"
     payload: Any  # Dict or List[Dict] depending on source_type
     auto_correlate: bool = True
+    data_classification: Optional[str] = None  # Public, Internal, CUI, Restricted
+    signature_bundle: Optional[Dict[str, Any]] = None  # Detached Ed25519/ECDSA/RSA/HMAC or Cosign/Sigstore bundle
+
+
+class ArtifactVerifyRequest(BaseModel):
+    payload: Any
+    signature_bundle: Optional[Dict[str, Any]] = None
+    data_classification: Optional[str] = None

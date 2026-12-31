@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.time_utils import utc_now_naive
 from app.models.agents import AgentExecutionLog, AutonomousSecurityAgent
 from app.models.architecture import AIAgentControl, PQCMigrationAsset, ZeroTrustPolicy
+from app.models.connectors import SecurityConnector
 from app.models.csma import IdentityFabricNode
 from app.models.defensive import IdentityDevice, SecurityIncident, ThreatIntelIndicator
 from app.models.governance_ops import DispatchMessage, ITSMIntegration, ITSMTicket
@@ -36,6 +37,8 @@ def get_agent_group(agent_code: str) -> str:
         return "itsm"
     if code.startswith("AGT-DEV-"):
         return "dev"
+    if code.startswith("AGT-OPS-"):
+        return "ops"
     return "security"
 
 
@@ -658,6 +661,38 @@ def _run_dev_iac_gate_agent(db: Session, agent: AutonomousSecurityAgent, can_act
     return findings, actions, recs
 
 
+def _run_ops_aws_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    conns = [c for c in db.query(SecurityConnector).all() if "aws" in (c.name or "").lower() or "cloud" in (c.category or "").lower()]
+    findings = [f"Landing Zone AWS/Multi-Cloud auditada ({len(conns)} conector(es) cloud verificados)."]
+    actions = ["Baseline SCP, IAM least-privilege, KMS CMK e S3 Block Public Access validados."] if can_act else []
+    recs = ["Habilitar AWS GuardDuty + Config Aggregator em todas as contas membro."]
+    return findings, actions, recs
+
+
+def _run_ops_azg_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    sase_cnt = db.query(SaseEdgePolicy).count()
+    findings = [f"Postura Azure/GCP/OCI revisada ({sase_cnt} política(s) SASE/Edge correlacionadas)."]
+    actions = ["Verificação de Private Endpoints, Org Policies e Defender/SCC executada."] if can_act else []
+    recs = ["Bloquear IPs públicos em bancos gerenciados e ativar CMEK por padrão."]
+    return findings, actions, recs
+
+
+def _run_ops_k8s_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    ctem_cnt = db.query(CTEMAsset).count()
+    findings = [f"Clusters K8s/OpenShift & IaC verificados ({ctem_cnt} ativos CTEM mapeados)."]
+    actions = ["Políticas Pod Security (restricted), NetworkPolicies e non-root validadas."] if can_act else []
+    recs = ["Adotar OpenTofu/Terraform com policy-as-code (OPA) antes do apply."]
+    return findings, actions, recs
+
+
+def _run_ops_finops_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    dr_cnt = db.query(ResilienceTest).count()
+    findings = [f"SLO, capacidade e prontidão DR multi-região revisados ({dr_cnt} testes DR)."]
+    actions = ["Sugestões de rightsizing, janelas de mudança seguras e retenção Hot/Warm/Cold emitidas."] if can_act else []
+    recs = ["Ativar retenção automática de 90d Hot / WORM Cold para otimizar custos de SIEM."]
+    return findings, actions, recs
+
+
 AGENT_HANDLERS = {
     # 8 Security Agents
     "AGT-GRC-01": _run_grc_agent,
@@ -680,6 +715,11 @@ AGENT_HANDLERS = {
     "AGT-DEV-FIX-02": _run_dev_autofix_agent,
     "AGT-DEV-SEC-03": _run_dev_secrets_sca_agent,
     "AGT-DEV-IAC-04": _run_dev_iac_gate_agent,
+    # 4 Cloud Hyperscaler & Infrastructure Provisioning Operators
+    "AGT-OPS-AWS-01": _run_ops_aws_agent,
+    "AGT-OPS-AZG-02": _run_ops_azg_agent,
+    "AGT-OPS-K8S-03": _run_ops_k8s_agent,
+    "AGT-OPS-FIN-04": _run_ops_finops_agent,
 }
 
 

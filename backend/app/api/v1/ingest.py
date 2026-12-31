@@ -1,14 +1,50 @@
-from typing import List
+from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
+from app.core.classification import (
+    can_role_access_classification,
+    classification_policy,
+    list_classification_policies,
+    normalize_classification,
+)
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.models.platform_pillars import IngestionRecord
-from app.schemas.pillars import UniversalIngestRequest
+from app.schemas.pillars import ArtifactVerifyRequest, UniversalIngestRequest
+from app.services.artifact_signature_service import verify_artifact_signature
 from app.services.ingestion_service import UniversalIngestionService
+from app.services.sod_service import append_chained_audit_log
 
 router = APIRouter(prefix="/ingest", tags=["Universal Security Telemetry Ingestion Hub"])
+
+
+@router.get("/classifications")
+def list_data_classifications():
+    return {"classifications": list_classification_policies()}
+
+
+@router.post("/verify-artifact")
+def verify_artifact_endpoint(
+    request: ArtifactVerifyRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("dashboard:read")),
+):
+    classification = normalize_classification(request.data_classification, strict=True) if request.data_classification else "Internal"
+    verification = verify_artifact_signature(payload=request.payload, signature_bundle=request.signature_bundle)
+    verification["data_classification"] = classification
+    verification["classification_policy"] = classification_policy(classification)
+    append_chained_audit_log(
+        db=db,
+        actor_username=current_user.get("username") or current_user.get("sub", "verifier"),
+        actor_role=current_user.get("role", "analyst"),
+        action="ARTIFACT_SIGNATURE_VERIFY",
+        resource_type="SBOM_ARTIFACT",
+        resource_id=(verification.get("artifact_sha256") or "unknown")[:32],
+        details=f"[{classification}] status={verification['status']} algo={verification.get('algorithm')} verified={verification['verified']}",
+    )
+    db.commit()
+    return verification
 
 
 @router.get("/formats")
@@ -131,6 +167,8 @@ def ingest_telemetry(
             payload=request.payload,
             actor=actor,
             auto_correlate=request.auto_correlate,
+            data_classification=request.data_classification,
+            signature_bundle=request.signature_bundle,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
@@ -164,21 +202,36 @@ async def ingest_csv_upload(
 @router.get("/history", response_model=List[dict])
 def list_ingestion_history(
     limit: int = Query(50, ge=1, le=200),
-    db: Session = Depends(get_db)
+    data_classification: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("dashboard:read")),
 ):
-    records = db.query(IngestionRecord).order_by(IngestionRecord.ingested_at.desc(), IngestionRecord.id.desc()).limit(limit).all()
-    return [
-        {
+    q = db.query(IngestionRecord)
+    if data_classification:
+        q = q.filter(IngestionRecord.data_classification == normalize_classification(data_classification, strict=True))
+    records = q.order_by(IngestionRecord.ingested_at.desc(), IngestionRecord.id.desc()).limit(limit).all()
+    role = current_user.get("role", "")
+    perms = current_user.get("permissions", [])
+    out = []
+    for r in records:
+        cls_lvl = r.data_classification or "Internal"
+        allowed = can_role_access_classification(role, perms, cls_lvl)
+        out.append({
             "batch_id": r.batch_id,
             "source_type": r.source_type,
             "source_vendor": r.source_vendor,
+            "data_classification": cls_lvl,
+            "artifact_sha256": r.artifact_sha256,
+            "signature_status": r.signature_status or "not_applicable",
+            "signature_algorithm": r.signature_algorithm,
+            "signer_fingerprint": r.signer_fingerprint,
+            "signature_details": r.signature_details if allowed else f"REDACTED [{cls_lvl}]",
             "records_received": r.records_received,
             "records_persisted": r.records_persisted,
             "correlated_incidents_created": r.correlated_incidents_created,
             "status": r.status,
-            "summary": r.summary,
+            "summary": r.summary if allowed else f"REDACTED [{cls_lvl}] — autorização necessária para visualizar conteúdo.",
             "ingested_by": r.ingested_by,
             "ingested_at": r.ingested_at.isoformat() if r.ingested_at else None,
-        }
-        for r in records
-    ]
+        })
+    return out

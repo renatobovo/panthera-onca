@@ -245,7 +245,13 @@ def _compute_summary(db: Session) -> ExecutiveCockpitSummary:
 
 @router.get("/summary", response_model=ExecutiveCockpitSummary)
 def get_executive_cockpit_summary(db: Session = Depends(get_db)):
-    return _compute_summary(db)
+    from app.core.cache import response_cache
+    cached = response_cache.get("dashboard:summary")
+    if cached is not None:
+        return cached
+    summary = _compute_summary(db)
+    response_cache.set("dashboard:summary", summary, ttl_seconds=5.0)
+    return summary
 
 
 @router.get("/pillars-compliance")

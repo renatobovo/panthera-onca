@@ -41,7 +41,7 @@ class CodeReviewRequest(BaseModel):
 
 @router.get("/", response_model=List[dict])
 def list_autonomous_agents(
-    group: Optional[str] = Query(None, pattern="^(security|itsm|dev|all)$"),
+    group: Optional[str] = Query(None, pattern="^(security|itsm|dev|ops|all)$"),
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("agents:read")),
 ):
@@ -190,7 +190,7 @@ def run_single_agent(
 
 @router.post("/orchestrate")
 def orchestrate_agents_swarm(
-    group: Optional[str] = Query(None, pattern="^(security|itsm|dev|all)$"),
+    group: Optional[str] = Query(None, pattern="^(security|itsm|dev|ops|all)$"),
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("agents:run")),
 ):
@@ -201,7 +201,7 @@ def orchestrate_agents_swarm(
 @router.get("/logs", response_model=List[dict])
 def list_agent_execution_logs(
     agent_code: Optional[str] = Query(None),
-    group: Optional[str] = Query(None, pattern="^(security|itsm|dev|all)$"),
+    group: Optional[str] = Query(None, pattern="^(security|itsm|dev|ops|all)$"),
     limit: int = Query(60, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("agents:read")),

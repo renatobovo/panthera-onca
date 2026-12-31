@@ -89,6 +89,18 @@ ENTITY_CATEGORIES: Dict[str, Dict[str, Any]] = {
             "d31_90": ["Simular recuperação de desastres no início de cada semestre letivo.", "Revisar permissões de aplicativos educacionais de terceiros (CASB).", "Emitir relatório anual de proteção de dados para pais, conselho e mantenedora."],
         },
     },
+    "defense_aerospace": {
+        "key": "defense_aerospace",
+        "label": "Defesa, Aeroespacial & Espaço",
+        "icon": "🛡️",
+        "budget_profile": "Self-Hosted / Air-Gapped Ready • Roadmap HSM FIPS 140-3",
+        "focus": "Apoio à prontidão CMMC 2.0, NIST SP 800-171/172, DO-326A/DO-356A, AS9100D e checklist ITAR/EAR com rotulagem CUI, verificação de SBOM assinado e operação sem CDNs externos.",
+        "phase_plan": {
+            "d1_7": ["Implantar em modo self-hosted air-gapped usando assets locais (frontend/vendor) sem CDNs externos.", "Classificar ativos e lotes de telemetria como Public, Internal, CUI ou Restricted.", "Ativar SoD estrito, Break-the-Glass auditado e cadeia de auditoria SHA-256."],
+            "d8_30": ["Aplicar especialização Defesa/Aeroespacial (CMMC 2.0, NIST 800-171, DO-326A/DO-356A, AS9100D).", "Validar assinaturas criptográficas de SBOMs CycloneDX (Ed25519/ECDSA/Cosign) antes do deploy.", "Executar checklist ITAR/EAR de pessoas autorizadas e soberania de residência."],
+            "d31_90": ["Conduzir simulação de aeronavegabilidade/SIL (ED-202A) e tabletop DFARS 7012.", "Planejar migração criptográfica PQC (FIPS 203/204) e acoplamento a HSM validado FIPS 140-3.", "Submeter evidências a avaliação formal C3PAO / autoridade certificadora (FAA/ANAC/EASA)."],
+        },
+    },
 }
 
 
@@ -342,6 +354,48 @@ SECTOR_PROFILES: Dict[str, Dict[str, Any]] = {
         ],
         "special_ctem_assets": [
             {"code": "AST-SCH-SIS", "name": "Sistema Acadêmico, Matrículas & Portal dos Pais", "type": "SaaS", "risk": 71.0},
+        ],
+    },
+    "defense_aerospace": {
+        "sector_key": "defense_aerospace",
+        "entity_category": "defense_aerospace",
+        "icon": "🛡️",
+        "name": "Defesa, Aeroespacial & Sistemas Críticos",
+        "tagline": "Prontidão operacional para CMMC 2.0, NIST SP 800-171, DO-326A/DO-356A, AS9100D e controle ITAR/EAR com operação air-gapped.",
+        "frameworks": ["CMMC 2.0 (L2/L3)", "NIST SP 800-171 Rev 2", "DO-326A / DO-356A", "ITAR / EAR", "AS9100D", "NIST SP 800-53 Rev 5"],
+        "key_risks": "Exfiltração de CUI/dados técnicos controlados (ITAR/EAR), adulteração de firmware/SBOM aviônico, comprometimento de bancada SIL/OT e ausência de isolamento air-gapped.",
+        "recommended_modules": ["archlab", "audit", "resilience", "sase", "ingest"],
+        "recommended_connectors": ["Keycloak/PKI", "Wazuh Air-Gap", "Cosign/Sigstore", "Zeek", "Hardware HSM (Roadmap)"],
+        "kpis_focus": ["SBOM Assinado Verificado 100%", "Zero Dependência CDN (Air-Gap)", "Cobertura CMMC 2.0 / 800-171"],
+        "academy_focus": "Manuseio de CUI, segurança de cadeia de suprimentos (SBOM/SLSA), controle de exportação ITAR/EAR e resposta DFARS.",
+        "readiness_disclaimer": "Este perfil estrutura controles e evidências para preparação de auditoria. NÃO substitui certificação formal C3PAO, aprovação FAA/ANAC/EASA (DO-326A) ou validação criptográfica FIPS 140-3 em HSM.",
+        "itar_ear_checklist": [
+            {"id": "ITAR-01", "domain": "Sovereignty", "item": "Acesso a dados técnicos CUI/ITAR restrito a pessoas autorizadas (prevenção de deemed export)."},
+            {"id": "ITAR-02", "domain": "Data Residency", "item": "Armazenamento e backups mantidos exclusivamente em território/jurisdição aprovada (self-hosted/GovCloud)."},
+            {"id": "ITAR-03", "domain": "Classification", "item": "Marcação explícita Public / Internal / CUI / Restricted em lotes de ingestão e dossiês de arquitetura."},
+            {"id": "ITAR-04", "domain": "Air-Gap", "item": "Interface web sem CDNs externos (assets em frontend/vendor com integridade SRI SHA-384)."},
+            {"id": "ITAR-05", "domain": "Supply Chain", "item": "Assinatura criptográfica (Ed25519/ECDSA/RSA/Cosign) verificada antes da promoção de SBOM e artefatos."},
+            {"id": "ITAR-06", "domain": "Cryptography", "item": "Plano documentado de migração para HSM validado FIPS 140-3 e algoritmos PQC (FIPS 203/204)."},
+            {"id": "ITAR-07", "domain": "Incident Reporting", "item": "Procedimento de notificação rápida de incidentes envolvendo CUI (ex.: janela de 72h DFARS 252.204-7012)."},
+            {"id": "ITAR-08", "domain": "Configuration", "item": "Trilha de auditoria imutável SHA-256 e controle de configuração AS9100D para baseline de software."},
+        ],
+        "special_controls": [
+            {"id": "DEF-CMMC-01", "framework": "CMMC 2.0 (L2/L3)", "category": "Protect", "title": "AC.L2-3.1.1 / 3.1.3: Controle de Fluxo e Fronteiras de Informação CUI", "score": 78.0, "status": "partial"},
+            {"id": "DEF-800171-02", "framework": "NIST SP 800-171 Rev 2", "category": "Protect", "title": "3.13.11: Criptografia de CUI em Trânsito/Repouso (Roadmap HSM FIPS 140-3)", "score": 68.0, "status": "partial"},
+            {"id": "DEF-DO326-03", "framework": "DO-326A / DO-356A", "category": "Govern", "title": "ED-202A: Avaliação de Risco de Aeronavegabilidade e Isolamento de Domínios Aviônicos", "score": 72.0, "status": "partial"},
+            {"id": "DEF-ITAR-04", "framework": "ITAR / EAR", "category": "Govern", "title": "Segregação por Pessoa Autorizada (Deemed Export) & Soberania de Residência", "score": 66.0, "status": "partial"},
+            {"id": "DEF-AS9100-05", "framework": "AS9100D", "category": "Govern", "title": "Controle de Configuração, Rastreabilidade de Artefatos & Baseline de Engenharia", "score": 81.0, "status": "compliant"},
+            {"id": "DEF-SC-06", "framework": "NIST SP 800-171 Rev 2", "category": "Protect", "title": "Verificação Criptográfica de SBOM CycloneDX & Proveniência (Ed25519/ECDSA/Cosign)", "score": 79.0, "status": "partial"},
+            {"id": "DEF-AIRGAP-07", "framework": "CMMC 2.0 (L2/L3)", "category": "Protect", "title": "Operação Offline / Air-Gapped com Assets Self-Hosted e SRI SHA-384", "score": 86.0, "status": "compliant"},
+            {"id": "DEF-80053-08", "framework": "NIST SP 800-53 Rev 5", "category": "Detect", "title": "AU-9 / IR-6: Auditoria Encadeada SHA-256 e Prontidão de Notificação DFARS 7012", "score": 88.0, "status": "compliant"},
+        ],
+        "special_risks": [
+            {"code": "RSK-DEF-01", "title": "Exfiltração de CUI / Dados Técnicos ITAR-EAR ou Deemed Export Indevido", "category": "Compliance", "likelihood": 3, "impact": 5, "tier": "Critical"},
+            {"code": "RSK-DEF-02", "title": "Adulteração de Cadeia de Suprimentos Aviônica / SBOM Sem Assinatura Válida (DO-326A)", "category": "Cyber Operational", "likelihood": 3, "impact": 5, "tier": "Critical"},
+        ],
+        "special_ctem_assets": [
+            {"code": "AST-DEF-CUI", "name": "Repositório de Engenharia & Dados Técnicos CUI / ITAR", "type": "Server", "risk": 88.0},
+            {"code": "AST-DEF-AVIONICS", "name": "Gateway de Bancada SIL / Segmento Aviônico (DO-326A)", "type": "Container", "risk": 85.0},
         ],
     },
 }

@@ -14,14 +14,16 @@ def client():
 
 def test_eighteen_agents_and_group_filters(client):
     all_agents = client.get("/api/v1/agents/").json()
-    assert len(all_agents) == 18
+    assert len(all_agents) == 22
 
     sec = client.get("/api/v1/agents/?group=security").json()
     itsm = client.get("/api/v1/agents/?group=itsm").json()
     dev = client.get("/api/v1/agents/?group=dev").json()
+    ops = client.get("/api/v1/agents/?group=ops").json()
     assert len(sec) == 8
     assert len(itsm) == 6
     assert len(dev) == 4
+    assert len(ops) == 4
 
 
 def test_orchestrate_groups_and_itsm_service_desk_routing(client):

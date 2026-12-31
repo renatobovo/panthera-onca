@@ -44,8 +44,21 @@ class Settings(BaseSettings):
     ITSM_WEBHOOK_SECRET: Optional[str] = None
 
     # Rate limiting defaults (requests per minute per client IP on API routes)
-    RATE_LIMIT_ENABLED: bool = False
-    RATE_LIMIT_PER_MINUTE: int = 240
+    # Note: for multi-worker/cluster production, replace in-memory buckets with Redis.
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PER_MINUTE: int = 600
+
+    # HTTP payload guard (mitigates OOM DoS on ingestion/API endpoints)
+    MAX_REQUEST_BODY_BYTES: int = 10 * 1024 * 1024  # 10 MB
+
+    # Enterprise PostgreSQL connection pool sizing (ignored on SQLite)
+    DB_POOL_SIZE: int = 20
+    DB_MAX_OVERFLOW: int = 30
+    DB_POOL_RECYCLE_SECONDS: int = 1800
+
+    # Telemetry retention defaults (Hot tier)
+    TELEMETRY_RETENTION_DAYS: int = 90
+    AUDIT_RETENTION_DAYS: int = 365
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod

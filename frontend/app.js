@@ -270,7 +270,7 @@ function toggleSidebar(open) {
 
 function switchTab(tabId) {
   state.activeTab = tabId;
-  const tabs = ['cockpit', 'orgs', 'mesh', 'spatial', 'csma', 'grc', 'blue', 'red', 'arch', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
+  const tabs = ['cockpit', 'orgs', 'mesh', 'spatial', 'csma', 'grc', 'blue', 'red', 'arch', 'archlab', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
   tabs.forEach(t => {
     const view = document.getElementById(`view-${t}`);
     const btn = document.getElementById(`tab-${t}`);
@@ -294,6 +294,7 @@ function switchTab(tabId) {
   if (tabId === 'blue') loadDefensiveTab();
   if (tabId === 'red') loadOffensiveTab();
   if (tabId === 'arch') loadArchitectureTab();
+  if (tabId === 'archlab') loadArchLabTab();
   if (tabId === 'sase') loadSaseAndDevSecOpsTab();
   if (tabId === 'resilience') loadResilienceTab();
   if (tabId === 'academy') loadAcademyTab();
@@ -3177,6 +3178,82 @@ state.agentGroupFilter = 'all';
 state.codeSamples = {};
 state.lastCodeReview = null;
 
+/* ---------- Active Defense & Human-Agent Autonomy Control Plane ---------- */
+async function loadActiveDefensePanel() {
+  const badge = document.getElementById('ad-posture-badge');
+  if (!badge) return;
+  const res = await apiFetch('/active-defense/status');
+  if (!res.ok) return;
+  const d = await res.json();
+  const lvl = d.defense_posture?.level || 'NORMAL';
+  const lvlCls = lvl === 'LOCKDOWN'
+    ? 'bg-red-600/30 border-red-500 text-red-200'
+    : (lvl === 'CONTAINMENT' ? 'bg-red-500/20 border-red-500/50 text-red-300' : (lvl === 'ELEVATED' ? 'bg-amber-500/20 border-amber-500/45 text-amber-300' : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'));
+  badge.textContent = `POSTURA: ${lvl} • ${d.autonomy_by_mode?.autonomous || 0} Auto / ${d.autonomy_by_mode?.co_pilot || 0} Co-Pilot`;
+  badge.className = `px-3 py-1 rounded-full border text-xs font-extrabold ${lvlCls}`;
+
+  const cov = document.getElementById('ad-env-coverage-lbl');
+  if (cov) cov.textContent = `${d.protected_environments_pct}% protegidos`;
+
+  const envsGrid = document.getElementById('ad-complex-envs-grid');
+  if (envsGrid) {
+    envsGrid.innerHTML = (d.complex_environments || []).map(e => `
+      <div class="p-2.5 rounded-lg bg-gray-950 border ${e.status === 'Protected' ? 'border-emerald-500/35' : 'border-gray-800'} space-y-0.5">
+        <div class="flex justify-between items-center gap-1">
+          <span class="font-bold text-gray-100 text-[11px] truncate">${escapeHtml(e.name)}</span>
+          <span class="text-[9.5px] font-bold ${e.status === 'Protected' ? 'text-emerald-400' : 'text-amber-300'}">${e.status === 'Protected' ? '✓' : '○'}</span>
+        </div>
+        <div class="text-[10px] font-mono text-gray-400">${e.assets} ativo(s) • ${escapeHtml(e.operator)}</div>
+      </div>
+    `).join('');
+  }
+
+  const gStrip = document.getElementById('ad-guardrails-strip');
+  if (gStrip) {
+    gStrip.innerHTML = (d.guardrails || []).map(g => `
+      <span class="px-2 py-1 rounded-full bg-gray-950 border border-gray-800 text-gray-300" title="${escapeHtml(g.detail)}">${g.active ? '✅' : '⚠️'} ${escapeHtml(g.name)}</span>
+    `).join('');
+  }
+}
+
+async function setAutonomyPolicy(mode) {
+  const grp = state.agentGroupFilter || 'all';
+  const res = await apiFetch('/active-defense/autonomy-policy', {
+    method: 'POST',
+    body: JSON.stringify({ mode, group: grp, reason: `Ajuste via painel Defesa Ativa (${grp} -> ${mode})` }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Sem permissão para alterar política de autonomia.', 'error');
+  showToast(`Autonomia atualizada: ${d.affected_count} operador(es) [${d.group}] → ${d.mode}.`, 'success');
+  loadAgentsTab();
+}
+
+async function runActiveDefenseSweep(dryRun) {
+  const grp = state.agentGroupFilter || 'all';
+  const res = await apiFetch('/active-defense/execute-sweep', {
+    method: 'POST',
+    body: JSON.stringify({ target_scope: grp, dry_run: dryRun }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao executar varredura.', 'error');
+  const box = document.getElementById('ad-sweep-result');
+  if (box) {
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      <div class="flex flex-wrap justify-between items-center gap-2">
+        <span class="font-bold text-emerald-300">${dryRun ? '🧪 Dry-Run' : '⚡ Varredura Ativa'} [${escapeHtml(d.target_scope)}] • Precisão: <b>${d.precision_score_pct}%</b></span>
+        <span class="font-mono text-amber-300">${d.executed_actions.length} executadas • ${d.awaiting_human_approval.length} aguardando humano • ${d.blocked_iocs_now} IoC(s) bloqueados</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[10.5px] pt-1">
+        <div class="text-emerald-200">${(d.executed_actions || []).slice(0, 4).map(x => `<div>✓ ${escapeHtml(x)}</div>`).join('') || '<div class="text-gray-500">Nenhuma ação autônoma neste modo.</div>'}</div>
+        <div class="text-amber-200">${(d.awaiting_human_approval || []).slice(0, 4).map(x => `<div>👤 ${escapeHtml(x)}</div>`).join('') || '<div class="text-gray-500">Nenhuma pendência humana.</div>'}</div>
+      </div>
+    `;
+  }
+  showToast(dryRun ? 'Simulação de defesa ativa concluída!' : 'Varredura de defesa ativa executada!', 'success');
+  loadActiveDefensePanel();
+}
+
 function filterAgentsGroup(group) {
   state.agentGroupFilter = group;
   document.querySelectorAll('.agt-pill').forEach(b => {
@@ -3186,13 +3263,14 @@ function filterAgentsGroup(group) {
   if (active) active.className = 'agt-pill px-3 py-1.5 rounded-full bg-amber-500 text-black font-bold';
   const lbl = document.getElementById('agents-orchestrate-label');
   if (lbl) {
-    const map = { all: 'Orquestrar Todos', security: 'Orquestrar Segurança', itsm: 'Orquestrar ITSM', dev: 'Orquestrar Dev' };
+    const map = { all: 'Orquestrar Todos (22)', security: 'Orquestrar Segurança (8)', itsm: 'Orquestrar ITSM (6)', dev: 'Orquestrar Dev (4)', ops: 'Orquestrar Cloud/Infra (4)' };
     lbl.textContent = map[group] || 'Orquestrar Todos';
   }
   loadAgentsTab();
 }
 
 async function loadAgentsTab() {
+  loadActiveDefensePanel();
   const grp = state.agentGroupFilter || 'all';
   const grpQuery = grp === 'all' ? '' : `?group=${encodeURIComponent(grp)}`;
   const [agRes, logRes, sampRes] = await Promise.all([
@@ -3660,6 +3738,7 @@ async function submitNewSasePolicy(e) {
 /* ---------- Tab: Security Resilience, Vault & DR ---------- */
 async function loadResilienceTab() {
   loadSecurityVaultPanel();
+  loadArchitecturePosturePanel();
   const resRes = await apiFetch('/pillars/resilience');
   if (resRes.ok) {
     const tests = await resRes.json();
@@ -3768,6 +3847,50 @@ async function loadAcademyTab() {
     }
   }
   lucide.createIcons();
+}
+
+/* ---------- High-Volume Data Architecture & Retention Panel ---------- */
+async function loadArchitecturePosturePanel() {
+  const box = document.getElementById('arch-posture-controls');
+  if (!box) return;
+  const res = await apiFetch('/system/architecture-posture');
+  if (!res.ok) return;
+  const d = await res.json();
+  const badge = document.getElementById('arch-readiness-badge');
+  if (badge) badge.textContent = `Prontidão: ${d.readiness_score_pct}%`;
+
+  box.innerHTML = (d.security_controls || []).map(c => `
+    <div class="p-2.5 rounded-lg bg-gray-950 border border-gray-800 space-y-0.5">
+      <div class="font-bold text-gray-100 text-[11px]">${c.status === 'ok' ? '✅' : '⚠️'} ${escapeHtml(c.name)}</div>
+      <div class="text-[10px] font-mono ${c.status === 'ok' ? 'text-emerald-400' : 'text-amber-300'}">${escapeHtml(c.detail)}</div>
+    </div>
+  `).join('');
+
+  const tiers = document.getElementById('arch-scaling-tiers');
+  if (tiers) {
+    tiers.innerHTML = (d.scaling_tiers || []).map(t => `
+      <div class="p-3 rounded-xl bg-gray-950/90 border ${t.status === 'Active' ? 'border-emerald-500/45' : 'border-gray-800'} space-y-1">
+        <div class="flex justify-between items-center gap-2">
+          <span class="font-bold text-white text-[11px]">${escapeHtml(t.tier)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${t.status === 'Active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-gray-800 text-cyan-300'}">${escapeHtml(t.status)}</span>
+        </div>
+        <div class="text-[10.5px] font-mono text-amber-300">${escapeHtml(t.target_eps)}</div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(t.stack)}</div>
+      </div>
+    `).join('');
+  }
+}
+
+async function previewTelemetryRetention() {
+  const out = document.getElementById('arch-retention-output');
+  const res = await apiFetch('/system/retention/preview?older_than_days=90', { method: 'POST' });
+  if (!res.ok) return showToast('Erro ao consultar preview de retenção.', 'error');
+  const d = await res.json();
+  if (out) {
+    out.classList.remove('hidden');
+    out.textContent = `Dry-Run (> ${d.older_than_days}d): ${d.eligible_ocsf_events} evento(s) OCSF e ${d.eligible_agent_logs} log(s) de agente elegíveis. Audit SHA-256 protegido: ${d.audit_logs_protected}.`;
+  }
+  showToast('Preview de retenção (dry-run) calculado!', 'info');
 }
 
 /* ---------- Security Vault, Immutable Encrypted Backups & Break-the-Glass ---------- */
@@ -4059,6 +4182,30 @@ async function submitActiveQuiz(e) {
 }
 
 /* ---------- Tab: Universal Ingestion Hub ---------- */
+function _classificationBadgeHtml(level) {
+  const map = {
+    Public: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35',
+    Internal: 'bg-sky-500/20 text-sky-300 border-sky-500/35',
+    CUI: 'bg-amber-500/20 text-amber-300 border-amber-500/45',
+    Restricted: 'bg-red-500/20 text-red-300 border-red-500/45',
+  };
+  const cls = level || 'Internal';
+  return `<span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold font-mono ml-1 ${map[cls] || map.Internal}">${escapeHtml(cls)}</span>`;
+}
+
+function _signatureBadgeHtml(status) {
+  if (!status || status === 'not_applicable') return '';
+  const map = {
+    verified: ['✅ sig:verified', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35'],
+    invalid: ['⛔ sig:INVALID', 'bg-red-500/25 text-red-300 border-red-500/50'],
+    unsigned: ['⚠️ unsigned', 'bg-gray-800 text-gray-300 border-gray-700'],
+    unverified_missing_key: ['🔑 sig:no-key', 'bg-amber-500/20 text-amber-300 border-amber-500/40'],
+    digest_only_unsigned: ['🔎 sha256-only', 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'],
+  };
+  const [lbl, cls] = map[status] || [`sig:${status}`, 'bg-gray-800 text-gray-300 border-gray-700'];
+  return `<span class="px-1.5 py-0.5 rounded border text-[9.5px] font-bold font-mono ml-1 ${cls}">${escapeHtml(lbl)}</span>`;
+}
+
 state.ingestSamples = {};
 async function loadIngestTab() {
   const [fmtRes, histRes] = await Promise.all([
@@ -4080,9 +4227,11 @@ async function loadIngestTab() {
         <div>
           <span class="font-mono font-bold text-amber-400">${escapeHtml(h.batch_id)}</span>
           <span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] ml-1">${escapeHtml(h.source_type)}</span>
+          ${_classificationBadgeHtml(h.data_classification)}
+          ${_signatureBadgeHtml(h.signature_status)}
           <span class="text-gray-300 ml-1">${escapeHtml(h.summary)}</span>
         </div>
-        <span class="text-[10px] text-gray-400 font-mono">${escapeHtml(h.ingested_by)}</span>
+        <span class="text-[10px] text-gray-400 font-mono">${escapeHtml(h.ingested_by)}${h.artifact_sha256 ? ' • sha256:' + escapeHtml(h.artifact_sha256.slice(0, 10)) : ''}</span>
       </div>
     `).join('') || '<div class="text-gray-500">Nenhum lote ingerido ainda.</div>';
   }
@@ -4098,16 +4247,45 @@ async function submitUniversalIngest() {
   const raw = document.getElementById('ingest-json-input').value;
   let parsed;
   try { parsed = JSON.parse(raw); } catch { return showToast('JSON inválido!', 'error'); }
+  const selClass = document.getElementById('ingest-classification')?.value;
+  if (selClass && !parsed.data_classification) parsed.data_classification = selClass;
   const res = await apiFetch('/ingest/telemetry', { method: 'POST', body: JSON.stringify(parsed) });
   const data = await res.json().catch(() => ({}));
   const out = document.getElementById('ingest-result-output');
   out.classList.remove('hidden');
   out.textContent = JSON.stringify(data, null, 2);
+  const st = document.getElementById('ingest-result-status');
   if (res.ok) {
-    showToast(`Lote ${data.batch_id} ingerido (${data.records_persisted} registros, ${data.correlated_incidents_created} incidentes correlacionados)!`, 'success');
+    const sigSt = data.signature_verification?.status || 'n/a';
+    if (st) st.textContent = `[${data.data_classification || 'Internal'}] sig=${sigSt}`;
+    showToast(`Lote ${data.batch_id} [${data.data_classification || 'Internal'}] ingerido (${data.records_persisted} registros)!`, 'success');
     loadIngestTab();
   } else {
     showToast(data.detail || 'Erro na ingestão', 'error');
+  }
+}
+
+async function verifyArtifactIntegrity() {
+  const raw = document.getElementById('ingest-json-input').value;
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return showToast('JSON inválido!', 'error'); }
+  const selClass = document.getElementById('ingest-classification')?.value || parsed.data_classification || undefined;
+  const body = {
+    payload: parsed.payload !== undefined ? parsed.payload : parsed,
+    signature_bundle: parsed.signature_bundle || null,
+    data_classification: selClass,
+  };
+  const res = await apiFetch('/ingest/verify-artifact', { method: 'POST', body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  const out = document.getElementById('ingest-result-output');
+  out.classList.remove('hidden');
+  out.textContent = JSON.stringify(data, null, 2);
+  const st = document.getElementById('ingest-result-status');
+  if (st) st.textContent = data.status ? `[${data.data_classification}] sig=${data.status}` : '';
+  if (res.ok) {
+    showToast(data.verified ? `Assinatura ${data.algorithm} verificada!` : (data.trust_note || `Status: ${data.status}`), data.verified ? 'success' : (data.status === 'invalid' ? 'error' : 'info'));
+  } else {
+    showToast(data.detail || 'Erro ao verificar assinatura.', 'error');
   }
 }
 
@@ -5809,6 +5987,199 @@ document.addEventListener('keydown', (ev) => {
     if (topCard) dismissSpatialCard(topCard[0]);
   }
 });
+
+/* ---------- Architecture & Threat Modeling Lab (Security & Privacy by Design) ---------- */
+const ARCH_LAB_CONTROLS = [
+  ['passkey_fido2', 'Passkey / FIDO2'],
+  ['sso_oidc', 'SSO / OIDC'],
+  ['mtls', 'mTLS Serviço-a-Serviço'],
+  ['tls13', 'TLS 1.3'],
+  ['kms_aes256', 'AES-256 + KMS/CMEK'],
+  ['pqc_ready', 'Prontidão PQC'],
+  ['waf_edge', 'WAF / SASE Edge'],
+  ['immutable_backup', 'Backup Imutável'],
+  ['rbac_sod', 'RBAC + SoD'],
+  ['audit_sha256', 'Auditoria SHA-256'],
+  ['data_minimization', 'Minimização LGPD'],
+  ['consent_lgpd', 'Consentimento / Art.14'],
+  ['ai_guardrails', 'AI Guardrails'],
+  ['sbom_signature', 'SBOM Assinado (Cosign/Ed25519)'],
+  ['air_gapped_assets', 'Assets Air-Gapped (Zero CDN)'],
+  ['export_control_gate', 'Controle ITAR/EAR (CUI)'],
+];
+
+state.archBlueprints = [];
+
+function _renderArchLabControls(selected = ['sso_oidc', 'tls13', 'kms_aes256', 'waf_edge', 'audit_sha256', 'rbac_sod']) {
+  const box = document.getElementById('al-controls-grid');
+  if (!box) return;
+  const set = new Set(selected);
+  box.innerHTML = ARCH_LAB_CONTROLS.map(([k, lbl]) => `
+    <label class="flex items-center gap-2 p-2 rounded-lg bg-gray-950 border border-gray-800 hover:border-cyan-500/40 cursor-pointer text-gray-200">
+      <input type="checkbox" class="al-ctrl-cb accent-cyan-400" value="${k}" ${set.has(k) ? 'checked' : ''} />
+      <span class="truncate">${escapeHtml(lbl)}</span>
+    </label>
+  `).join('');
+}
+
+function _getArchProposalPayload() {
+  const controls = Array.from(document.querySelectorAll('.al-ctrl-cb:checked')).map(cb => cb.value);
+  const clouds = (document.getElementById('al-clouds')?.value || 'AWS').split(',').map(s => s.trim()).filter(Boolean);
+  return {
+    solution_name: document.getElementById('al-name')?.value.trim() || 'Solução Proposta',
+    description: document.getElementById('al-desc')?.value.trim() || 'Arquitetura proposta para análise de ameaças.',
+    architecture_type: document.getElementById('al-type')?.value || 'Microservices/API',
+    hyperscalers: clouds.length ? clouds : ['AWS'],
+    data_classification: document.getElementById('al-data')?.value || 'Personal/LGPD',
+    exposure: document.getElementById('al-exposure')?.value || 'Internet-Facing',
+    controls_enabled: controls,
+    save_to_threat_models: Boolean(document.getElementById('al-save-tm')?.checked),
+  };
+}
+
+async function loadArchLabTab() {
+  if (!document.querySelector('.al-ctrl-cb')) _renderArchLabControls();
+  const [bpRes, edRes] = await Promise.all([
+    apiFetch('/arch-lab/blueprints'),
+    apiFetch('/arch-lab/editions'),
+  ]);
+  if (bpRes.ok) {
+    const d = await bpRes.json();
+    state.archBlueprints = d.blueprints || [];
+    const bar = document.getElementById('archlab-blueprints-bar');
+    if (bar) {
+      bar.innerHTML = state.archBlueprints.map(b => `
+        <button type="button" onclick="loadArchBlueprint('${escapeJsAttr(b.key)}')" class="px-2.5 py-1 rounded-full bg-gray-800 hover:bg-cyan-600/30 border border-gray-700 hover:border-cyan-500/40 text-gray-200 font-semibold transition">${escapeHtml(b.icon)} ${escapeHtml(b.solution_name.split(' & ')[0])}</button>
+      `).join('');
+    }
+  }
+  if (edRes.ok) {
+    const ed = await edRes.json();
+    const cards = document.getElementById('archlab-editions-cards');
+    if (cards) {
+      cards.innerHTML = (ed.editions || []).map(e => `
+        <div class="p-4 rounded-xl bg-gray-950/90 border ${e.key === 'enterprise' ? 'border-amber-500/45' : 'border-emerald-500/40'} space-y-2.5">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div class="font-extrabold text-sm ${e.key === 'enterprise' ? 'text-amber-300' : 'text-emerald-300'}">${escapeHtml(e.name)}</div>
+            <span class="px-2 py-0.5 rounded-full bg-gray-800 text-gray-200 text-[10px] font-bold">${escapeHtml(e.license)}</span>
+          </div>
+          <div class="text-[11px] text-gray-400">${escapeHtml(e.audience)} • <b class="text-gray-200">${escapeHtml(e.scale)}</b></div>
+          <ul class="space-y-1 text-[11px] text-gray-300">
+            ${(e.highlights || []).map(h => `<li class="flex gap-1.5"><span class="${e.key === 'enterprise' ? 'text-amber-400' : 'text-emerald-400'}">▸</span><span>${escapeHtml(h)}</span></li>`).join('')}
+          </ul>
+        </div>
+      `).join('');
+    }
+    const tbody = document.getElementById('archlab-editions-tbody');
+    if (tbody) {
+      tbody.innerHTML = (ed.comparison || []).map(r => `
+        <tr class="hover:bg-gray-900/50">
+          <td class="p-2.5 font-semibold text-gray-200">${escapeHtml(r.capability)}</td>
+          <td class="p-2.5 text-emerald-300">${escapeHtml(r.open)}</td>
+          <td class="p-2.5 text-amber-300">${escapeHtml(r.enterprise)}</td>
+        </tr>
+      `).join('');
+    }
+  }
+  await analyzeArchitectureProposal(null);
+  lucide.createIcons();
+}
+
+function loadArchBlueprint(key) {
+  const b = state.archBlueprints.find(x => x.key === key);
+  if (!b) return;
+  document.getElementById('al-name').value = b.solution_name;
+  document.getElementById('al-desc').value = b.description;
+  document.getElementById('al-type').value = b.architecture_type;
+  document.getElementById('al-clouds').value = (b.hyperscalers || []).join(', ');
+  document.getElementById('al-data').value = b.data_classification;
+  document.getElementById('al-exposure').value = b.exposure;
+  _renderArchLabControls(b.controls_enabled || []);
+  analyzeArchitectureProposal(null);
+  showToast(`Blueprint carregado: ${b.solution_name}`, 'info');
+}
+
+async function analyzeArchitectureProposal(ev) {
+  if (ev) ev.preventDefault();
+  const payload = _getArchProposalPayload();
+  const res = await apiFetch('/arch-lab/analyze', { method: 'POST', body: JSON.stringify(payload) });
+  const out = document.getElementById('archlab-results');
+  if (!out) return;
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return showToast(err.detail || 'Erro ao analisar arquitetura.', 'error');
+  }
+  const r = await res.json();
+  if (r.saved_threat_model_code) showToast(`Modelo ${r.saved_threat_model_code} salvo em STRIDE!`, 'success');
+
+  out.innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <div class="p-4 rounded-xl bg-gray-950 border border-cyan-500/35">
+        <div class="text-[10px] text-gray-400 uppercase font-semibold">Security by Design</div>
+        <div class="text-3xl font-extrabold ${r.security_by_design_score >= 80 ? 'text-emerald-400' : (r.security_by_design_score >= 60 ? 'text-amber-400' : 'text-red-400')}">${r.security_by_design_score}%</div>
+        <div class="text-[11px] text-gray-300 mt-1">${r.mitigated_count}/${r.total_threats} ameaças STRIDE mitigadas</div>
+      </div>
+      <div class="p-4 rounded-xl bg-gray-950 border border-purple-500/35">
+        <div class="text-[10px] text-gray-400 uppercase font-semibold">Privacy by Design (7 Princípios)</div>
+        <div class="text-3xl font-extrabold ${r.privacy_by_design_score >= 80 ? 'text-emerald-400' : 'text-amber-400'}">${r.privacy_by_design_score}%</div>
+        <div class="text-[11px] text-gray-300 mt-1">${escapeHtml(r.overall_design_grade)}</div>
+      </div>
+      <div class="p-4 rounded-xl bg-gray-950 border border-amber-500/35 space-y-1.5">
+        <div class="text-[10px] text-amber-300 uppercase font-semibold">Operadores Recomendados</div>
+        <div class="flex flex-wrap gap-1">${(r.recommended_operators || []).map(a => `<button type="button" onclick="switchTab('agents')" class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200 font-mono text-[10px]">${escapeHtml(a)}</button>`).join('')}</div>
+        <div class="text-[10px] text-gray-400">LGPD: ${escapeHtml((r.lgpd_applicability || []).join(' • '))}</div>
+      </div>
+    </div>
+
+    <div class="glass-card rounded-2xl p-4 space-y-2.5 text-xs">
+      <div class="font-bold text-white">Matriz de Ameaças STRIDE & Mitigações</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        ${(r.stride_threats || []).map(t => `
+          <div class="p-3 rounded-xl bg-gray-950 border ${t.mitigated ? 'border-emerald-500/35' : 'border-red-500/35'} space-y-1">
+            <div class="flex justify-between items-center gap-2">
+              <span class="font-bold text-amber-300">${escapeHtml(t.category)}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${t.mitigated ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}">${t.mitigated ? 'Mitigada' : escapeHtml(t.severity)}</span>
+            </div>
+            <div class="font-semibold text-white">${escapeHtml(t.title)}</div>
+            <div class="text-[10.5px] text-gray-300">${escapeHtml(t.mitigation)}</div>
+            <div class="text-[9.5px] font-mono text-gray-500">${escapeHtml(t.owasp_ref)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+      <div class="glass-card rounded-2xl p-4 space-y-2">
+        <div class="font-bold text-purple-300">7 Princípios de Privacy by Design (Ann Cavoukian)</div>
+        ${(r.privacy_by_design_principles || []).map(pr => `
+          <div class="p-2 rounded-lg bg-gray-950 border border-gray-800 flex items-start gap-2">
+            <span>${pr.status === 'ok' ? '✅' : '⚠️'}</span>
+            <div><div class="font-semibold text-gray-100">${escapeHtml(pr.principle)}</div><div class="text-[10.5px] text-gray-400">${escapeHtml(pr.guidance)}</div></div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="glass-card rounded-2xl p-4 space-y-2">
+        <div class="font-bold text-cyan-300">Guardrail de Provisionamento Seguro (Terraform / OpenTofu)</div>
+        <pre class="p-3 rounded-xl bg-black border border-gray-800 text-[11px] text-emerald-300 overflow-x-auto leading-relaxed">${escapeHtml(r.iac_guardrail_snippet || '')}</pre>
+        <div class="text-[10.5px] text-gray-400">Provisionamento compatível com AWS, Azure, GCP, OCI, IBM Cloud, Alibaba Cloud e ambientes On-Prem/Kubernetes.</div>
+      </div>
+    </div>
+  `;
+}
+
+async function exportArchitectureDossierMd() {
+  const payload = _getArchProposalPayload();
+  const res = await apiFetch('/arch-lab/export-md', { method: 'POST', body: JSON.stringify(payload) });
+  if (!res.ok) return showToast('Erro ao exportar dossiê.', 'error');
+  const text = await res.text();
+  const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'panthera-architecture-threat-model.md';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('Dossiê de Arquitetura & Privacy by Design exportado (.md)!', 'success');
+}
 
 /* ---------- Boot ---------- */
 window.addEventListener('DOMContentLoaded', async () => {

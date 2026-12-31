@@ -18,6 +18,7 @@ const SPATIAL_CAM = {
   rafId: null,
   engine: 'none', // 'mediapipe' | 'optical'
   handLandmarker: null,
+  allowExternalMediaPipe: false, // Air-gapped default: never calls external CDNs unless user opts in
   mirror: true,
   showSkeleton: true,
   prevFrame: null,
@@ -118,6 +119,28 @@ function _findCardAtStagePoint(stageX, stageY) {
 
 async function _tryLoadMediaPipe() {
   if (SPATIAL_CAM.handLandmarker) return true;
+  // 1) Try strictly local self-hosted MediaPipe bundle first (100% air-gapped)
+  try {
+    const mod = await Promise.race([
+      import('./vendor/mediapipe/vision_bundle.mjs'),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('local-timeout')), 2500)),
+    ]);
+    const vision = await mod.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
+    SPATIAL_CAM.handLandmarker = await mod.HandLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: './vendor/mediapipe/hand_landmarker.task',
+        delegate: 'GPU',
+      },
+      runningMode: 'VIDEO',
+      numHands: 2,
+    });
+    return true;
+  } catch {
+    // Local MediaPipe bundle not present; respect air-gapped default unless explicitly opted in
+  }
+  if (!SPATIAL_CAM.allowExternalMediaPipe && window.PANTHERA_ALLOW_EXTERNAL_MEDIAPIPE !== true) {
+    return false;
+  }
   try {
     const mod = await Promise.race([
       import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'),

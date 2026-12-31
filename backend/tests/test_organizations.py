@@ -31,10 +31,10 @@ def test_seeded_portfolio_and_sector_catalog(client):
     cat_res = client.get("/api/v1/organizations/sectors")
     assert cat_res.status_code == 200
     cat_data = cat_res.json()
-    assert cat_data["total_categories"] == 5
-    assert cat_data["total_sectors"] == 11
+    assert cat_data["total_categories"] == 6
+    assert cat_data["total_sectors"] == 12
     sector_keys = {s["sector_key"] for s in cat_data["sectors"]}
-    assert {"finance", "healthcare", "industrial", "government", "nonprofit", "university", "school"}.issubset(sector_keys)
+    assert {"finance", "healthcare", "industrial", "government", "nonprofit", "university", "school", "defense_aerospace"}.issubset(sector_keys)
 
     port_res = client.get("/api/v1/organizations/portfolio/summary")
     assert port_res.status_code == 200

@@ -27,7 +27,7 @@ router = APIRouter(prefix="/organizations", tags=["Multi-Company Portfolio & Sec
 class OrganizationCreateRequest(BaseModel):
     org_code: str = Field(..., min_length=3, max_length=40, pattern="^[A-Za-z0-9_-]+$")
     name: str = Field(..., min_length=2, max_length=200)
-    entity_category: str = Field(default="corporate", pattern="^(corporate|government|nonprofit|university|school)$")
+    entity_category: str = Field(default="corporate", pattern="^(corporate|government|nonprofit|university|school|defense_aerospace)$")
     sector_key: str = Field(default="technology", max_length=40)
     parent_group: str = Field(default="Portfólio Principal", max_length=120)
     country: str = Field(default="Brasil", max_length=60)
@@ -48,7 +48,7 @@ class OrganizationCreateRequest(BaseModel):
 
 class OrganizationUpdateRequest(BaseModel):
     name: Optional[str] = Field(default=None, min_length=2, max_length=200)
-    entity_category: Optional[str] = Field(default=None, pattern="^(corporate|government|nonprofit|university|school)$")
+    entity_category: Optional[str] = Field(default=None, pattern="^(corporate|government|nonprofit|university|school|defense_aerospace)$")
     sector_key: Optional[str] = Field(default=None, max_length=40)
     parent_group: Optional[str] = Field(default=None, max_length=120)
     country: Optional[str] = Field(default=None, max_length=60)
@@ -93,7 +93,14 @@ def get_operations_center(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("dashboard:read")),
 ):
-    return compute_full_operations_center(db, org_code=org_code)
+    from app.core.cache import response_cache
+    ckey = f"orgs:ops:{org_code or 'all'}"
+    cached = response_cache.get(ckey)
+    if cached is not None:
+        return cached
+    data = compute_full_operations_center(db, org_code=org_code)
+    response_cache.set(ckey, data, ttl_seconds=5.0)
+    return data
 
 
 @router.get("/", response_model=List[dict])

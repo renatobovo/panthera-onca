@@ -19,7 +19,9 @@ from app.models.platform_pillars import (
     ResilienceTest,
     SaseEdgePolicy,
 )
+from app.core.classification import auto_classify_payload, normalize_classification
 from app.models.users import AuditLog
+from app.services.artifact_signature_service import verify_artifact_signature
 from app.services.cisa_epss_service import CisaEpssService
 from app.services.csma_service import CSMAService
 
@@ -70,6 +72,12 @@ class UniversalIngestionService:
         correlated: int,
         summary: str,
         actor: str,
+        data_classification: str = "Internal",
+        artifact_sha256: str = None,
+        signature_status: str = "not_applicable",
+        signature_algorithm: str = None,
+        signer_fingerprint: str = None,
+        signature_details: str = None,
     ) -> IngestionRecord:
         batch = IngestionRecord(
             batch_id=_uid("ING"),
@@ -79,6 +87,12 @@ class UniversalIngestionService:
             records_persisted=persisted,
             correlated_incidents_created=correlated,
             status="Completed" if persisted > 0 else "Partial",
+            data_classification=data_classification,
+            artifact_sha256=artifact_sha256,
+            signature_status=signature_status,
+            signature_algorithm=signature_algorithm,
+            signer_fingerprint=signer_fingerprint,
+            signature_details=signature_details,
             summary=summary,
             ingested_by=actor,
         )
@@ -88,7 +102,7 @@ class UniversalIngestionService:
             action=f"INGEST_{source_type.upper()}",
             resource_type="INGESTION",
             resource_id=batch.batch_id,
-            details=summary[:490],
+            details=f"[{data_classification}] [sig:{signature_status}] {summary}"[:490],
         ))
         db.commit()
         db.refresh(batch)
@@ -102,12 +116,53 @@ class UniversalIngestionService:
         payload: Any,
         actor: str = "ingestion_api",
         auto_correlate: bool = True,
+        data_classification: str = None,
+        signature_bundle: Dict[str, Any] = None,
     ) -> Dict[str, Any]:
         st = source_type.lower().strip()
         persisted = 0
         correlated = 0
         received = 0
         details: List[str] = []
+
+        # Classification labeling (explicit strictly validated, else heuristic elevation for CUI/Restricted markers)
+        if data_classification:
+            classification = normalize_classification(data_classification, strict=True)
+        else:
+            classification = auto_classify_payload(st, source_vendor, payload)
+
+        # Cryptographic artifact / SBOM signature verification (always computed for sbom/sarif/devsecops or when bundle supplied)
+        sig_result = None
+        if st in ("sbom", "sarif", "devsecops") or signature_bundle is not None or (isinstance(payload, dict) and "signature" in payload):
+            sig_result = verify_artifact_signature(payload=payload, signature_bundle=signature_bundle)
+            sig_status = sig_result["status"]
+            sig_algo = sig_result["algorithm"]
+            sig_fp = sig_result["signer_fingerprint"]
+            sig_sha = sig_result["artifact_sha256"]
+            sig_note = sig_result["trust_note"]
+            if sig_status == "invalid":
+                details.append(f"SIGNATURE INVALID ({sig_algo or 'digest'}): gate forced to Blocked")
+                if auto_correlate:
+                    tamper_inc = _uid("INC-SIG")
+                    db.add(SecurityIncident(
+                        incident_number=tamper_inc,
+                        title=f"Supply Chain Tamper Alert: Invalid artifact signature ({source_vendor})",
+                        severity="Critical",
+                        status="Containment",
+                        source_system=f"Panthera Artifact Verifier ({st.upper()})",
+                        affected_asset=source_vendor[:120],
+                        mitre_technique="T1195.002",
+                        description=f"[{classification}] {sig_note} (sha256:{sig_sha[:16]})",
+                        containment_action="CI/CD Gate Forced Blocked",
+                        assigned_analyst="Supply Chain SecOps",
+                    ))
+                    correlated += 1
+        else:
+            sig_status = "not_applicable"
+            sig_algo = None
+            sig_fp = None
+            sig_sha = None
+            sig_note = None
 
         if st in ("xdr", "ocsf"):
             items = UniversalIngestionService._as_list(payload)
@@ -280,7 +335,7 @@ class UniversalIngestionService:
                         med += 1
                     else:
                         low += 1
-                gate = "Blocked" if crit > 0 else ("Warning" if high > 0 else "Passed")
+                gate = "Blocked" if (crit > 0 or sig_status == "invalid") else ("Warning" if (high > 0 or sig_status in ("unsigned", "unverified_missing_key")) else "Passed")
                 db.add(DevSecOpsPipelineRun(
                     run_id=_uid("SARIF"),
                     repository=(payload.get("repository") if isinstance(payload, dict) else None) or source_vendor,
@@ -293,7 +348,11 @@ class UniversalIngestionService:
                     findings_medium=med,
                     findings_low=low,
                     gate_status=gate,
-                    raw_summary=f"SARIF 2.1.0 parsed: {len(results)} result(s) (C:{crit} H:{high} M:{med} L:{low})",
+                    data_classification=classification,
+                    artifact_sha256=sig_sha,
+                    signature_status=sig_status,
+                    signer_fingerprint=sig_fp,
+                    raw_summary=f"SARIF 2.1.0 parsed [{classification}] [sig:{sig_status}]: {len(results)} result(s) (C:{crit} H:{high} M:{med} L:{low})",
                 ))
                 persisted += 1
 
@@ -334,7 +393,7 @@ class UniversalIngestionService:
                         remediation_sla_deadline=prio["sla_deadline"],
                     ))
                     correlated += 1
-            gate = "Blocked" if crit > 0 else ("Warning" if high > 0 else "Passed")
+            gate = "Blocked" if (crit > 0 or sig_status == "invalid") else ("Warning" if (high > 0 or sig_status in ("unsigned", "unverified_missing_key")) else "Passed")
             db.add(DevSecOpsPipelineRun(
                 run_id=_uid("SBOM"),
                 repository=repo,
@@ -346,7 +405,11 @@ class UniversalIngestionService:
                 findings_low=low,
                 sbom_components_count=len(components),
                 gate_status=gate,
-                raw_summary=f"CycloneDX SBOM ingested: {len(components)} components, {len(vulns)} vulnerabilities.",
+                data_classification=classification,
+                artifact_sha256=sig_sha,
+                signature_status=sig_status,
+                signer_fingerprint=sig_fp,
+                raw_summary=f"CycloneDX SBOM ingested [{classification}] [sig:{sig_status}]: {len(components)} components, {len(vulns)} vulnerabilities.",
             ))
             persisted = 1
 
@@ -356,7 +419,7 @@ class UniversalIngestionService:
             for item in items:
                 crit = int(item.get("findings_critical", 0))
                 high = int(item.get("findings_high", 0))
-                gate = item.get("gate_status") or ("Blocked" if crit > 0 else ("Warning" if high > 0 else "Passed"))
+                gate = "Blocked" if (crit > 0 or sig_status == "invalid") else (item.get("gate_status") or ("Warning" if high > 0 else "Passed"))
                 run_id = item.get("run_id") or _uid("DSO")
                 if db.query(DevSecOpsPipelineRun).filter(DevSecOpsPipelineRun.run_id == run_id).first():
                     run_id = _uid("DSO")
@@ -373,6 +436,10 @@ class UniversalIngestionService:
                     findings_low=int(item.get("findings_low", 0)),
                     sbom_components_count=int(item.get("sbom_components_count", 0)),
                     gate_status=gate,
+                    data_classification=classification,
+                    artifact_sha256=sig_sha,
+                    signature_status=sig_status,
+                    signer_fingerprint=sig_fp,
                     raw_summary=item.get("raw_summary", f"Ingested from {source_vendor}"),
                 ))
                 persisted += 1
@@ -387,6 +454,7 @@ class UniversalIngestionService:
                     existing.ctem_stage = item.get("ctem_stage", existing.ctem_stage)
                     existing.risk_score = float(item.get("risk_score", existing.risk_score))
                     existing.open_exposures_count = int(item.get("open_exposures_count", existing.open_exposures_count))
+                    existing.data_classification = normalize_classification(item.get("data_classification") or classification)
                     existing.last_discovered_at = datetime.datetime.utcnow()
                 else:
                     db.add(CTEMAsset(
@@ -396,6 +464,7 @@ class UniversalIngestionService:
                         environment=item.get("environment", "Production"),
                         exposure_surface=item.get("exposure_surface", "Internet-Facing"),
                         ctem_stage=item.get("ctem_stage", "Discovery"),
+                        data_classification=normalize_classification(item.get("data_classification") or classification),
                         risk_score=float(item.get("risk_score", 40.0)),
                         open_exposures_count=int(item.get("open_exposures_count", 0)),
                         owner=item.get("owner", "Platform SecOps"),
@@ -484,7 +553,7 @@ class UniversalIngestionService:
         else:
             raise ValueError(f"Unsupported source_type '{source_type}'.")
 
-        summary = f"Ingested {persisted}/{received} [{st}] record(s) from {source_vendor}; correlated={correlated}."
+        summary = f"Ingested {persisted}/{received} [{st}] record(s) from {source_vendor}; class={classification}; sig={sig_status}; correlated={correlated}."
         if details:
             summary += " " + "; ".join(details[:3])
 
@@ -497,6 +566,12 @@ class UniversalIngestionService:
             correlated=correlated,
             summary=summary,
             actor=actor,
+            data_classification=classification,
+            artifact_sha256=sig_sha,
+            signature_status=sig_status,
+            signature_algorithm=sig_algo,
+            signer_fingerprint=sig_fp,
+            signature_details=sig_note,
         )
 
         return {
@@ -504,6 +579,9 @@ class UniversalIngestionService:
             "batch_id": batch.batch_id,
             "source_type": st,
             "source_vendor": source_vendor,
+            "data_classification": classification,
+            "artifact_sha256": sig_sha,
+            "signature_verification": sig_result,
             "records_received": received,
             "records_persisted": persisted,
             "correlated_incidents_created": correlated,

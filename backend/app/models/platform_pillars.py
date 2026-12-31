@@ -36,6 +36,10 @@ class DevSecOpsPipelineRun(BaseModel):
     findings_low = Column(Integer, default=0)
     sbom_components_count = Column(Integer, default=0)
     gate_status = Column(String(20), default="Passed")  # Passed, Warning, Blocked
+    data_classification = Column(String(20), default="Internal", index=True)  # Public, Internal, CUI, Restricted
+    artifact_sha256 = Column(String(64), nullable=True)
+    signature_status = Column(String(30), default="unsigned")  # verified, invalid, unsigned, unverified_missing_key, digest_only_unsigned
+    signer_fingerprint = Column(String(80), nullable=True)
     raw_summary = Column(Text, nullable=True)
     executed_at = Column(DateTime, default=datetime.datetime.utcnow)
 
@@ -50,6 +54,7 @@ class CTEMAsset(BaseModel):
     environment = Column(String(40), default="Production")
     exposure_surface = Column(String(40), default="Internet-Facing")  # Internet-Facing, Internal, Partner
     ctem_stage = Column(String(30), index=True, default="Discovery")  # Scoping, Discovery, Prioritization, Validation, Mobilization
+    data_classification = Column(String(20), default="Internal", index=True)  # Public, Internal, CUI, Restricted
     risk_score = Column(Float, default=25.0)  # 0..100
     open_exposures_count = Column(Integer, default=0)
     owner = Column(String(100), default="Platform SecOps")
@@ -121,6 +126,12 @@ class IngestionRecord(BaseModel):
     records_persisted = Column(Integer, default=0)
     correlated_incidents_created = Column(Integer, default=0)
     status = Column(String(20), default="Completed")  # Completed, Partial, Failed
+    data_classification = Column(String(20), default="Internal", index=True)  # Public, Internal, CUI, Restricted
+    artifact_sha256 = Column(String(64), nullable=True)
+    signature_status = Column(String(30), default="not_applicable")
+    signature_algorithm = Column(String(40), nullable=True)
+    signer_fingerprint = Column(String(80), nullable=True)
+    signature_details = Column(Text, nullable=True)
     summary = Column(Text, nullable=True)
     ingested_by = Column(String(100), default="system")
     ingested_at = Column(DateTime, default=datetime.datetime.utcnow)

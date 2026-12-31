@@ -195,15 +195,17 @@ def logout(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user_token)
 ):
+    from app.core.security import revoke_jti
+    revoke_jti(current_user.get("jti"), current_user.get("exp"))
     audit = AuditLog(
         actor_username=current_user.get("username") or current_user.get("sub", "unknown"),
         action="AUTH_LOGOUT",
         resource_type="USER_SESSION",
-        details="User session closed."
+        details="User session closed and JWT jti revoked server-side."
     )
     db.add(audit)
     db.commit()
-    return {"success": True, "message": "Session closed successfully."}
+    return {"success": True, "message": "Session closed and token revoked successfully.", "token_revoked": bool(current_user.get("jti"))}
 
 
 @router.get("/me", response_model=dict)
