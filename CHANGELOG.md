@@ -5,6 +5,20 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.34] - 2026-12-31
+
+### Added
+- **Global Data Refresh & Credibility Upgrade (`data_refresh_service.py`):** Idempotent startup migration refreshing reference data without losing operator records:
+  - **12/12 Sector Organizations** covering all **6 entity categories** (`corporate`, `government`, `nonprofit`, `university`, `school`, `defense_aerospace`) aligned with UN ISIC Rev. 4 / GICS.
+  - **12 Real Documented CVEs (`CISA KEV` / High-Profile):** `CVE-2024-3400`, `CVE-2024-21762`, `CVE-2023-4966`, `CVE-2024-1709`, `CVE-2024-4577`, `CVE-2024-3094`, `CVE-2024-6387`, `CVE-2024-0012`, `CVE-2024-47575`, `CVE-2025-0282`, `CVE-2025-24813`, `CVE-2024-38077`.
+  - **12 Safe Reference Threat Intel IoCs** (`RFC 5737` TEST-NET IPs, `RFC 2606` `.example` domains/URLs, synthetic validation hashes, accurately labeled Tor exit relay).
+  - **24 GRC Controls** across `NIST CSF 2.0`, `ISO/IEC 27001:2022`, `CMMC 2.0 / NIST SP 800-171`, `BACEN CMN 4.893`, `EU DORA`, `NIS2`, `EU CRA`, `EU AI Act`, and `LGPD`.
+  - **10 Detection Rules** (`Sigma`/`KQL`/`YARA`), **5 STRIDE/LINDDUN Threat Models** (incl. Defense CUI Air-Gap, Hospital FHIR/IoMT, Substation IEC 62443), **6 Pentest Findings**, and **4 Offline Reference Regulatory Alerts**.
+
+### Fixed
+- Corrected inaccurate legacy references: removed empty-string SHA-256 (`e3b0c442...`) mislabeled as malware, relabeled `185.220.101.44` as Tor exit relay (not confirmed C2), removed fictional `CVE-2026-9912`, and aligned **`MITRE ATT&CK v20` → `MITRE ATT&CK v16.1`** with all **14 official Enterprise tactics**.
+- Added `custom-scrollbar` dark styling to the ISIC/GICS matrix scrollable table.
+
 ## [2027.33] - 2026-12-31
 
 ### Added

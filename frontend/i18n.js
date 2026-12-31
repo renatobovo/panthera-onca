@@ -216,7 +216,7 @@ const PANTHERA_PHRASES = {
   'Abrir Copilot IA': ['Open AI Copilot', 'Abrir Copilot IA'],
   'Enviar': ['Send', 'Enviar'],
   'Panthera onca © 2027 • Cybersecurity Mesh Operating Platform (MIT License)': ['Panthera onca © 2027 • Cybersecurity Mesh Operating Platform (MIT License)', 'Panthera onca © 2027 • Cybersecurity Mesh Operating Platform (Licencia MIT)'],
-  'Emulação de Adversário (BAS / MITRE ATT&CK v20)': ['Adversary Emulation (BAS / MITRE ATT&CK v20)', 'Emulación de Adversario (BAS / MITRE ATT&CK v20)'],
+  'Emulação de Adversário (BAS / MITRE ATT&CK v16.1)': ['Adversary Emulation (BAS / MITRE ATT&CK v16.1)', 'Emulación de Adversario (BAS / MITRE ATT&CK v16.1)'],
   'Execute simulações de TTPs reais para validar a detecção do Blue Team e atualizar a cobertura MITRE': ['Run real TTP simulations to validate Blue Team detection and update MITRE coverage', 'Ejecuta simulaciones de TTPs reales para validar la detección del Blue Team y actualizar cobertura MITRE'],
   'Executar Simulação': ['Run Simulation', 'Ejecutar Simulación'],
   'Detecção Validada (Blue OK)': ['Detection Validated (Blue OK)', 'Detección Validada (Blue OK)'],
@@ -367,7 +367,7 @@ const PANTHERA_PHRASES = {
   'Usuário:': ['User:', 'Usuario:'],
 
   // Red Team & CTEM
-  'Scanners Open-Source, MITRE ATT&CK v20, CISA KEV + EPSS, Pentest Findings e STRIDE': ['Open-Source Scanners, MITRE ATT&CK v20, CISA KEV + EPSS, Pentest Findings and STRIDE', 'Escáneres Open-Source, MITRE ATT&CK v20, CISA KEV + EPSS, Hallazgos de Pentest y STRIDE'],
+  'Scanners Open-Source, MITRE ATT&CK v16.1, CISA KEV + EPSS, Pentest Findings e STRIDE': ['Open-Source Scanners, MITRE ATT&CK v16.1, CISA KEV + EPSS, Pentest Findings and STRIDE', 'Escáneres Open-Source, MITRE ATT&CK v16.1, CISA KEV + EPSS, Hallazgos de Pentest y STRIDE'],
   'CSV CVEs': ['CSV CVEs', 'CSV CVEs'],
   'CSV Pentest': ['CSV Pentest', 'CSV Pentest'],
   'Sincronizar CISA/EPSS': ['Sync CISA/EPSS', 'Sincronizar CISA/EPSS'],
@@ -375,7 +375,7 @@ const PANTHERA_PHRASES = {
   'Orquestrador de Ferramentas Ofensivas': ['Offensive Tools Orchestrator', 'Orquestador de Herramientas Ofensivas'],
   'Alvo:': ['Target:', 'Objetivo:'],
   'Executar': ['Run', 'Ejecutar'],
-  'Cobertura MITRE ATT&CK v20': ['MITRE ATT&CK v20 Coverage', 'Cobertura MITRE ATT&CK v20'],
+  'Cobertura MITRE ATT&CK v16.1': ['MITRE ATT&CK v16.1 Coverage', 'Cobertura MITRE ATT&CK v16.1'],
   'Achados de Pentest & Reteste': ['Pentest Findings & Retesting', 'Hallazgos de Pentest y Re-prueba'],
   'Marcar Verificado': ['Mark Verified', 'Marcar Verificado'],
   'Modelagem de Ameaças (STRIDE)': ['Threat Modeling (STRIDE)', 'Modelado de Amenazas (STRIDE)'],

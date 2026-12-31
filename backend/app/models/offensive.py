@@ -22,7 +22,7 @@ class AdversaryEmulationRun(BaseModel):
 
     emulation_id = Column(String(50), unique=True, index=True, nullable=False) # e.g. EMUL-MITRE-v20-01
     adversary_name = Column(String(100), nullable=False) # APT29 / Wizard Spider / FIN7
-    mitre_attack_version = Column(String(20), default="v20")
+    mitre_attack_version = Column(String(20), default="v16.1")
     technique_id = Column(String(50), index=True, nullable=False) # T1059.001, T1078, etc.
     technique_name = Column(String(150), nullable=False)
     tactic = Column(String(50), nullable=False) # Execution, Privilege Escalation, Defense Evasion
@@ -34,7 +34,7 @@ class AdversaryEmulationRun(BaseModel):
 class ExposureVulnerability(BaseModel):
     __tablename__ = "exposure_vulnerabilities"
 
-    cve_id = Column(String(50), unique=True, index=True, nullable=False) # e.g. CVE-2024-3400, CVE-2026-9912
+    cve_id = Column(String(50), unique=True, index=True, nullable=False) # e.g. CVE-2024-3400, CVE-2025-24813
     vulnerability_name = Column(String(255), nullable=False)
     affected_asset = Column(String(150), index=True, nullable=False)
     cvss_score = Column(Float, default=8.8)

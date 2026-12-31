@@ -39,8 +39,8 @@ def test_seeded_portfolio_and_sector_catalog(client):
     port_res = client.get("/api/v1/organizations/portfolio/summary")
     assert port_res.status_code == 200
     port = port_res.json()
-    assert port["total_organizations"] >= 6
-    assert port["categories_covered"] == 5
+    assert port["total_organizations"] >= 12
+    assert port["categories_covered"] == 6
     assert port["by_category"]["corporate"]["count"] >= 2
     assert port["by_category"]["government"]["count"] >= 1
     assert port["by_category"]["nonprofit"]["count"] >= 1

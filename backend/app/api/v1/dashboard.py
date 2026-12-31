@@ -367,7 +367,7 @@ def export_executive_report(
         rows = [
             {"section": "KPI", "metric": "Postura CSMA Unificada", "value": f"{summary.overall_security_posture_score}%", "status": summary.ciso_risk_index},
             {"section": "KPI", "metric": "Conectores Ativos", "value": summary.connected_tools_count, "status": f"OS={summary.open_source_tools_count} Ent={summary.enterprise_tools_count}"},
-            {"section": "KPI", "metric": "Cobertura MITRE ATT&CK v20", "value": f"{summary.mitre_attack_coverage}%", "status": "Active"},
+            {"section": "KPI", "metric": "Cobertura MITRE ATT&CK v16.1", "value": f"{summary.mitre_attack_coverage}%", "status": "Active"},
             {"section": "KPI", "metric": "Prontidão Zero Trust", "value": f"{summary.zero_trust_readiness}%", "status": "Active"},
             {"section": "KPI", "metric": "Progresso PQC (FIPS 203/204)", "value": f"{summary.pqc_migration_progress}%", "status": "Active"},
             {"section": "KPI", "metric": "Eventos OCSF Sincronizados", "value": summary.total_ocsf_events_synced, "status": f"{summary.events_per_second} EPS"},
@@ -390,7 +390,7 @@ def export_executive_report(
             ("Postura CSMA Unificada", f"{summary.overall_security_posture_score}%"),
             ("Índice de Risco CISO", summary.ciso_risk_index),
             ("Critérios Atendidos", f"{criteria.get('criteria_attended', 0)}/{criteria.get('criteria_total', 9)}"),
-            ("MITRE ATT&CK v20", f"{summary.mitre_attack_coverage}%"),
+            ("MITRE ATT&CK v16.1", f"{summary.mitre_attack_coverage}%"),
             ("Zero Trust / PQC", f"{summary.zero_trust_readiness}% / {summary.pqc_migration_progress}%"),
             ("Auditoria SHA-256", "Íntegra" if audit_integrity.get("valid") else "Verificar"),
         ]
@@ -459,7 +459,7 @@ def export_executive_report(
         f"- **Postura CSMA Unificada:** {summary.overall_security_posture_score}%",
         f"- **Índice de Risco CISO:** {summary.ciso_risk_index}",
         f"- **Conectores Ativos:** {summary.connected_tools_count} ({summary.open_source_tools_count} Open-Source / {summary.enterprise_tools_count} Enterprise)",
-        f"- **Cobertura MITRE ATT&CK v20:** {summary.mitre_attack_coverage}%",
+        f"- **Cobertura MITRE ATT&CK v16.1:** {summary.mitre_attack_coverage}%",
         f"- **Prontidão Zero Trust:** {summary.zero_trust_readiness}%",
         f"- **Progresso PQC (NIST FIPS 203/204):** {summary.pqc_migration_progress}%",
         f"- **Eventos OCSF Sincronizados:** {summary.total_ocsf_events_synced}",

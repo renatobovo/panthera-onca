@@ -25,7 +25,7 @@
 
 Diseñada para **corporaciones, gobiernos, defensa y aeroespacial, ONGs, universidades y escuelas (K-12)**, integra gobernanza ejecutiva, **26 agentes autónomos agnósticos a IA** (**8 proveedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM y `AI-LOCAL`), **23 líneas base regulatorias globales segregadas**, **verificación criptográfica de SBOM**, **compartición STIX 2.1 / MISP / TAXII 2.1**, **backups inmutables con Break-the-Glass** y **Sala de Operación Espacial (XR)**.
 
-> **Frontend 100% Air-Gapped (SRI SHA-384) · Matriz ONU ISIC Rev. 4 / GICS · 21 Vistas · 227 Endpoints REST · 111 Pruebas Aprobadas**
+> **Frontend 100% Air-Gapped (SRI SHA-384) · Matriz ONU ISIC Rev. 4 / GICS · 21 Vistas · 227 Endpoints REST · 112 Pruebas Aprobadas**
 
 > **Especificación Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 
@@ -65,7 +65,7 @@ Diseñada para **corporaciones, gobiernos, defensa y aeroespacial, ONGs, univers
 | | **CSMA** | Identity Fabric (CAEP/SSF), bus OCSF v1.2, compilador OPA/Rego y mapa orbital 360° |
 | **2. Modelos Operativos y Nube** | **SASE y SSE** | Políticas y telemetría para **SD-WAN, FWaaS, SWG, CASB y ZTNA** |
 | | **DevSecOps / Shift-Left** | **SAST, SCA/SBOM, Container, IaC y Secrets** + **SARIF 2.1.0**, **CycloneDX SBOM** y Auto-Fix |
-| **3. Gestión Proactiva y Respuesta** | **CTEM (5 Etapas)** | `Scoping → Discovery → Prioritization → Validation → Mobilization`, CISA KEV + EPSS, BAS y MITRE ATT&CK v20 |
+| **3. Gestión Proactiva y Respuesta** | **CTEM (5 Etapas)** | `Scoping → Discovery → Prioritization → Validation → Mobilization`, CVEs reales CISA KEV + EPSS, BAS y MITRE ATT&CK v16.1 (14 tácticas) |
 | | **XDR y SOAR** | Ingestión multidominio (`Endpoint, Network, Server, Cloud, Identity`) y playbooks automáticos |
 | | **ITDR** | Protección de identidades humanas y de máquina (`API Key, Service Account, Bot, AI Agent`) con CAEP |
 | **4. Gobernanza y Factor Humano** | **Frameworks + LGPD** | **NIST CSF 2.0**, **ISO/IEC 27001:2022**, **NIS2 / DORA**, **LGPD**, **Risk Register**, **SoD (8 roles)** y **auditoría SHA-256** |

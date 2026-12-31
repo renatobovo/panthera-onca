@@ -25,7 +25,7 @@ A **Panthera onca** substitui ferramentas isoladas por uma plataforma operaciona
 
 Projetada para **corporações, órgãos governamentais, defesa e aeroespacial, ONGs, universidades e escolas (K-12)**, integra governança executiva, **26 agentes autônomos agnósticos a IA** (**8 provedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM e `AI-LOCAL`), **23 linhas de base regulatórias globais segregadas**, **verificação criptográfica de SBOM**, **compartilhamento STIX 2.1 / MISP / TAXII 2.1**, **backups imutáveis com Break-the-Glass** e **Sala de Operação Espacial (XR)**.
 
-> **Frontend 100% Air-Gapped (SRI SHA-384) · Matriz ONU ISIC Rev. 4 / GICS · 21 Views · 227 Endpoints REST · 111 Testes Passando**
+> **Frontend 100% Air-Gapped (SRI SHA-384) · Matriz ONU ISIC Rev. 4 / GICS · 21 Views · 227 Endpoints REST · 112 Testes Passando**
 
 > **Especificação Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 
@@ -65,7 +65,7 @@ Projetada para **corporações, órgãos governamentais, defesa e aeroespacial, 
 | | **CSMA** | Identity Fabric (CAEP/SSF), barramento OCSF v1.2, compilador OPA/Rego e mapa 360° |
 | **2. Modelos Operacionais & Nuvem** | **SASE & SSE** | Políticas e telemetria para **SD-WAN, FWaaS, SWG, CASB e ZTNA** |
 | | **DevSecOps / Shift-Left** | **SAST, SCA/SBOM, Container, IaC e Secrets** + **SARIF 2.1.0**, **CycloneDX SBOM** e Auto-Fix |
-| **3. Gestão Proativa & Resposta** | **CTEM (5 Etapas)** | `Scoping → Discovery → Prioritization → Validation → Mobilization`, CISA KEV + EPSS, BAS e MITRE ATT&CK v20 |
+| **3. Gestão Proativa & Resposta** | **CTEM (5 Etapas)** | `Scoping → Discovery → Prioritization → Validation → Mobilization`, CVEs reais CISA KEV + EPSS, BAS e MITRE ATT&CK v16.1 (14 táticas) |
 | | **XDR & SOAR** | Ingestão multi-domínio (`Endpoint, Network, Server, Cloud, Identity`) e playbooks automáticos |
 | | **ITDR** | Proteção de identidades humanas e de máquina (`API Key, Service Account, Bot, AI Agent`) com CAEP |
 | **4. Governança & Fator Humano** | **Frameworks + LGPD** | **NIST CSF 2.0**, **ISO/IEC 27001:2022**, **NIS2 / DORA**, **LGPD**, **Risk Register**, **SoD (8 papéis)** e **auditoria SHA-256** |

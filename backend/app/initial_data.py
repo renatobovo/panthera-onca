@@ -211,7 +211,7 @@ def init_db(db: Session) -> None:
                 status=ControlStatus.COMPLIANT.value,
                 compliance_score=90.0,
                 evidence_url="https://redteam.internal/tlpt-2027-report",
-                evidence_notes="Red Team adversary emulation validated against MITRE ATT&CK v20.",
+                evidence_notes="Red Team adversary emulation validated against MITRE ATT&CK v16.1.",
                 assigned_owner="Red Team Lead",
                 is_critical=True
             ),
@@ -364,11 +364,11 @@ def init_db(db: Session) -> None:
             ThreatIntelIndicator(
                 ioc_type="IP",
                 value="185.220.101.44",
-                threat_actor="FIN7 / Cobalt Strike C2",
-                confidence_score=99.0,
-                source_feed="OpenCTI / MISP Live Feed",
-                tags="C2, Bulletproof, High Confidence",
-                is_blocked=True
+                threat_actor="Tor Exit Relay (Anonymous Infrastructure — Reference)",
+                confidence_score=70.0,
+                source_feed="Public Tor Exit List Reference (Not Confirmed C2)",
+                tags="Tor, Exit-Relay, Anonymization, Reference",
+                is_blocked=False
             ),
             ThreatIntelIndicator(
                 ioc_type="Domain",
@@ -381,11 +381,11 @@ def init_db(db: Session) -> None:
             ),
             ThreatIntelIndicator(
                 ioc_type="SHA256",
-                value="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-                threat_actor="Lazarus Group Backdoor",
-                confidence_score=100.0,
-                source_feed="OpenCTI Global Threat Grid",
-                tags="Ransomware, Encryptor, Dropper",
+                value="6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+                threat_actor="Reference / Synthetic Test Artifact (NOT Live Malware)",
+                confidence_score=88.0,
+                source_feed="Panthera Safe Hash Validation Feed",
+                tags="Reference, Synthetic, Dropper-Sim, CI-Gate-Test",
                 is_blocked=True
             )
         ]
@@ -493,13 +493,13 @@ def init_db(db: Session) -> None:
                 remediation_sla_deadline=datetime.datetime.utcnow() + datetime.timedelta(days=2)
             ),
             ExposureVulnerability(
-                cve_id="CVE-2026-9912",
-                vulnerability_name="AI Agent Tool Injection in Open-Source Orchestrator",
-                affected_asset="AI-CORE-PIPELINE-PROD",
-                cvss_score=8.5,
-                epss_score=0.742,
-                is_in_cisa_kev=False,
-                asset_discovery_source="ProjectDiscovery Nuclei + DefectDojo",
+                cve_id="CVE-2024-4577",
+                vulnerability_name="PHP CGI Argument Injection Remote Code Execution on Windows",
+                affected_asset="WEB-LEGACY-PORTAL-04",
+                cvss_score=9.8,
+                epss_score=0.962,
+                is_in_cisa_kev=True,
+                asset_discovery_source="CISA KEV Catalog + ProjectDiscovery Subfinder",
                 fix_verification_status="In Progress",
                 remediation_sla_deadline=datetime.datetime.utcnow() + datetime.timedelta(days=5)
             )
@@ -876,7 +876,7 @@ def init_db(db: Session) -> None:
                 status="Connected",
                 latency_ms=12.0,
                 records_synced_count=210,
-                health_details="Operational - MITRE ATT&CK v20 Autonomous Emulation Live"
+                health_details="Operational - MITRE ATT&CK v16.1 Adversary Emulation Live"
             ),
             SecurityConnector(
                 connector_key="atomic_red",
@@ -1736,7 +1736,7 @@ def init_db(db: Session) -> None:
         ("ciso_grc", "CISO / Executive & GRC", "Governança, riscos, conformidade (NIST/ISO/DORA/LGPD), cultura, resiliência e briefings executivos.", "Executive Security", "red_team_offensive,blue_team_soc"),
         ("grc_auditor", "Independent Internal Auditor", "Auditoria independente e leitura integral de todos os domínios e trilha hash-chain (SoD: somente leitura).", "Internal Audit", "blue_team_soc,red_team_offensive,security_architect"),
         ("blue_team_soc", "Blue Team / SOC Operator", "Monitoramento XDR/SIEM, incidentes, playbooks SOAR, ITDR, regras Sigma e escalonamento ITSM.", "SecOps / SOC", "red_team_offensive,grc_auditor,ciso_grc"),
-        ("red_team_offensive", "Red Team / CTEM Specialist", "Pentest, emulação MITRE ATT&CK v20, gestão CTEM/KEV/EPSS, STRIDE e DevSecOps.", "Offensive Security", "blue_team_soc,grc_auditor,ciso_grc"),
+        ("red_team_offensive", "Red Team / CTEM Specialist", "Pentest, emulação MITRE ATT&CK v16.1, gestão CTEM/KEV/EPSS, STRIDE e DevSecOps.", "Offensive Security", "blue_team_soc,grc_auditor,ciso_grc"),
         ("security_architect", "Security Architect (Zero Trust / SASE / PQC)", "Arquitetura Zero Trust, SASE/SSE, AI Guardrails, PQC e políticas OPA/CSMA.", "Security Architecture", "grc_auditor"),
         ("it_ops_peer", "IT Ops / Business Peer", "Pares de TI, Cloud e Negócios: acompanhamento de tickets ITSM e remediações atribuídas.", "IT & Business", ""),
         ("viewer", "Executive Viewer (Read-Only)", "Visualização consolidada somente leitura de postura e conformidade.", "Leadership", ""),
@@ -2293,5 +2293,9 @@ def init_db(db: Session) -> None:
     # 23. Seed Panthera Academy interactive courses (10 courses)
     seed_academy_courses(db)
 
-    # 24. Seed multi-company & cross-sector portfolio (corporate, government, nonprofit, university, school)
+    # 24. Seed multi-company & cross-sector portfolio (all 6 categories & 12 sectors aligned with UN ISIC Rev. 4 / GICS)
     seed_organizations(db)
+
+    # 25. Idempotent global data freshness & credibility upgrade (real CISA KEV CVEs, safe reference IoCs, GRC, Sigma/KQL, STRIDE, alerts)
+    from app.services.data_refresh_service import refresh_and_upgrade_platform_data
+    refresh_and_upgrade_platform_data(db)

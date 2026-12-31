@@ -11,7 +11,7 @@ Organização executiva e operacional das **21 views**, **26 operadores autônom
 
 ## 2. Defesa Ativa & Resposta
 - **Blue Team / SOC (`blue`):** Fila de incidentes, playbooks SOAR (`PB-01..04`), dispositivos/Conditional Access, regras Sigma, blocklist de IoCs e **Hub de Threat Intelligence (Coleta Interna → STIX 2.1 / MISP / TAXII 2.1 / CSV com TLP 2.0 e guarda SSRF)**.
-- **Red Team & CTEM (`red`):** Scanners ofensivos, MITRE ATT&CK v20, CISA KEV + EPSS, achados de pentest, STRIDE, emulação BAS e ciclo CTEM (5 etapas).
+- **Red Team & CTEM (`red`):** Scanners ofensivos, MITRE ATT&CK v16.1 (14 táticas), 12 CVEs reais (CISA KEV + EPSS), 6 achados de pentest, 5 modelos STRIDE/LINDDUN, emulação BAS e ciclo CTEM (5 etapas).
 - **4 Camadas CSMA (`csma`):** Identity Fabric (CAEP/SSF), ITDR (humanas, APIs, bots e agentes IA), telemetria OCSF v1.2 e compilador Policy-as-Code (Rego/OPA).
 - **Mapa Orbital 360° CSMA (`mesh`):** Topologia interativa com pan/zoom, nós arrastáveis, volume de telemetria em tempo real e criação/remoção de conectores.
 

@@ -4973,7 +4973,7 @@ async function loadOrgsTab() {
 
     if (document.getElementById('orgs-kpi-bar')) {
       renderKpiActionStrip('orgs-kpi-bar', [
-        { label: 'Entidades Gerenciadas', value: p.total_organizations, color: 'amber', sub: `${p.categories_covered}/5 categorias • ${p.sectors_covered} setores` },
+        { label: 'Entidades Gerenciadas', value: p.total_organizations, color: 'amber', sub: `${p.categories_covered}/6 categorias • ${p.sectors_covered} setores` },
         { label: 'Postura Média', value: p.avg_posture_score, decimals: 1, suffix: '%', color: p.avg_posture_score >= 78 ? 'emerald' : 'amber', sub: `Compliance ${p.avg_compliance_score}%` },
         { label: 'Endpoints / Usuários', value: p.total_endpoints, color: 'blue', sub: `${Number(p.total_users || 0).toLocaleString()} usuários protegidos` },
         { label: 'Incidentes / CVEs Crít.', value: p.total_active_incidents, color: p.total_active_incidents > 5 ? 'red' : 'emerald', sub: `${p.total_open_critical_cves} CVEs críticas no portfólio`, alert: p.total_open_critical_cves > 10 ? 'warning' : null },

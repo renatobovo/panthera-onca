@@ -111,7 +111,7 @@ def retest_pentest_finding(
     return finding
 
 
-# --- 2. Adversary Emulation & MITRE ATT&CK v20 ---
+# --- 2. Adversary Emulation & MITRE ATT&CK v16.1 ---
 @router.get("/adversary-emulation", response_model=List[AdversaryEmulationResponse])
 def list_adversary_emulations(db: Session = Depends(get_db)):
     return db.query(AdversaryEmulationRun).order_by(AdversaryEmulationRun.id.desc()).all()

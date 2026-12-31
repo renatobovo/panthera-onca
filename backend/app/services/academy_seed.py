@@ -191,7 +191,7 @@ ACADEMY_COURSES = [
                 "content": "CVSS isolado gera fadiga de alertas. O CTEM organiza a redução de risco em 5 estágios contínuos: Scoping → Discovery → Prioritization → Validation → Mobilization, combinando CVSS com probabilidade real de exploração (EPSS) e presença no catálogo CISA KEV.",
                 "takeaways": [
                     "CVEs no CISA KEV ou EPSS >= 0.85 recebem SLA emergencial de 2 dias.",
-                    "Valide defesas com emulação MITRE ATT&CK v20 antes de assumir cobertura."
+                    "Valide defesas com emulação MITRE ATT&CK v16.1 antes de assumir cobertura."
                 ],
                 "practice_tab": "red",
                 "practice_label": "Abrir ciclo CTEM"
@@ -437,7 +437,7 @@ ACADEMY_COURSES = [
         "difficulty": "Intermediário",
         "duration_minutes": 20,
         "related_tab": "red",
-        "summary": "Como executar validações MITRE ATT&CK v20, STRIDE, reteste de pentest, políticas OPA/Rego, Zero Trust, SASE, AI Guardrails e transição PQC.",
+        "summary": "Como executar validações MITRE ATT&CK v16.1, STRIDE, reteste de pentest, políticas OPA/Rego, Zero Trust, SASE, AI Guardrails e transição PQC.",
         "lessons": [
             {
                 "number": 1,
