@@ -1811,6 +1811,7 @@ async function exportGRCCsv() {
 
 /* ---------- Tab 5: Defensive (Blue Team) ---------- */
 async function loadDefensiveTab() {
+  if (typeof loadThreatIntelHub === 'function') loadThreatIntelHub();
   const [incRes, devRes, ruleRes, iocRes, pbRes] = await Promise.all([
     apiFetch('/defensive/incidents'),
     apiFetch('/defensive/devices'),
@@ -6435,6 +6436,77 @@ async function invokeAgentOnSelectedAi() {
   }
   if (res.ok) showToast(d.blocked_by_guardrail ? 'Bloqueado pelo Guardrail!' : `Executado via ${d.used_provider}!`, d.blocked_by_guardrail ? 'error' : 'success');
   else showToast(d.detail || 'Erro ao executar agente.', 'error');
+}
+
+/* ---------- Threat Intelligence Discovery Harvesting & Sharing Hub ---------- */
+async function loadThreatIntelHub() {
+  const res = await apiFetch('/threat-intel-hub/summary');
+  if (!res.ok) return;
+  const d = await res.json();
+  const badge = document.getElementById('ti-hub-badge');
+  if (badge) badge.textContent = `Descobertas pendentes: ${d.pending_discoveries_count}`;
+  const kpis = document.getElementById('ti-hub-kpis');
+  if (kpis) {
+    kpis.innerHTML = [
+      ['Total de IoCs', d.total_iocs, 'purple'],
+      ['Bloqueados na Borda', d.blocked_iocs, 'emerald'],
+      ['Novas Descobertas', d.pending_discoveries_count, 'amber'],
+      ['Destinos Intel/SIEM', d.sharing_targets_connected, 'cyan'],
+    ].map(([l, v, c]) => `
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800">
+        <div class="text-[10px] text-gray-400 uppercase font-semibold">${escapeHtml(l)}</div>
+        <div class="text-xl font-extrabold text-${c}-400 font-mono">${escapeHtml(String(v))}</div>
+      </div>
+    `).join('');
+  }
+}
+
+async function runThreatIntelHarvest(dryRun) {
+  const tlp = document.getElementById('ti-hub-tlp')?.value || 'TLP:AMBER';
+  const res = await apiFetch('/threat-intel-hub/harvest', {
+    method: 'POST',
+    body: JSON.stringify({ dry_run: dryRun, tlp, include_internal_ips: false, min_confidence: 65 }),
+  });
+  const d = await res.json().catch(() => ({}));
+  const out = document.getElementById('ti-hub-output');
+  if (out) {
+    out.classList.remove('hidden');
+    out.textContent = JSON.stringify(d, null, 2);
+  }
+  if (res.ok) {
+    showToast(d.message || 'Coleta concluída!', dryRun ? 'info' : 'success');
+    loadThreatIntelHub();
+    if (!dryRun) loadDefensiveTab();
+  } else {
+    showToast(d.detail || 'Erro na coleta de Threat Intel.', 'error');
+  }
+}
+
+async function downloadThreatIntelFeed(fmt) {
+  const tlp = encodeURIComponent(document.getElementById('ti-hub-tlp')?.value || 'TLP:AMBER');
+  const url = fmt === 'csv' ? '/threat-intel-hub/export/csv' : `/threat-intel-hub/export/${fmt}?tlp=${tlp}`;
+  const res = await apiFetch(url);
+  if (!res.ok) return showToast('Erro ao exportar feed.', 'error');
+  const blob = await res.blob();
+  const ext = fmt === 'csv' ? 'csv' : 'json';
+  triggerBlobDownload(blob, `panthera-threat-intel-${fmt}.${ext}`);
+  showToast(`Feed ${fmt.toUpperCase()} exportado!`, 'success');
+}
+
+async function publishThreatIntelPackage() {
+  const tlp = document.getElementById('ti-hub-tlp')?.value || 'TLP:AMBER';
+  const res = await apiFetch('/threat-intel-hub/publish', {
+    method: 'POST',
+    body: JSON.stringify({ format: 'stix21', tlp, min_confidence: 70 }),
+  });
+  const d = await res.json().catch(() => ({}));
+  const out = document.getElementById('ti-hub-output');
+  if (out) {
+    out.classList.remove('hidden');
+    out.textContent = JSON.stringify(d, null, 2);
+  }
+  if (res.ok) showToast(`Pacote STIX 2.1 publicado (sha256:${(d.bundle_sha256 || '').slice(0, 12)})!`, 'success');
+  else showToast(d.detail || 'Erro ao publicar pacote.', 'error');
 }
 
 /* ---------- Boot ---------- */

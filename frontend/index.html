@@ -1145,6 +1145,41 @@
           <div id="threat-intel-list" class="space-y-2.5"></div>
         </div>
       </div>
+
+      <!-- Threat Intelligence Discovery Harvesting & STIX 2.1 / MISP / TAXII 2.1 Sharing Hub -->
+      <div class="glass-card jaguar-surface rounded-2xl p-5 space-y-4 border border-purple-500/35 text-xs">
+        <div class="jaguar-coat-strip"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+              <i data-lucide="share-2" class="w-4 h-4 text-purple-400"></i> Hub de Inteligência de Ameaças (Coleta Interna → STIX 2.1 / MISP / TAXII 2.1)
+            </h3>
+            <p class="text-[11px] text-gray-400">Transforme descobertas de Incidentes, ITDR, CTEM/CISA-KEV, Pentest e SBOMs adulterados em IoCs marcados com TLP para compartilhar com todos os atores de segurança</p>
+          </div>
+          <span id="ti-hub-badge" class="px-2.5 py-1 rounded-full bg-purple-500/20 border border-purple-500/35 text-purple-200 font-bold text-[10.5px]">Descobertas pendentes: --</span>
+        </div>
+        <div id="ti-hub-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-2.5"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="ti-hub-tlp" aria-label="Marcação TLP" class="bg-gray-950 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-amber-200 font-bold">
+              <option value="TLP:AMBER" selected>TLP:AMBER</option>
+              <option value="TLP:AMBER+STRICT">TLP:AMBER+STRICT</option>
+              <option value="TLP:GREEN">TLP:GREEN</option>
+              <option value="TLP:CLEAR">TLP:CLEAR</option>
+              <option value="TLP:RED">TLP:RED</option>
+            </select>
+            <button type="button" onclick="runThreatIntelHarvest(true)" class="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-amber-300 font-semibold rounded-lg">🔎 Simular Coleta (Dry-Run)</button>
+            <button type="button" onclick="runThreatIntelHarvest(false)" class="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-lg">⚡ Alimentar Banco de Threat Intel</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="downloadThreatIntelFeed('stix21')" class="px-2.5 py-1.5 bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 font-bold rounded-lg">STIX 2.1</button>
+            <button type="button" onclick="downloadThreatIntelFeed('misp')" class="px-2.5 py-1.5 bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-200 font-bold rounded-lg">MISP JSON</button>
+            <button type="button" onclick="downloadThreatIntelFeed('csv')" class="px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold rounded-lg">CSV IoCs</button>
+            <button type="button" onclick="publishThreatIntelPackage()" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg">Publicar Pacote</button>
+          </div>
+        </div>
+        <pre id="ti-hub-output" class="hidden p-3 rounded-xl bg-black border border-gray-800 text-[10.5px] text-emerald-300 overflow-x-auto max-h-48 whitespace-pre-wrap"></pre>
+      </div>
     </div>
 
     <!-- ==================== TAB 6: RED TEAM & CTEM ==================== -->
@@ -3036,8 +3071,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.26"></script>
-  <script src="spatial_webcam.js?v=2027.26"></script>
-  <script src="app.js?v=2027.26"></script>
+  <script src="i18n.js?v=2027.27"></script>
+  <script src="spatial_webcam.js?v=2027.27"></script>
+  <script src="app.js?v=2027.27"></script>
 </body>
 </html>
