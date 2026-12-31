@@ -65,3 +65,43 @@ def test_asset_command_reconciliation_discovery_refinement_and_hardening(client)
     assert csv_res.status_code == 200
     assert csv_res.text.startswith("\ufeff")
     assert "Top Priority Action" in csv_res.text
+
+
+def test_global_asset_map_and_active_reactive_proactive_commands(client):
+    gmap = client.get("/api/v1/asset-command/global-map")
+    assert gmap.status_code == 200
+    md = gmap.json()
+    assert md["total_assets"] >= 20
+    assert md["total_hubs"] >= 3
+    assert len(md["categories"]) >= 3
+    hub = md["hubs"][0]
+    assert 0 <= hub["x"] <= 1000 and 0 <= hub["y"] <= 460
+
+    # Filter assets by hub_code
+    hub_assets = client.get(f"/api/v1/asset-command/assets?hub_code={hub['hub_code']}").json()
+    assert len(hub_assets["assets"]) == hub["asset_count"]
+    target_uid = hub_assets["assets"][0]["asset_uid"]
+
+    # Proactive improvement
+    pro = client.post(
+        f"/api/v1/asset-command/assets/{target_uid}/apply-improvement",
+        json={"mode": "proactive_hardening", "action_title": "Apply CIS baseline"},
+    )
+    assert pro.status_code == 200
+    assert pro.json()["status"] == "improved"
+
+    # Reactive containment -> routed to Dual-Control 4-Eyes queue
+    rea = client.post(
+        f"/api/v1/asset-command/assets/{target_uid}/apply-improvement",
+        json={"mode": "reactive_contain"},
+    )
+    assert rea.status_code == 200
+    assert rea.json()["status"] == "queued_for_dual_control"
+
+    # Batch proactive hardening on a hub
+    bat = client.post(
+        "/api/v1/asset-command/apply-batch-improvements",
+        json={"hub_code": hub["hub_code"], "mode": "proactive_hardening"},
+    )
+    assert bat.status_code == 200
+    assert bat.json()["improved_count"] == hub["asset_count"]

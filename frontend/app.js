@@ -7085,7 +7085,9 @@ async function loadAssetsCommandTab() {
   const provider = encodeURIComponent(document.getElementById('assets-provider-filter')?.value || '');
   const cat = encodeURIComponent(document.getElementById('assets-category-filter')?.value || '');
   const st = encodeURIComponent(document.getElementById('assets-status-filter')?.value || '');
-  const res = await apiFetch(`/asset-command/assets?q=${q}&provider=${provider}&category=${cat}&security_status=${st}`);
+  const hub = encodeURIComponent(state.selectedMapHub || '');
+  loadGlobalAssetMap();
+  const res = await apiFetch(`/asset-command/assets?q=${q}&provider=${provider}&category=${cat}&security_status=${st}&hub_code=${hub}`);
   if (!res.ok) return;
   const d = await res.json();
   const s = d.summary || {};
@@ -7175,7 +7177,7 @@ async function openAssetDossier(assetUid) {
           <span class="text-[9px] font-mono text-gray-400 whitespace-nowrap">${escapeHtml(g.benchmark)}</span>
         </div>
         <div class="text-[10px] text-gray-400">${escapeHtml(g.guidance)}</div>
-        ${g.requires_dual_control ? `<button type="button" onclick="queueChokePointApproval('HARD-${escapeJsAttr(a.asset_uid.slice(0,12))}', '${escapeJsAttr(g.action)}', '${escapeJsAttr(a.asset_uid)}', '${escapeJsAttr(g.guidance)}')" class="px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500 hover:text-black border border-cyan-500/35 text-cyan-200 text-[9.5px] font-bold">Solicitar Aprovação 4-Olhos</button>` : ''}
+        ${g.requires_dual_control ? `<button type="button" onclick="queueChokePointApproval('HARD-${escapeJsAttr(a.asset_uid.slice(0,12))}', '${escapeJsAttr(g.action)}', '${escapeJsAttr(a.asset_uid)}', '${escapeJsAttr(g.guidance)}')" class="px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500 hover:text-black border border-cyan-500/35 text-cyan-200 text-[9.5px] font-bold">Solicitar Aprovação 4-Olhos</button>` : `<button type="button" onclick="applySingleAssetImprovement('${escapeJsAttr(a.asset_uid)}', 'proactive_hardening', '${escapeJsAttr(g.action)}')" class="px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500 hover:text-black border border-emerald-500/35 text-emerald-200 text-[9.5px] font-bold">Aplicar Melhoria</button>`}
       </div>
     `;
   }).join('');
@@ -7307,6 +7309,155 @@ async function exportReconciledAssetsCsv() {
   if (!res.ok) return showToast('Erro ao exportar inventário.', 'error');
   triggerBlobDownload(await res.blob(), 'panthera-reconciled-assets-hardening.csv');
   showToast('Inventário reconciliado & hardening exportado (.csv)!', 'success');
+}
+
+/* ---------- Global Interactive Asset Map (100% Air-Gapped SVG, v2027.38) ---------- */
+const WORLD_CONTINENTS_SVG = `
+  <path d="M95,70 L210,55 L275,90 L285,130 L250,155 L220,175 L205,215 L180,225 L155,195 L130,185 L110,145 L80,120 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+  <path d="M235,235 L295,245 L335,285 L345,335 L315,390 L280,425 L265,400 L260,340 L230,295 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+  <path d="M315,35 L395,25 L410,60 L355,75 L320,62 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+  <path d="M460,80 L555,70 L585,110 L570,140 L510,145 L465,130 L455,105 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+  <path d="M460,158 L545,155 L585,205 L595,260 L565,335 L525,365 L495,320 L485,260 L455,220 L450,185 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+  <path d="M575,65 L765,55 L885,95 L875,155 L830,195 L790,235 L735,245 L695,225 L645,215 L605,195 L575,145 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+  <path d="M785,295 L880,290 L915,335 L895,385 L830,388 L790,355 Z" fill="#132238" stroke="#1e3a5f" stroke-width="1"/>
+`;
+
+async function loadGlobalAssetMap() {
+  const res = await apiFetch('/asset-command/global-map');
+  if (!res.ok) return;
+  const d = await res.json();
+  state.globalMapData = d;
+  const svg = document.getElementById('global-asset-map-svg');
+  if (!svg) return;
+
+  const statusColor = (st) => st === 'Critical' ? '#ef4444' : (st === 'Exposed' ? '#f59e0b' : (st === 'Protected' ? '#10b981' : '#3b82f6'));
+  const gridLines = [];
+  for (let gx = 100; gx < 1000; gx += 100) gridLines.push(`<line x1="${gx}" y1="0" x2="${gx}" y2="460" stroke="#112033" stroke-width="0.7"/>`);
+  for (let gy = 76; gy < 460; gy += 76) gridLines.push(`<line x1="0" y1="${gy}" x2="1000" y2="${gy}" stroke="#112033" stroke-width="0.7"/>`);
+
+  const core = d.core_hub || { x: 367, y: 270 };
+  const hubs = d.hubs || [];
+
+  const arcs = hubs.map(h => {
+    const col = statusColor(h.worst_status);
+    const mx = (core.x + h.x) / 2;
+    const my = Math.min(core.y, h.y) - 38;
+    const isSel = state.selectedMapHub === h.hub_code;
+    return `<path d="M ${core.x} ${core.y} Q ${mx} ${my} ${h.x} ${h.y}" fill="none" stroke="${col}" stroke-width="${isSel ? 2.4 : 1.3}" stroke-opacity="${isSel ? 0.95 : 0.45}" stroke-dasharray="5 5"/>`;
+  }).join('');
+
+  const nodes = hubs.map(h => {
+    const col = statusColor(h.worst_status);
+    const r = Math.min(20, Math.max(9, 7 + Math.sqrt(h.asset_count) * 2.6));
+    const isSel = state.selectedMapHub === h.hub_code;
+    return `
+      <g class="cursor-pointer" onclick="selectMapHub('${escapeJsAttr(h.hub_code)}')">
+        <circle cx="${h.x}" cy="${h.y}" r="${r + (isSel ? 10 : 6)}" fill="${col}" fill-opacity="${isSel ? 0.28 : 0.14}"/>
+        <circle cx="${h.x}" cy="${h.y}" r="${r}" fill="${col}" fill-opacity="0.9" stroke="${isSel ? '#ffffff' : '#0b1220'}" stroke-width="${isSel ? 2.5 : 1.5}"/>
+        <text x="${h.x}" y="${h.y + 3.5}" text-anchor="middle" fill="#ffffff" font-size="9.5" font-weight="800" font-family="ui-monospace,monospace">${h.asset_count}</text>
+        <text x="${h.x}" y="${h.y + r + 12}" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="700">${escapeHtml(h.hub_code)}</text>
+        <title>${escapeHtml(h.label)} — ${h.asset_count} ativo(s) | Risco médio ${h.avg_risk} | Hardening ${h.avg_hardening}% | ${h.open_cves} CVE(s)</title>
+      </g>
+    `;
+  }).join('');
+
+  svg.innerHTML = `
+    <rect width="1000" height="460" fill="#070d18"/>
+    ${gridLines.join('')}
+    ${WORLD_CONTINENTS_SVG}
+    ${arcs}
+    ${nodes}
+  `;
+
+  const insp = document.getElementById('map-hub-inspector');
+  if (insp) {
+    const selHub = hubs.find(h => h.hub_code === state.selectedMapHub);
+    if (selHub) {
+      const provStr = Object.entries(selHub.providers || {}).map(([k, v]) => `${k}:${v}`).join(' · ');
+      insp.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-bold text-white">${escapeHtml(selHub.label)}</span>
+          <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[10px]">${selHub.asset_count} ativos</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">Hardening ${selHub.avg_hardening}%</span>
+          <span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-300 font-mono text-[10px]">${selHub.open_cves} CVEs • ${selHub.critical_count} Crít</span>
+          <span class="text-[10px] text-gray-400 font-mono">${escapeHtml(provStr)}</span>
+        </div>
+        <button type="button" onclick="selectMapHub('')" class="text-[10px] text-amber-300 hover:underline">Limpar seleção</button>
+      `;
+    } else {
+      insp.innerHTML = `
+        <span class="text-gray-400">Escopo: <b class="text-cyan-300">Global (${d.total_hubs} hubs • ${d.total_assets} ativos)</b> — clique em um nó no mapa para filtrar e comandar.</span>
+        <div class="flex items-center gap-3 text-[10px]">
+          <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-red-500 inline-block"></i> Critical</span>
+          <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-400 inline-block"></i> Exposed</span>
+          <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-blue-400 inline-block"></i> Needs Hardening</span>
+          <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i> Protected</span>
+        </div>
+      `;
+    }
+  }
+
+  const cstrip = document.getElementById('map-category-strip');
+  if (cstrip) {
+    const activeCat = document.getElementById('assets-category-filter')?.value || '';
+    cstrip.innerHTML = (d.categories || []).map(c => {
+      const isAct = activeCat === c.category;
+      return `
+        <button type="button" onclick="selectMapCategory('${escapeJsAttr(c.category)}')" class="text-left p-2 rounded-xl border transition ${isAct ? 'bg-cyan-500/15 border-cyan-400 text-white' : 'bg-gray-950 border-gray-800 hover:border-cyan-500/40 text-gray-200'}">
+          <div class="flex justify-between items-center font-bold">
+            <span>${escapeHtml(c.category)}</span>
+            <span class="font-mono text-cyan-300">${c.count}</span>
+          </div>
+          <div class="text-[9.5px] font-mono ${c.at_risk > 0 ? 'text-amber-300' : 'text-emerald-300'}">${c.avg_hardening}% hard • ${c.at_risk} risco</div>
+        </button>
+      `;
+    }).join('');
+  }
+}
+
+function selectMapHub(hubCode) {
+  state.selectedMapHub = hubCode || '';
+  loadAssetsCommandTab();
+}
+
+function selectMapCategory(cat) {
+  const el = document.getElementById('assets-category-filter');
+  if (el) el.value = (el.value === cat) ? '' : cat;
+  loadAssetsCommandTab();
+}
+
+async function applySingleAssetImprovement(assetUid, mode, actionTitle) {
+  const res = await apiFetch(`/asset-command/assets/${encodeURIComponent(assetUid)}/apply-improvement`, {
+    method: 'POST',
+    body: JSON.stringify({ mode, action_title: actionTitle || '' }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao aplicar melhoria.', 'error');
+  showToast(d.honesty_note || d.message || 'Melhoria aplicada!', 'success');
+  await loadAssetsCommandTab();
+  openAssetDossier(assetUid);
+}
+
+async function applyMapCommand(mode) {
+  const hub_code = state.selectedMapHub || null;
+  const provider = document.getElementById('assets-provider-filter')?.value || null;
+  const category = document.getElementById('assets-category-filter')?.value || null;
+  const res = await apiFetch('/asset-command/apply-batch-improvements', {
+    method: 'POST',
+    body: JSON.stringify({ hub_code, provider, category, mode }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro no comando em lote.', 'error');
+  const scopeLabel = hub_code || category || provider || 'Global';
+  if (mode === 'proactive_hardening') {
+    showToast(`[Proativo • ${scopeLabel}] ${d.improved_count} ativo(s) endurecidos (${d.avg_hardening_before}% → ${d.avg_hardening_after}%)!`, 'success');
+  } else if (mode === 'active_verify') {
+    showToast(`[Ativo • ${scopeLabel}] Agente testou ${d.tested_count} ativo(s)!`, 'success');
+  } else {
+    showToast(`[Reativo • ${scopeLabel}] ${d.queued_for_4eyes} solicitação(ões) enviada(s) à Fila 4-Olhos!`, 'info');
+  }
+  await loadAssetsCommandTab();
+  if (state.selectedAssetUid) openAssetDossier(state.selectedAssetUid);
 }
 
 /* ---------- Boot ---------- */

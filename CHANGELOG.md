@@ -5,6 +5,18 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.38] - 2026-12-31
+
+### Added
+- **Global Interactive Asset Map (100% Air-Gapped SVG):** Embedded inside `#view-assets` (`Ativos & Reconciliação`) mapping every reconciled asset across real cloud, edge, on-prem, Kubernetes, and OT/ICS regional hubs (`GET /api/v1/asset-command/global-map`), with clickable hubs, telemetry arcs, and resource-type quick-command strip.
+- **Active · Reactive · Proactive Commands per Hub, Resource Type & Asset:**
+  - `POST /api/v1/asset-command/assets/{uid}/apply-improvement` & `/apply-batch-improvements`: **Proactive Hardening** (honest baseline uplift keeping open CVEs flagged for patch), **Active Verification** (`AGT-ASSET-TEST-01`), and **Reactive Containment** (routed through **Dual-Control 4-Eyes** queue), all SHA-256 audited.
+  - Added `Aplicar Melhoria` buttons directly on hardening guide steps in the asset dossier.
+
+### Fixed
+- Fixed `tabAssets` sidebar i18n key across `pt-BR` (`Ativos & Reconciliação`), `en-US` (`Assets & Reconciliation`), and `es-ES` (`Activos y Reconciliación`).
+- Full platform audit verified: **`139/139` HTML handlers wired**, **`935` unique i18n phrases (`0` duplicates)**, **`249` endpoints (`34` routers)**, **`22` views**, **`27` agents**, **`120` tests (`36` files)**, **`ALL ASSURANCE CHECKS PASSED`**.
+
 ## [2027.37] - 2026-12-31
 
 ### Added

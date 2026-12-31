@@ -1204,6 +1204,12 @@ const PANTHERA_PHRASES = {
   '🔄 Reconciliar Tudo': ['🔄 Reconcile All', '🔄 Reconciliar Todo'],
   '🤖 Testar Todos (Agente)': ['🤖 Test All (Agent)', '🤖 Probar Todos (Agente)'],
   'Dossiê': ['Dossier', 'Dossier'],
+  'Mapa Global Interativo de Ativos & Comandos (Ativo · Reativo · Proativo)': ['Global Interactive Asset Map & Commands (Active · Reactive · Proactive)', 'Mapa Global Interactivo de Activos y Comandos (Activo · Reactivo · Proactivo)'],
+  'Todos os Hubs': ['All Hubs', 'Todos los Hubs'],
+  '🛡️ Hardening (Proativo)': ['🛡️ Hardening (Proactive)', '🛡️ Hardening (Proactivo)'],
+  '🤖 Testar (Ativo)': ['🤖 Test (Active)', '🤖 Probar (Activo)'],
+  '⚡ Conter 4-Olhos (Reativo)': ['⚡ Contain 4-Eyes (Reactive)', '⚡ Contener 4 Ojos (Reactivo)'],
+  'Aplicar Melhoria': ['Apply Improvement', 'Aplicar Mejora'],
 };
 
 const PANTHERA_REGEX_RULES = [

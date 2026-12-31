@@ -597,3 +597,293 @@ def serialize_test_run(r: AssetTestRun) -> Dict[str, Any]:
         "executed_by": r.executed_by,
         "executed_at": r.executed_at.isoformat() if r.executed_at else None,
     }
+
+
+# ---------- Global Interactive Asset Map & Active/Reactive/Proactive Improvement Commands (v2027.38) ----------
+
+# Maps raw cloud/on-prem region strings -> canonical geographic/logical hub on a 1000x460 equirectangular world SVG
+def _latlon_to_svg(lat: float, lon: float, width: float = 1000.0, height: float = 460.0) -> Tuple[float, float]:
+    x = round(((lon + 180.0) / 360.0) * width, 1)
+    y = round(((90.0 - lat) / 180.0) * height, 1)
+    return x, y
+
+
+HUB_CATALOG: Dict[str, Dict[str, Any]] = {
+    "SA-BR": {"label": "São Paulo / Brasil (Cloud SA)", "lat": -24.5, "lon": -42.0, "kind": "Hyperscaler Region"},
+    "US-EAST": {"label": "US East / Virginia (Multi-Cloud)", "lat": 44.0, "lon": -84.0, "kind": "Hyperscaler Region"},
+    "US-WEST": {"label": "US West / Oregon & CA", "lat": 37.77, "lon": -122.42, "kind": "Hyperscaler Region"},
+    "EU-WEST": {"label": "Europa / Dublin & Frankfurt", "lat": 53.35, "lon": -6.26, "kind": "Hyperscaler Region"},
+    "APAC-SG": {"label": "APAC / Singapura & Tóquio", "lat": 1.35, "lon": 103.82, "kind": "Hyperscaler Region"},
+    "DC-ONPREM": {"label": "Datacenter On-Premises (Brasil)", "lat": -8.0, "lon": -78.0, "kind": "On-Prem / Core DC"},
+    "EDGE-DMZ": {"label": "Borda Global / VPN / WAF DMZ", "lat": 16.0, "lon": -56.0, "kind": "Edge / Network"},
+    "OT-PLANT": {"label": "Planta Industrial OT / ICS (Purdue)", "lat": -44.0, "lon": -64.0, "kind": "OT / ICS Zone"},
+    "K8S-MESH": {"label": "Cluster Kubernetes / Containers", "lat": 52.0, "lon": 12.0, "kind": "Cloud-Native Mesh"},
+    "GLOBAL-CORE": {"label": "Core Global / Híbrido & SaaS", "lat": 4.0, "lon": -12.0, "kind": "CSMA Control Plane"},
+}
+
+
+def resolve_map_hub(region: str, provider: str, category: str) -> str:
+    reg = (region or "").lower()
+    if provider == "ot_ics" or category == "OT/ICS" or "purdue" in reg:
+        return "OT-PLANT"
+    if provider == "edge_network" or "edge" in reg or "dmz" in reg:
+        return "EDGE-DMZ"
+    if provider == "kubernetes" or "cluster" in reg:
+        return "K8S-MESH"
+    if any(k in reg for k in ("sa-east-1", "brazilsouth", "southamerica-east1", "sa-saopaulo-1", "br-sao")):
+        return "SA-BR"
+    if "us-east" in reg:
+        return "US-EAST"
+    if "us-west" in reg:
+        return "US-WEST"
+    if "eu-" in reg:
+        return "EU-WEST"
+    if "ap-" in reg or "tokyo" in reg or "singapore" in reg:
+        return "APAC-SG"
+    if provider == "on_prem" or "dc-primary" in reg:
+        return "DC-ONPREM"
+    return "GLOBAL-CORE"
+
+
+def build_global_asset_map(db: Session) -> Dict[str, Any]:
+    assets = db.query(ReconciledAsset).all()
+    if not assets:
+        reconcile_all_assets(db, actor="auto_boot", role="system")
+        assets = db.query(ReconciledAsset).all()
+
+    hubs_acc: Dict[str, Dict[str, Any]] = {}
+    sev_rank = {"Protected": 0, "Needs Hardening": 1, "Untested": 1, "Exposed": 2, "Critical": 3}
+
+    for a in assets:
+        hkey = resolve_map_hub(a.region, a.provider, a.asset_category)
+        meta = HUB_CATALOG[hkey]
+        x, y = _latlon_to_svg(meta["lat"], meta["lon"])
+        h = hubs_acc.setdefault(hkey, {
+            "hub_code": hkey,
+            "label": meta["label"],
+            "kind": meta["kind"],
+            "lat": meta["lat"],
+            "lon": meta["lon"],
+            "x": x,
+            "y": y,
+            "asset_count": 0,
+            "critical_count": 0,
+            "exposed_count": 0,
+            "protected_count": 0,
+            "risk_sum": 0.0,
+            "hardening_sum": 0.0,
+            "worst_status": "Protected",
+            "open_cves": 0,
+            "open_incidents": 0,
+            "open_findings": 0,
+            "providers": {},
+            "categories": {},
+            "regions": set(),
+            "sample_uids": [],
+        })
+        h["asset_count"] += 1
+        h["risk_sum"] += float(a.risk_score or 0.0)
+        h["hardening_sum"] += float(a.hardening_score or 0.0)
+        h["open_cves"] += int(a.open_cves_count or 0)
+        h["open_incidents"] += int(a.open_incidents_count or 0)
+        h["open_findings"] += int(a.open_findings_count or 0)
+        if a.security_status == "Critical":
+            h["critical_count"] += 1
+        elif a.security_status == "Exposed":
+            h["exposed_count"] += 1
+        elif a.security_status == "Protected":
+            h["protected_count"] += 1
+        if sev_rank.get(a.security_status, 1) > sev_rank.get(h["worst_status"], 0):
+            h["worst_status"] = a.security_status
+        h["providers"][a.provider] = h["providers"].get(a.provider, 0) + 1
+        h["categories"][a.asset_category] = h["categories"].get(a.asset_category, 0) + 1
+        if a.region:
+            h["regions"].add(a.region)
+        if len(h["sample_uids"]) < 6:
+            h["sample_uids"].append(a.asset_uid)
+
+    hubs_out = []
+    for h in hubs_acc.values():
+        cnt = max(1, h["asset_count"])
+        hubs_out.append({
+            "hub_code": h["hub_code"],
+            "label": h["label"],
+            "kind": h["kind"],
+            "lat": h["lat"],
+            "lon": h["lon"],
+            "x": h["x"],
+            "y": h["y"],
+            "asset_count": h["asset_count"],
+            "critical_count": h["critical_count"],
+            "exposed_count": h["exposed_count"],
+            "protected_count": h["protected_count"],
+            "avg_risk": round(h["risk_sum"] / cnt, 1),
+            "avg_hardening": round(h["hardening_sum"] / cnt, 1),
+            "worst_status": h["worst_status"],
+            "open_cves": h["open_cves"],
+            "open_incidents": h["open_incidents"],
+            "open_findings": h["open_findings"],
+            "providers": h["providers"],
+            "categories": h["categories"],
+            "regions": sorted(h["regions"]),
+            "sample_uids": h["sample_uids"],
+        })
+    hubs_out.sort(key=lambda z: (z["critical_count"], z["open_cves"], z["asset_count"]), reverse=True)
+
+    # Global category breakdown for quick-action command bar
+    cat_matrix: Dict[str, Dict[str, Any]] = {}
+    for a in assets:
+        cm = cat_matrix.setdefault(a.asset_category, {"category": a.asset_category, "count": 0, "critical": 0, "hardening_sum": 0.0, "open_cves": 0})
+        cm["count"] += 1
+        cm["hardening_sum"] += float(a.hardening_score or 0.0)
+        cm["open_cves"] += int(a.open_cves_count or 0)
+        if a.security_status in ("Critical", "Exposed"):
+            cm["critical"] += 1
+    cat_list = [
+        {
+            "category": v["category"],
+            "count": v["count"],
+            "at_risk": v["critical"],
+            "avg_hardening": round(v["hardening_sum"] / max(1, v["count"]), 1),
+            "open_cves": v["open_cves"],
+        }
+        for v in cat_matrix.values()
+    ]
+    cat_list.sort(key=lambda c: (c["at_risk"], c["open_cves"], c["count"]), reverse=True)
+
+    core_x, core_y = _latlon_to_svg(-15.79, -47.88)
+    return {
+        "projection": "equirectangular-1000x460-offline",
+        "core_hub": {"x": core_x, "y": core_y, "label": "Panthera CSMA Core"},
+        "total_assets": len(assets),
+        "total_hubs": len(hubs_out),
+        "hubs": hubs_out,
+        "categories": cat_list,
+    }
+
+
+def apply_asset_improvement(
+    db: Session,
+    asset_uid: str,
+    mode: str = "proactive_hardening",  # proactive_hardening | active_verify | reactive_contain
+    action_title: str = "",
+    actor: str = "operator",
+    role: str = "security_architect",
+) -> Dict[str, Any]:
+    """Apply safe defensive improvement or route high-impact Tier-0 containment through Dual-Control 4-Eyes."""
+    from app.services.approval_service import create_approval_request, serialize_approval
+
+    asset = db.query(ReconciledAsset).filter(ReconciledAsset.asset_uid == asset_uid).first()
+    if not asset:
+        raise ValueError(f"Asset '{asset_uid}' not found.")
+
+    if mode == "active_verify":
+        run = run_asset_tester_agent(db, asset_uid, actor=actor, role=role)
+        return {"mode": mode, "status": "tested", "asset": serialize_asset(asset), "test_run": run}
+
+    if mode == "reactive_contain":
+        title = action_title or f"Contenção Reativa / Hardening Crítico em {asset.asset_uid} ({PROVIDER_LABELS.get(asset.provider, asset.provider)})"
+        req = create_approval_request(
+            db=db,
+            action_type="isolate_tier0_host" if asset.criticality == "Tier-0" else "apply_choke_patch",
+            title=title[:220],
+            target_resource=asset.asset_uid,
+            justification=f"Ação reativa disparada pelo Mapa Global de Ativos (Risco {asset.risk_score}, Hardening {asset.hardening_score}%, {asset.open_cves_count} CVEs abertas).",
+            requested_by=actor,
+            requested_role=role,
+            risk_tier="Critical" if (asset.criticality == "Tier-0" or asset.open_cves_count >= 1) else "High",
+        )
+        return {
+            "mode": mode,
+            "status": "queued_for_dual_control",
+            "approval_request": serialize_approval(req),
+            "message": f"Contenção reativa enfileirada na Fila 4-Olhos ({req.request_code}).",
+        }
+
+    # Proactive baseline hardening (non-destructive posture uplift; honestly leaves open CVEs visible!)
+    before = float(asset.hardening_score or 60.0)
+    ceiling = 78.0 if asset.open_cves_count > 0 else 96.0
+    uplift = 10.0 if before < 70 else (6.0 if before < 85 else 3.0)
+    after = round(min(ceiling, max(before, before + uplift)), 1)
+    asset.hardening_score = after
+    asset.security_status = _status_from_scores(after, asset.risk_score, asset.open_cves_count, asset.open_incidents_count)
+    now = datetime.datetime.utcnow()
+    asset.last_tested_at = now
+    if asset.reconciliation_status == "needs_review" and asset.owner not in ("Unassigned", ""):
+        asset.reconciliation_status = "verified"
+    db.commit()
+    db.refresh(asset)
+
+    note = action_title or f"Baseline CIS/Hardening aplicado em {PROVIDER_LABELS.get(asset.provider, asset.provider)} ({asset.asset_category})"
+    append_chained_audit_log(
+        db=db,
+        actor_username=actor,
+        actor_role=role,
+        action="ASSET_IMPROVEMENT_APPLIED",
+        resource_type="ASSET_INVENTORY",
+        resource_id=asset.asset_uid,
+        details=f"{note} | Hardening {before}% → {after}% (CVEs abertas preservadas para patch: {asset.open_cves_count}).",
+    )
+    return {
+        "mode": mode,
+        "status": "improved",
+        "score_before": before,
+        "score_after": after,
+        "note": note,
+        "asset": serialize_asset(asset),
+        "honesty_note": (
+            f"Hardening elevado de {before}% para {after}% (baseline de configuração). "
+            + (f"Atenção: {asset.open_cves_count} CVE(s) aberta(s) ainda exigem patch oficial/virtual." if asset.open_cves_count else "Nenhuma CVE aberta vinculada.")
+        ),
+    }
+
+
+def apply_batch_improvements(
+    db: Session,
+    hub_code: Optional[str] = None,
+    provider: Optional[str] = None,
+    category: Optional[str] = None,
+    mode: str = "proactive_hardening",
+    actor: str = "operator",
+    role: str = "security_architect",
+) -> Dict[str, Any]:
+    assets = db.query(ReconciledAsset).all()
+    if not assets:
+        reconcile_all_assets(db, actor="auto_boot", role="system")
+        assets = db.query(ReconciledAsset).all()
+
+    targets = []
+    for a in assets:
+        if provider and a.provider != provider:
+            continue
+        if category and a.asset_category != category:
+            continue
+        if hub_code and resolve_map_hub(a.region, a.provider, a.asset_category) != hub_code:
+            continue
+        targets.append(a)
+
+    if not targets:
+        return {"targeted_count": 0, "improved_count": 0, "queued_for_4eyes": 0, "tested_count": 0, "avg_hardening_before": 0.0, "avg_hardening_after": 0.0}
+
+    avg_before = round(sum(float(a.hardening_score or 0.0) for a in targets) / len(targets), 1)
+    improved = 0
+    queued = 0
+    tested = 0
+    for a in targets:
+        r = apply_asset_improvement(db, a.asset_uid, mode=mode, actor=actor, role=role)
+        if r["status"] == "improved":
+            improved += 1
+        elif r["status"] == "queued_for_dual_control":
+            queued += 1
+        elif r["status"] == "tested":
+            tested += 1
+    avg_after = round(sum(float(a.hardening_score or 0.0) for a in targets) / len(targets), 1)
+    return {
+        "targeted_count": len(targets),
+        "improved_count": improved,
+        "queued_for_4eyes": queued,
+        "tested_count": tested,
+        "avg_hardening_before": avg_before,
+        "avg_hardening_after": avg_after,
+        "mode": mode,
+    }

@@ -15,9 +15,13 @@ from app.core.rbac import require_permission
 from app.core.validators import sanitize_csv_cell
 from app.models.asset_inventory import AssetTestRun, ReconciledAsset
 from app.services.asset_reconciliation_service import (
+    apply_asset_improvement,
+    apply_batch_improvements,
+    build_global_asset_map,
     build_hardening_guide,
     discover_services_for_asset,
     reconcile_all_assets,
+    resolve_map_hub,
     run_asset_tester_agent,
     serialize_asset,
     serialize_test_run,
@@ -50,6 +54,7 @@ def list_reconciled_assets(
     category: Optional[str] = Query(default=None),
     security_status: Optional[str] = Query(default=None),
     criticality: Optional[str] = Query(default=None),
+    hub_code: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("dashboard:read")),
 ):
@@ -68,6 +73,8 @@ def list_reconciled_assets(
         if security_status and a.security_status != security_status:
             continue
         if criticality and a.criticality != criticality:
+            continue
+        if hub_code and resolve_map_hub(a.region, a.provider, a.asset_category) != hub_code:
             continue
         if q:
             needle = q.lower()
@@ -223,6 +230,63 @@ def execute_all_assets_test(
         "total_fails": sum(r["fail_count"] for r in results),
         "runs": results,
     }
+
+
+class ApplyImprovementPayload(BaseModel):
+    mode: str = Field(default="proactive_hardening", pattern="^(proactive_hardening|active_verify|reactive_contain)$")
+    action_title: str = Field(default="", max_length=220)
+
+
+class BatchImprovementPayload(BaseModel):
+    hub_code: Optional[str] = Field(default=None, max_length=40)
+    provider: Optional[str] = Field(default=None, max_length=40)
+    category: Optional[str] = Field(default=None, max_length=40)
+    mode: str = Field(default="proactive_hardening", pattern="^(proactive_hardening|active_verify|reactive_contain)$")
+
+
+@router.get("/global-map")
+def get_global_asset_map(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("dashboard:read")),
+):
+    return build_global_asset_map(db)
+
+
+@router.post("/assets/{asset_uid}/apply-improvement")
+def apply_single_asset_improvement(
+    asset_uid: str,
+    body: ApplyImprovementPayload,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("dashboard:read")),
+):
+    try:
+        return apply_asset_improvement(
+            db,
+            asset_uid=asset_uid,
+            mode=body.mode,
+            action_title=body.action_title,
+            actor=current_user.get("username", "operator"),
+            role=current_user.get("role", "security_architect"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/apply-batch-improvements")
+def apply_batch_asset_improvements(
+    body: BatchImprovementPayload,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("dashboard:read")),
+):
+    return apply_batch_improvements(
+        db,
+        hub_code=body.hub_code,
+        provider=body.provider,
+        category=body.category,
+        mode=body.mode,
+        actor=current_user.get("username", "operator"),
+        role=current_user.get("role", "security_architect"),
+    )
 
 
 @router.get("/export/csv")

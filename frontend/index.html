@@ -432,6 +432,40 @@
 
       <div id="assets-kpi-bar" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 text-xs"></div>
 
+      <!-- Global Interactive Asset Map (100% Air-Gapped SVG) & Active/Reactive/Proactive Command Bar (v2027.38) -->
+      <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3 border border-cyan-500/30">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="globe" class="w-4 h-4 text-cyan-400"></i> Mapa Global Interativo de Ativos & Comandos (Ativo · Reativo · Proativo)
+            </h3>
+            <p class="text-[11px] text-gray-400">Clique em qualquer região/hub ou tipo de recurso para filtrar, testar com o agente, aplicar hardening ou enfileirar contenção 4-olhos (100% offline)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+            <button type="button" onclick="selectMapHub('')" id="map-reset-btn" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold">Todos os Hubs</button>
+            <button type="button" onclick="applyMapCommand('proactive_hardening')" class="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-200 hover:text-white font-bold">🛡️ Hardening (Proativo)</button>
+            <button type="button" onclick="applyMapCommand('active_verify')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 border border-amber-500/40 text-amber-200 hover:text-black font-bold">🤖 Testar (Ativo)</button>
+            <button type="button" onclick="applyMapCommand('reactive_contain')" class="px-2.5 py-1 rounded-lg bg-red-600/20 hover:bg-red-600 border border-red-500/40 text-red-200 hover:text-white font-bold">⚡ Conter 4-Olhos (Reativo)</button>
+          </div>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden border border-gray-800 bg-[#070d18]">
+          <svg id="global-asset-map-svg" viewBox="0 0 1000 460" class="w-full h-auto block select-none" role="img" aria-label="Mapa Global Interativo de Ativos"></svg>
+          <div id="map-hub-inspector" class="px-3 py-2 bg-gray-950/90 border-t border-gray-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span class="text-gray-400">Escopo: <b class="text-cyan-300">Global (Todos os Hubs)</b> — clique em um nó no mapa para inspecionar e comandar.</span>
+            <div class="flex items-center gap-3 text-[10px]">
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-red-500 inline-block"></i> Critical</span>
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-400 inline-block"></i> Exposed</span>
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-blue-400 inline-block"></i> Needs Hardening</span>
+              <span class="flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i> Protected</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resource Type Quick-Command Strip -->
+        <div id="map-category-strip" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-2 text-[10.5px]"></div>
+      </div>
+
       <div class="flex flex-wrap items-center gap-2 text-xs">
         <input id="assets-search-input" type="text" oninput="loadAssetsCommandTab()" placeholder="Buscar UID, nome, serviço, porta, owner, região..." class="flex-1 min-w-[220px] bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-500" />
         <select id="assets-provider-filter" onchange="loadAssetsCommandTab()" class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-2 text-white">
@@ -3369,8 +3403,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.37.1"></script>
-  <script src="spatial_webcam.js?v=2027.37"></script>
-  <script src="app.js?v=2027.37"></script>
+  <script src="i18n.js?v=2027.38"></script>
+  <script src="spatial_webcam.js?v=2027.38"></script>
+  <script src="app.js?v=2027.38"></script>
 </body>
 </html>
