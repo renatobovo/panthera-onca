@@ -1,0 +1,49 @@
+name: Bug Report
+description: Report a non-security bug or unexpected behavior in Panthera onca.
+title: "[bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! **For security vulnerabilities, please DO NOT open a public issue — follow [SECURITY.md](../../SECURITY.md).**
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Clear summary of what happened vs. what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Start the server with ...
+        2. Send request / click tab ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Area
+      options:
+        - Backend API / FastAPI
+        - Frontend Cockpit (SPA)
+        - Ingestion Hub / Correlation
+        - IAM / RBAC / SoD
+        - ITSM / Stakeholder Dispatch
+        - Docker / Deployment
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit
+      placeholder: v1.0.0
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Screenshots
+      render: shell

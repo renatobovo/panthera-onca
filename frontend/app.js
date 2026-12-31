@@ -1,0 +1,5824 @@
+/* Panthera onca - CSMA Control Plane SPA Engine (v2027.2) */
+
+const API_BASE = (() => {
+  if (window.location.protocol === 'file:') {
+    return 'http://127.0.0.1:8000/api/v1';
+  }
+  if (window.location.port === '8000') {
+    return `${window.location.origin}/api/v1`;
+  }
+  return '/api/v1';
+})();
+
+const HEALTH_URL = API_BASE.replace('/api/v1', '/health');
+
+window.pantheraLocale = {
+  lang: localStorage.getItem('panthera_lang') || 'pt-BR',
+  tz: localStorage.getItem('panthera_tz') || 'America/Sao_Paulo'
+};
+
+const state = {
+  activeTab: 'cockpit',
+  dashboardLens: 'ciso',
+  lastSummary: null,
+  lastCriteria: null,
+  token: sessionStorage.getItem('panthera_jwt') || null,
+  user: null,
+  online: false,
+  connectors: [],
+  grcControls: [],
+  grcFilter: '',
+  charts: { radar: null, bar: null, doughnut: null, orgs: null },
+  playbooks: [],
+  dispatchTemplates: [],
+  activeOrgCode: localStorage.getItem('panthera_org_code') || '',
+  orgFilterCategory: '',
+  organizations: [],
+  sectorProfiles: [],
+  entityCategories: [],
+};
+
+/* ---------- Utilities & Security ---------- */
+function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeJsAttr(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/"/g, '&quot;')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n')
+    .replace(/</g, '\\x3C')
+    .replace(/>/g, '\\x3E');
+}
+
+function safeHttpUrl(value) {
+  try {
+    const u = new URL(String(value));
+    return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '#';
+  } catch {
+    return '#';
+  }
+}
+
+/* Close any open modal on Escape key or backdrop click */
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') {
+    document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach(m => m.classList.add('hidden'));
+  }
+});
+document.addEventListener('click', (ev) => {
+  if (ev.target && ev.target.classList && ev.target.classList.contains('modal-backdrop')) {
+    ev.target.classList.add('hidden');
+  }
+});
+
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  const styles = {
+    success: 'bg-emerald-950 border-emerald-500 text-emerald-100',
+    error: 'bg-red-950 border-red-500 text-red-100',
+    info: 'bg-gray-900 border-amber-500 text-amber-100'
+  };
+  toast.className = `motion-toast p-3 rounded-xl border shadow-2xl text-xs font-semibold pointer-events-auto ${styles[type] || styles.info}`;
+  toast.textContent = typeof translateText === 'function' ? translateText(String(message)) : message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('is-leaving');
+    setTimeout(() => toast.remove(), 200);
+  }, 4000);
+}
+
+function triggerShake(elOrId) {
+  const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
+  if (!el) return;
+  el.classList.remove('motion-shake');
+  void el.offsetWidth; // restart animation cleanly
+  el.classList.add('motion-shake');
+  setTimeout(() => el.classList.remove('motion-shake'), 400);
+}
+
+function applyStaggerToView(tabId) {
+  const view = document.getElementById(`view-${tabId}`);
+  if (!view) return;
+  view.querySelectorAll('.grid').forEach(g => {
+    if (g.children.length >= 2 && g.children.length <= 24) {
+      g.classList.remove('motion-stagger');
+      void g.offsetWidth;
+      g.classList.add('motion-stagger');
+    }
+  });
+}
+
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.remove('hidden');
+  if (id === 'modal-add-connector' && typeof initConnectorWizard === 'function') {
+    initConnectorWizard();
+  }
+}
+
+/* ---------- Animated Counters & Role Action KPI Strips ---------- */
+function animateNumber(el, target, opts = {}) {
+  if (!el) return;
+  const { decimals = 0, suffix = '', prefix = '', duration = 680, formatLocale = false } = opts;
+  const end = Number(target);
+  if (!Number.isFinite(end)) {
+    el.textContent = `${prefix}${target}${suffix}`;
+    return;
+  }
+  const startTime = performance.now();
+  const fmt = (val) => {
+    const num = decimals > 0 ? Number(val.toFixed(decimals)) : Math.round(val);
+    const body = formatLocale ? num.toLocaleString(window.pantheraLocale?.lang || 'pt-BR') : (decimals > 0 ? num.toFixed(decimals) : String(num));
+    return `${prefix}${body}${suffix}`;
+  };
+  const step = (now) => {
+    const t = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = fmt(end * eased);
+    if (t < 1) requestAnimationFrame(step);
+    else el.textContent = fmt(end);
+  };
+  requestAnimationFrame(step);
+}
+
+function renderKpiActionStrip(containerId, cards) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const colorMap = {
+    red: 'text-red-400',
+    amber: 'text-amber-400',
+    emerald: 'text-emerald-400',
+    blue: 'text-blue-400',
+    purple: 'text-purple-400',
+    cyan: 'text-cyan-400',
+    pink: 'text-pink-400',
+    sky: 'text-sky-400',
+    indigo: 'text-indigo-400',
+  };
+  el.innerHTML = cards.map((c, idx) => {
+    const pulseCls = c.alert === 'danger' ? 'kpi-pulse-danger' : (c.alert === 'warning' ? 'kpi-pulse-warning' : '');
+    const cCls = colorMap[c.color] || 'text-white';
+    const safeId = `${containerId}-num-${idx}`;
+    return `
+      <div class="kpi-action-card ${pulseCls} flex flex-col justify-between gap-2">
+        <div class="space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">${escapeHtml(c.label)}</span>
+            ${c.alert ? `<span class="w-2 h-2 rounded-full ${c.alert === 'danger' ? 'bg-red-400 animate-ping' : 'bg-amber-400 animate-pulse'}"></span>` : ''}
+          </div>
+          <div id="${safeId}" class="kpi-num text-2xl font-extrabold ${cCls}">0</div>
+          <div class="text-[11px] text-gray-400">${escapeHtml(c.sub || '')}</div>
+        </div>
+        ${c.actionLabel ? `
+          <button type="button" onclick="${c.onClick}" class="mt-1 self-start px-2.5 py-1 rounded-lg bg-gray-950/90 hover:bg-amber-500/20 border border-gray-700 hover:border-amber-500/50 text-[10px] font-bold text-amber-300 transition flex items-center gap-1">
+            ${escapeHtml(c.actionLabel)}
+          </button>
+        ` : ''}
+      </div>
+    `;
+  }).join('');
+
+  cards.forEach((c, idx) => {
+    animateNumber(document.getElementById(`${containerId}-num-${idx}`), c.value, {
+      decimals: c.decimals || 0,
+      suffix: c.suffix || '',
+      prefix: c.prefix || '',
+      formatLocale: !!c.formatLocale,
+    });
+  });
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (!el || el.classList.contains('hidden')) return;
+  el.classList.add('is-closing');
+  setTimeout(() => {
+    el.classList.add('hidden');
+    el.classList.remove('is-closing');
+  }, 150);
+}
+
+let _apiInFlight = 0;
+function _setApiLoading(delta) {
+  _apiInFlight = Math.max(0, _apiInFlight + delta);
+  const bar = document.getElementById('motion-progress-bar');
+  if (bar) bar.classList.toggle('is-loading', _apiInFlight > 0);
+}
+
+async function apiFetch(path, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.body && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (state.token) {
+    headers['Authorization'] = `Bearer ${state.token}`;
+  }
+  _setApiLoading(1);
+  try {
+    const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    if (response.status === 401) {
+      showToast('Autenticação necessária. Clique no perfil para entrar.', 'error');
+      openModal('modal-login');
+    }
+    return response;
+  } finally {
+    _setApiLoading(-1);
+  }
+}
+
+function updateApiBadge(online, demoMode = false) {
+  state.online = online;
+  const badge = document.getElementById('api-status-badge');
+  const banner = document.getElementById('mode-banner');
+  const bannerText = document.getElementById('mode-banner-text');
+  if (online) {
+    badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1';
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> API Live${demoMode ? ' (Demo)' : ''}`;
+    if (demoMode) {
+      banner.classList.remove('hidden');
+      bannerText.textContent = 'Backend conectado em Demo Mode. Use o botão de perfil no topo para autenticar com JWT / Passkey.';
+    } else {
+      banner.classList.add('hidden');
+    }
+  } else {
+    badge.className = 'px-2 py-0.5 text-[10px] font-semibold rounded-full bg-red-500/10 text-red-400 border border-red-500/20 flex items-center gap-1';
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> Offline`;
+    banner.classList.remove('hidden');
+    bannerText.textContent = `API indisponível em ${API_BASE}. Inicie o backend FastAPI para dados ao vivo.`;
+  }
+}
+
+/* ---------- Navigation & Auth ---------- */
+function toggleSidebar(open) {
+  const sb = document.getElementById('app-sidebar');
+  if (!sb) return;
+  if (typeof open === 'boolean') sb.classList.toggle('is-open', open);
+  else sb.classList.toggle('is-open');
+}
+
+function switchTab(tabId) {
+  state.activeTab = tabId;
+  const tabs = ['cockpit', 'orgs', 'mesh', 'spatial', 'csma', 'grc', 'blue', 'red', 'arch', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
+  tabs.forEach(t => {
+    const view = document.getElementById(`view-${t}`);
+    const btn = document.getElementById(`tab-${t}`);
+    if (!view || !btn) return;
+    if (t === tabId) {
+      view.classList.remove('hidden');
+      btn.classList.add('is-active');
+    } else {
+      view.classList.add('hidden');
+      btn.classList.remove('is-active');
+    }
+  });
+  toggleSidebar(false);
+
+  if (tabId === 'cockpit') loadDashboardSummary();
+  if (tabId === 'orgs') loadOrgsTab();
+  if (tabId === 'mesh') refreshMeshTopology();
+  if (tabId === 'spatial') loadSpatialTab();
+  if (tabId === 'csma') loadCSMATab();
+  if (tabId === 'grc') loadGRCTab();
+  if (tabId === 'blue') loadDefensiveTab();
+  if (tabId === 'red') loadOffensiveTab();
+  if (tabId === 'arch') loadArchitectureTab();
+  if (tabId === 'sase') loadSaseAndDevSecOpsTab();
+  if (tabId === 'resilience') loadResilienceTab();
+  if (tabId === 'academy') loadAcademyTab();
+  if (tabId === 'ingest') loadIngestTab();
+  if (tabId === 'itsm') loadItsmAndDispatchTab();
+  if (tabId === 'iam') loadIamTab();
+  if (tabId === 'agents') loadAgentsTab();
+  if (tabId === 'connectors') loadConnectors();
+  if (tabId === 'audit') loadAuditLogs();
+  if (tabId === 'reports') loadReportsTab();
+  if (typeof loadTabActionKpis === 'function') loadTabActionKpis(tabId);
+  applyStaggerToView(tabId);
+  lucide.createIcons();
+}
+
+async function changeLanguage(lang) {
+  window.pantheraLocale.lang = lang;
+  localStorage.setItem('panthera_lang', lang);
+  applyTranslations();
+  renderRoleSpotlight();
+  if (state.charts.radar) {
+    state.charts.radar.data.datasets[0].label = t('chartPosture');
+    state.charts.radar.update();
+  }
+  if (state.charts.bar) {
+    state.charts.bar.data.datasets[0].label = t('chartCompliance');
+    state.charts.bar.update();
+  }
+  if (state.charts.doughnut) {
+    state.charts.doughnut.data.labels = [t('chartAttended'), t('chartInProgress')];
+    state.charts.doughnut.update();
+  }
+  if (state.connectors.length) {
+    const hb = document.getElementById('header-connectors-badge');
+    if (hb) hb.textContent = `${state.connectors.length} ${t('connectorsActiveSuffix')}`;
+  }
+  if (typeof loadCopilotSuggestions === 'function') loadCopilotSuggestions();
+  if (state.activeTab === 'cockpit') loadDashboardSummary();
+  if (state.activeTab === 'orgs') loadOrgsTab();
+  if (state.activeTab === 'spatial') loadSpatialTab();
+  if (state.activeTab === 'audit') loadAuditLogs();
+  if (state.activeTab === 'itsm') loadItsmAndDispatchTab();
+  if (state.activeTab === 'agents') loadAgentsTab();
+  if (state.activeTab === 'resilience') loadResilienceTab();
+  if (state.activeTab === 'academy') loadAcademyTab();
+  if (state.activeTab === 'reports') loadReportsTab();
+  if (state.online && state.token) {
+    await apiFetch('/auth/preferences', { method: 'PUT', body: JSON.stringify({ preferred_language: lang }) });
+  }
+  showToast(t('prefsSaved'), 'info');
+}
+
+async function changeTimezone(tz) {
+  window.pantheraLocale.tz = tz;
+  localStorage.setItem('panthera_tz', tz);
+  if (state.activeTab === 'audit') loadAuditLogs();
+  if (state.activeTab === 'itsm') loadItsmAndDispatchTab();
+  if (state.activeTab === 'iam') loadIamTab();
+  if (state.online && state.token) {
+    await apiFetch('/auth/preferences', { method: 'PUT', body: JSON.stringify({ timezone: tz }) });
+  }
+  showToast(`${t('prefsSaved')} (${tz})`, 'info');
+}
+
+function setDashboardLens(lens) {
+  state.dashboardLens = lens;
+  document.querySelectorAll('.lens-btn').forEach(btn => {
+    btn.className = 'lens-btn px-2.5 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700';
+  });
+  const active = document.getElementById(`lens-${lens}`);
+  if (active) active.className = 'lens-btn px-2.5 py-1 rounded-full bg-amber-500 text-black font-bold';
+  renderRoleSpotlight();
+}
+
+function renderRoleSpotlight() {
+  const el = document.getElementById('role-spotlight-panel');
+  if (!el || !state.lastSummary) return;
+  const s = state.lastSummary;
+  const c = state.lastCriteria || {};
+  const l = s.csma_layers || {};
+  const cardsByLens = {
+    ciso: [
+      ['Postura Executiva', `${s.overall_security_posture_score}%`, s.ciso_risk_index, 'cockpit', 'amber'],
+      ['Critérios Atendidos', `${c.criteria_attended || 0}/${c.criteria_total || 9}`, `Média ${c.overall_criteria_score || 0}%`, 'grc', 'emerald'],
+      ['LGPD & Frameworks', `LGPD ${s.framework_compliance?.LGPD || 0}%`, `NIST ${s.framework_compliance?.['NIST CSF 2.0'] || 0}% | ISO ${s.framework_compliance?.['ISO/IEC 27001'] || 0}%`, 'grc', 'blue'],
+    ],
+    blue: [
+      ['Incidentes Ativos', `${l.layer4_operations_soar?.active_incidents ?? 0}`, `Auto-contenção ${l.layer4_operations_soar?.auto_contained_rate_pct ?? 0}%`, 'blue', 'red'],
+      ['Eventos OCSF', `${Number(s.total_ocsf_events_synced || 0).toLocaleString()}`, `${s.events_per_second || 0} EPS`, 'csma', 'blue'],
+      ['Sessões CAEP Revogadas', `${l.layer1_identity_fabric?.caep_revoked_sessions ?? 0}`, `Latência ${l.layer1_identity_fabric?.avg_caep_latency_ms ?? 0}ms`, 'csma', 'emerald'],
+    ],
+    red: [
+      ['Cobertura MITRE v20', `${s.mitre_attack_coverage}%`, 'Adversary Emulation', 'red', 'emerald'],
+      ['Exposições KEV / EPSS', `${l.layer3_policy_posture?.cisa_kev_active_exploits ?? 0}`, `${l.layer3_policy_posture?.ctem_vulns_tracked ?? 0} CVEs monitoradas`, 'red', 'amber'],
+      ['Shift-Left DevSecOps', 'SAST/SBOM/IaC', 'SARIF & CycloneDX ativos', 'sase', 'purple'],
+    ],
+    arch: [
+      ['Zero Trust Readiness', `${s.zero_trust_readiness}%`, 'FIDO2 + Microsegmentação', 'arch', 'emerald'],
+      ['Prontidão PQC (FIPS)', `${s.pqc_migration_progress}%`, 'ML-KEM / ML-DSA', 'arch', 'purple'],
+      ['Políticas OPA / Rego', `${l.layer3_policy_posture?.enforced_rules ?? 0}/${l.layer3_policy_posture?.compiled_rego_rules ?? 0}`, `Drift: ${l.layer3_policy_posture?.drift_detected ?? 0}`, 'csma', 'blue'],
+    ],
+    auditor: [
+      ['Segregação de Funções', '8 Papéis RBAC', 'Verificação de conflitos SoD', 'iam', 'indigo'],
+      ['Trilha SHA-256', 'Audit Chain', 'Verificação anti-adulteração', 'audit', 'cyan'],
+      ['LGPD Art. 46 / 48', `${s.framework_compliance?.LGPD || 0}%`, 'Prontidão ANPD & RIPD', 'grc', 'emerald'],
+    ],
+    peers: [
+      ['Tickets ITSM', 'ServiceNow / Jira / GLPI', 'Sincronização bidirecional', 'itsm', 'pink'],
+      ['Canais de Disparo', 'Teams / Slack / Email', 'Alertas & briefings executivos', 'itsm', 'amber'],
+      ['Panthera Academy', '10 Cursos & Phishing', 'Certificados por papel', 'academy', 'amber'],
+    ],
+  };
+  const cards = cardsByLens[state.dashboardLens] || cardsByLens.ciso;
+  el.innerHTML = cards.map(([title, val, sub, target, color]) => `
+    <button onclick="switchTab('${target}')" class="text-left p-3 rounded-xl bg-gray-950/90 border border-gray-800 hover:border-${color}-500/50 transition space-y-1">
+      <div class="text-[10px] text-gray-400 uppercase font-semibold">${escapeHtml(title)}</div>
+      <div class="text-lg font-extrabold text-${color}-400">${escapeHtml(val)}</div>
+      <div class="text-[11px] text-gray-300">${escapeHtml(sub)}</div>
+    </button>
+  `).join('');
+}
+
+function switchRole(role) {
+  if (role === 'ciso') switchTab('cockpit');
+  else if (role === 'blue') switchTab('blue');
+  else if (role === 'red') switchTab('red');
+  else if (role === 'arch') switchTab('mesh');
+}
+
+async function checkHealthAndProfile() {
+  try {
+    const res = await fetch(HEALTH_URL);
+    if (!res.ok) throw new Error('unhealthy');
+    const health = await res.json();
+    updateApiBadge(true, health.demo_mode && !state.token);
+
+    if (state.token || health.demo_mode) {
+      const meRes = await apiFetch('/auth/me');
+      if (meRes.ok) {
+        const me = await meRes.json();
+        state.user = me.user;
+        document.getElementById('current-user-name').textContent = me.user.username || me.user.sub || 'Operator';
+        document.getElementById('current-user-role').textContent = `${me.user.role}${me.demo_mode ? ' (demo)' : ' (JWT)'}`;
+      }
+    }
+  } catch {
+    updateApiBadge(false);
+  }
+}
+
+async function submitLogin(e) {
+  e.preventDefault();
+  const username_or_email = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value;
+  try {
+    const res = await fetch(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username_or_email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      triggerShake('login-pass');
+      triggerShake(document.querySelector('#modal-login .glass-card'));
+      showToast(data.detail || 'Credenciais inválidas', 'error');
+      return;
+    }
+    state.token = data.access_token;
+    sessionStorage.setItem('panthera_jwt', state.token);
+    document.getElementById('current-user-name').textContent = data.full_name;
+    document.getElementById('current-user-role').textContent = `${data.role} (JWT)`;
+    updateApiBadge(true, false);
+    closeModal('modal-login');
+    showToast(`Bem-vindo, ${data.full_name} [${data.role}]`, 'success');
+    loadDashboardSummary();
+  } catch {
+    showToast('Erro de conexão com o servidor de autenticação.', 'error');
+  }
+}
+
+async function passkeyLogin() {
+  try {
+    const res = await fetch(`${API_BASE}/auth/passkey-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        credential_id: 'FIDO2-BROWSER-WEBAUTHN',
+        client_data_json: 'eyJ0eXBlIjoid2ViYXV0aG4uZ2V0In0=',
+        authenticator_data: 'webauthn-assertion',
+        signature: 'sig-verified',
+        username_or_email: document.getElementById('login-user').value.trim() || undefined
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.detail || 'Falha na autenticação Passkey', 'error');
+      return;
+    }
+    state.token = data.access_token;
+    sessionStorage.setItem('panthera_jwt', state.token);
+    document.getElementById('current-user-name').textContent = data.full_name;
+    document.getElementById('current-user-role').textContent = `${data.role} (Passkey)`;
+    updateApiBadge(true, false);
+    closeModal('modal-login');
+    showToast(`Passkey FIDO2 verificada para ${data.username}`, 'success');
+  } catch {
+    showToast('Falha ao conectar ao endpoint Passkey.', 'error');
+  }
+}
+
+async function logoutSession() {
+  try { await apiFetch('/auth/logout', { method: 'POST' }); } catch {}
+  state.token = null;
+  sessionStorage.removeItem('panthera_jwt');
+  closeModal('modal-login');
+  showToast('Sessão encerrada.', 'info');
+  checkHealthAndProfile();
+}
+
+/* ---------- Global Search ---------- */
+let searchTimer = null;
+function handleGlobalSearch(query) {
+  clearTimeout(searchTimer);
+  const box = document.getElementById('global-search-results');
+  if (!query || query.trim().length < 2) {
+    box.classList.add('hidden');
+    return;
+  }
+  searchTimer = setTimeout(async () => {
+    try {
+      const res = await apiFetch(`/dashboard/search?q=${encodeURIComponent(query.trim())}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.results.length) {
+        box.innerHTML = `<div class="p-3 text-xs text-gray-400">Nenhum resultado para "${escapeHtml(query)}"</div>`;
+      } else {
+        box.innerHTML = data.results.map(r => `
+          <button onclick="document.getElementById('global-search-results').classList.add('hidden'); switchTab('${escapeHtml(r.tab)}')"
+            class="w-full text-left p-2.5 hover:bg-gray-800/80 transition flex items-center justify-between gap-2 text-xs">
+            <div class="truncate">
+              <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
+              <div class="text-[10px] text-gray-400">${escapeHtml(r.type)} • <span class="font-mono text-amber-400">${escapeHtml(r.id)}</span></div>
+            </div>
+            <span class="text-[10px] text-gray-300 whitespace-nowrap">${escapeHtml(r.meta)}</span>
+          </button>
+        `).join('');
+      }
+      box.classList.remove('hidden');
+    } catch {}
+  }, 200);
+}
+
+document.addEventListener('click', (ev) => {
+  const box = document.getElementById('global-search-results');
+  const input = document.getElementById('global-search-input');
+  if (box && input && !box.contains(ev.target) && ev.target !== input) {
+    box.classList.add('hidden');
+  }
+});
+
+/* ---------- Tab 1: Dashboard Cockpit ---------- */
+async function loadDashboardSummary() {
+  try {
+    const res = await apiFetch('/dashboard/summary');
+    if (!res.ok) return;
+    const data = await res.json();
+
+    animateNumber(document.getElementById('overall-score-display'), data.overall_security_posture_score, { decimals: 1, suffix: '%' });
+    document.getElementById('ciso-risk-display').textContent = `CISO Risk Tier: ${data.ciso_risk_index}`;
+    animateNumber(document.getElementById('total-tools-display'), data.connected_tools_count, { suffix: ' Ativos' });
+    document.getElementById('header-connectors-badge').textContent = `${data.connected_tools_count} ${t('connectorsActiveSuffix')}`;
+    document.getElementById('tools-breakdown-display').innerHTML =
+      `<span><b class="text-emerald-400">${data.open_source_tools_count}</b> Open-Source</span><span><b class="text-amber-400">${data.enterprise_tools_count}</b> Enterprise</span>`;
+    animateNumber(document.getElementById('eps-display'), data.events_per_second || 0, { decimals: 1, suffix: ' EPS', formatLocale: true });
+    document.getElementById('ocsf-total-display').textContent = `${Number(data.total_ocsf_events_synced || 0).toLocaleString()} eventos normalizados`;
+    animateNumber(document.getElementById('mitre-kpi-display'), data.mitre_attack_coverage, { decimals: 1, suffix: '%' });
+    document.getElementById('zt-pqc-kpi-display').innerHTML =
+      `<span>Zero Trust: <b>${data.zero_trust_readiness}%</b></span><span>PQC: <b>${data.pqc_migration_progress}%</b></span>`;
+
+    // Render CSMA 4 layers
+    const layers = data.csma_layers || {};
+    const l1 = layers.layer1_identity_fabric || {};
+    const l2 = layers.layer2_telemetry_analytics || {};
+    const l3 = layers.layer3_policy_posture || {};
+    const l4 = layers.layer4_operations_soar || {};
+    document.getElementById('cockpit-csma-layers').innerHTML = [
+      { n: 1, title: 'Identity Fabric', badge: 'CAEP/SSF', color: 'emerald', rows: [['Identidades', l1.total_identities], ['Sessões Ativas', l1.caep_active_sessions], ['CIEM Alertas', l1.ciem_excessive_privileges]] },
+      { n: 2, title: 'Análise & Telemetria', badge: 'OCSF v1.2', color: 'blue', rows: [['Eventos', Number(l2.total_normalized_events || 0).toLocaleString()], ['Correlações', l2.cross_domain_correlations], ['Threat Feeds', l2.active_threat_feeds]] },
+      { n: 3, title: 'Políticas & Postura', badge: 'OPA/Rego', color: 'purple', rows: [['Regras Ativas', `${l3.enforced_rules}/${l3.compiled_rego_rules}`], ['Drift', l3.drift_detected], ['CVEs/KEV', `${l3.ctem_vulns_tracked} (${l3.cisa_kev_active_exploits})`]] },
+      { n: 4, title: 'Cockpit & SOAR', badge: 'Sub-5s', color: 'amber', rows: [['Incidentes Ativos', l4.active_incidents], ['Auto-Contenção', `${l4.auto_contained_rate_pct}%`], ['MTTR', `${l4.mean_response_time_sec}s`]] }
+    ].map(l => `
+      <div class="glass-card rounded-2xl p-4 border border-${l.color}-500/30 space-y-2">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold text-white flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-${l.color}-500/20 text-${l.color}-400 flex items-center justify-center text-[10px]">${l.n}</span>
+            ${l.title}
+          </div>
+          <span class="px-1.5 py-0.5 rounded bg-${l.color}-500/20 text-${l.color}-300 text-[10px] font-bold">${l.badge}</span>
+        </div>
+        <div class="p-2 rounded-lg bg-gray-950/70 border border-gray-800 space-y-1 text-[11px]">
+          ${l.rows.map(([k, v]) => `<div class="flex justify-between text-gray-400"><span>${k}</span><b class="text-white">${escapeHtml(v)}</b></div>`).join('')}
+        </div>
+      </div>
+    `).join('');
+
+    // Render active triage incidents
+    const incContainer = document.getElementById('active-incidents-container');
+    if (data.active_incidents_triage && data.active_incidents_triage.length) {
+      incContainer.innerHTML = data.active_incidents_triage.map(i => `
+        <div class="p-3 rounded-xl bg-gray-900/90 border border-gray-800 flex items-start justify-between gap-3">
+          <div class="text-xs space-y-0.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${severityBadge(i.severity)}">${escapeHtml(i.severity)}</span>
+              <span class="font-mono text-gray-400">${escapeHtml(i.incident_number)}</span>
+              ${i.mitre_technique ? `<span class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 font-mono text-[10px]">${escapeHtml(i.mitre_technique)}</span>` : ''}
+            </div>
+            <div class="font-semibold text-gray-200">${escapeHtml(i.title)}</div>
+            <div class="text-[11px] text-gray-400">${escapeHtml(i.asset)} • ${escapeHtml(i.status)}</div>
+          </div>
+          <button onclick="executePlaybook('${escapeHtml(i.incident_number)}', 'PB-01')" class="px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-bold whitespace-nowrap">Isolar</button>
+        </div>
+      `).join('');
+    } else {
+      incContainer.innerHTML = `<div class="text-xs text-gray-500">Nenhum incidente ativo.</div>`;
+    }
+
+    // Render Top KEV
+    document.getElementById('cockpit-top-kev').innerHTML = (data.top_critical_epss_kev || []).map(v => `
+      <div class="p-3 rounded-xl bg-gray-900/90 border border-gray-800 flex items-center justify-between gap-2 text-xs">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-mono font-bold text-amber-400">${escapeHtml(v.cve_id)}</span>
+            ${v.in_kev ? `<span class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 text-[9px] font-bold">CISA KEV</span>` : ''}
+          </div>
+          <div class="text-gray-200 font-medium">${escapeHtml(v.name)}</div>
+          <div class="text-[10px] text-gray-400">${escapeHtml(v.asset)} • ${escapeHtml(v.status)}</div>
+        </div>
+        <div class="text-right font-mono text-[11px] whitespace-nowrap">
+          <div class="text-white">CVSS ${escapeHtml(v.cvss)}</div>
+          <div class="text-amber-300">EPSS ${(Number(v.epss) * 100).toFixed(1)}%</div>
+        </div>
+      </div>
+    `).join('');
+
+    state.lastSummary = data;
+    updateCharts(data);
+    loadNineCriteriaMatrix();
+    renderRoleSpotlight();
+    loadFullOperationsVisibility();
+    renderActiveOrgBanner();
+    lucide.createIcons();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function severityBadge(sev) {
+  if (sev === 'Critical') return 'bg-red-500/20 text-red-300';
+  if (sev === 'High') return 'bg-amber-500/20 text-amber-300';
+  if (sev === 'Medium') return 'bg-blue-500/20 text-blue-300';
+  return 'bg-gray-700 text-gray-300';
+}
+
+function updateCharts(summary) {
+  const radarCtx = document.getElementById('pillarRadarChart')?.getContext('2d');
+  if (radarCtx) {
+    const labels = (summary.pillars || []).map(p => p.pillar.split(' (')[0]);
+    const values = (summary.pillars || []).map(p => p.score);
+    if (state.charts.radar) {
+      state.charts.radar.data.labels = labels;
+      state.charts.radar.data.datasets[0].data = values;
+      state.charts.radar.update();
+    } else {
+      state.charts.radar = new Chart(radarCtx, {
+        type: 'radar',
+        data: {
+          labels,
+          datasets: [{
+            label: t('chartPosture'),
+            data: values,
+            backgroundColor: 'rgba(217, 119, 6, 0.25)',
+            borderColor: '#F59E0B',
+            pointBackgroundColor: '#F59E0B'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            r: {
+              min: 0, max: 100,
+              grid: { color: 'rgba(75, 85, 99, 0.35)' },
+              angleLines: { color: 'rgba(75, 85, 99, 0.35)' },
+              pointLabels: { color: '#D1D5DB', font: { size: 10 } },
+              ticks: { display: false }
+            }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+  }
+
+  const barCtx = document.getElementById('frameworkBarChart')?.getContext('2d');
+  if (barCtx && summary.framework_compliance) {
+    const labels = Object.keys(summary.framework_compliance);
+    const values = Object.values(summary.framework_compliance);
+    if (state.charts.bar) {
+      state.charts.bar.data.labels = labels;
+      state.charts.bar.data.datasets[0].data = values;
+      state.charts.bar.update();
+    } else {
+      state.charts.bar = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: t('chartCompliance'),
+            data: values,
+            backgroundColor: ['#10B981', '#3B82F6', '#8B5CF6', '#F59E0B'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 100, grid: { color: 'rgba(75, 85, 99, 0.25)' }, ticks: { color: '#9CA3AF' } },
+            x: { grid: { display: false }, ticks: { color: '#D1D5DB' } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+  }
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 1500);
+}
+
+function openBlobInNewTab(blob, fallbackFilename) {
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, '_blank', 'noopener,noreferrer');
+  if (!win) {
+    triggerBlobDownload(blob, fallbackFilename);
+    showToast('Popup bloqueado — relatório baixado como arquivo HTML.', 'info');
+  } else {
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+}
+
+async function exportReport(reportKey, format = 'csv', opts = {}) {
+  try {
+    const params = new URLSearchParams({ format });
+    if (opts.framework) params.set('framework', opts.framework);
+    if (opts.search) params.set('search', opts.search);
+    if (opts.resource_type) params.set('resource_type', opts.resource_type);
+    const res = await apiFetch(`/reports/export/${encodeURIComponent(reportKey)}?${params.toString()}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return showToast(err.detail || `Falha ao exportar relatório (${reportKey}).`, 'error');
+    }
+    const blob = await res.blob();
+    const ext = format === 'markdown' ? 'md' : format;
+    const filename = `panthera_${reportKey}.${ext}`;
+    if (format === 'html') {
+      openBlobInNewTab(blob, filename);
+      showToast(`Relatório HTML/PDF (${reportKey}) aberto em nova aba.`, 'success');
+    } else {
+      triggerBlobDownload(blob, filename);
+      showToast(`Relatório ${filename} exportado com sucesso.`, 'success');
+    }
+  } catch {
+    showToast(`Erro ao exportar ${reportKey}.`, 'error');
+  }
+}
+
+async function downloadExecutiveReport(format) {
+  try {
+    const res = await apiFetch(`/dashboard/report?format=${encodeURIComponent(format)}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      return showToast(err.detail || 'Falha ao gerar relatório executivo.', 'error');
+    }
+    const blob = await res.blob();
+    const ext = format === 'markdown' ? 'md' : format;
+    const filename = `panthera_ciso_report.${ext}`;
+    if (format === 'html') {
+      openBlobInNewTab(blob, filename);
+      showToast('Relatório Executivo HTML/PDF aberto em nova aba.', 'success');
+    } else {
+      triggerBlobDownload(blob, filename);
+      showToast(`Relatório executivo (${format.toUpperCase()}) exportado.`, 'success');
+    }
+  } catch {
+    showToast('Erro ao exportar relatório.', 'error');
+  }
+}
+
+/* ---------- Tab: Unified Reports Catalog ---------- */
+state.reportsCatalog = [];
+async function loadReportsTab() {
+  const res = await apiFetch('/reports/catalog');
+  if (!res.ok) return showToast('Falha ao carregar catálogo de relatórios.', 'error');
+  const data = await res.json();
+  state.reportsCatalog = data.reports || [];
+  const grpSel = document.getElementById('reports-filter-group');
+  if (grpSel && grpSel.options.length <= 1) {
+    const groups = [...new Set(state.reportsCatalog.map(r => r.group))];
+    groups.forEach(g => {
+      const opt = document.createElement('option');
+      opt.value = g;
+      opt.textContent = g;
+      grpSel.appendChild(opt);
+    });
+  }
+  renderReportsCatalog();
+}
+
+function renderReportsCatalog() {
+  const q = (document.getElementById('reports-filter-search')?.value || '').toLowerCase().trim();
+  const grp = document.getElementById('reports-filter-group')?.value || '';
+  const list = state.reportsCatalog.filter(r => {
+    const mQ = !q || r.title.toLowerCase().includes(q) || r.key.toLowerCase().includes(q) || r.group.toLowerCase().includes(q);
+    const mG = !grp || r.group === grp;
+    return mQ && mG;
+  });
+  const badge = document.getElementById('reports-count-badge');
+  if (badge) badge.textContent = `${list.length} relatórios`;
+  const grid = document.getElementById('reports-catalog-grid');
+  if (!grid) return;
+  const fmtColor = { csv: 'emerald', json: 'blue', html: 'amber', markdown: 'purple' };
+  const fmtLabel = { csv: 'CSV (Excel)', json: 'JSON', html: 'HTML / PDF', markdown: 'Markdown' };
+  grid.innerHTML = list.map(r => `
+    <div class="glass-card rounded-2xl p-4 border ${r.allowed ? 'border-gray-800 hover:border-amber-500/40' : 'border-red-500/30 opacity-70'} flex flex-col justify-between space-y-3 text-xs transition">
+      <div class="space-y-1">
+        <div class="flex justify-between items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-gray-800 text-amber-300 text-[10px] font-bold">${escapeHtml(r.group)}</span>
+          ${r.allowed ? '<span class="text-[10px] text-emerald-400">✓ Liberado</span>' : `<span class="text-[10px] text-red-400">🔒 ${escapeHtml(r.permission)}</span>`}
+        </div>
+        <div class="font-bold text-white text-sm">${escapeHtml(r.title)}</div>
+        <div class="font-mono text-[10px] text-gray-500">${escapeHtml(r.key)}</div>
+      </div>
+      <div class="flex flex-wrap gap-1.5 pt-2 border-t border-gray-800">
+        ${(r.formats || ['csv', 'json', 'html']).map(f => `
+          <button ${r.allowed ? `onclick="exportReport('${escapeJsAttr(r.key)}', '${escapeJsAttr(f)}')"` : 'disabled'}
+            class="px-2.5 py-1 rounded-lg bg-${fmtColor[f] || 'gray'}-500/15 hover:bg-${fmtColor[f] || 'gray'}-500/25 border border-${fmtColor[f] || 'gray'}-500/30 text-${fmtColor[f] || 'gray'}-300 font-semibold text-[10px] disabled:opacity-40 disabled:cursor-not-allowed transition">
+            ${fmtLabel[f] || f.toUpperCase()}
+          </button>
+        `).join('')}
+      </div>
+    </div>
+  `).join('') || '<div class="text-xs text-gray-400">Nenhum relatório encontrado para o filtro.</div>';
+}
+
+/* ---------- Tab 2: Interactive CSMA Mesh Map ---------- */
+state.mesh = {
+  topo: null,
+  nodes: [],      // { id, label, type, layer, color, connector_key, latency, status, x, y }
+  edges: [],      // { from, to }
+  layout: 'radial',
+  layerFilter: '',
+  searchQuery: '',
+  selectedId: null,
+  showVolume: true,
+  totalVolume: 0,
+  panX: 0,
+  panY: 0,
+  zoom: 1,
+  initialized: false,
+};
+
+function _formatCompactVolume(n) {
+  const num = Number(n || 0);
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (num >= 1_000) return `${(num / 1_000).toFixed(1)}k`;
+  return String(num);
+}
+
+function toggleMeshVolume() {
+  state.mesh.showVolume = !state.mesh.showVolume;
+  const btn = document.getElementById('mesh-vol-toggle');
+  if (btn) {
+    btn.textContent = state.mesh.showVolume ? '📊 Volume: ON' : '📊 Volume: OFF';
+    btn.className = state.mesh.showVolume
+      ? 'px-2.5 py-1.5 bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 font-bold rounded-lg'
+      : 'px-2.5 py-1.5 bg-gray-800 border border-gray-700 text-gray-300 font-semibold rounded-lg';
+  }
+  renderMeshMap();
+}
+
+function renderMeshTelemetryBar() {
+  const bar = document.getElementById('mesh-telemetry-bar');
+  if (!bar) return;
+  const conns = state.connectors || [];
+  const totalVol = conns.reduce((acc, c) => acc + Number(c.records_synced_count || 0), 0);
+  state.mesh.totalVolume = totalVol;
+  const avgLat = conns.length ? conns.reduce((a, c) => a + Number(c.latency_ms || 0), 0) / conns.length : 0;
+  const estEps = Math.max(0, totalVol / 3600);
+  const top = conns.slice().sort((a, b) => Number(b.records_synced_count || 0) - Number(a.records_synced_count || 0))[0];
+  renderKpiActionStrip('mesh-telemetry-bar', [
+    { label: 'Total Eventos Trafegados', value: totalVol, formatLocale: true, color: 'amber', sub: `${conns.length} conectores ativos` },
+    { label: 'Throughput Estimado', value: estEps, decimals: 1, suffix: ' EPS', color: 'emerald', sub: `${(totalVol * 0.6 / 1024).toFixed(1)} MB estimado` },
+    { label: 'Maior Origem (Top Talker)', value: top ? Number(top.records_synced_count || 0) : 0, formatLocale: true, color: 'cyan', sub: top ? top.name : '-' },
+    { label: 'Latência Média da Malha', value: avgLat, decimals: 1, suffix: ' ms', color: avgLat > 40 ? 'amber' : 'emerald', sub: 'Handshake CSMA' },
+  ]);
+}
+
+const MESH_LAYER_META = {
+  LAYER_IDENTITY: { label: 'Identity Fabric', sub: 'CAEP / SSF', color: '#10B981' },
+  LAYER_ANALYTICS: { label: 'OCSF Telemetry', sub: 'SIEM / XDR', color: '#3B82F6' },
+  LAYER_POLICY: { label: 'Policy OPA', sub: 'Rego / CTEM', color: '#A855F7' },
+  LAYER_DASHBOARD: { label: 'Cockpit & SOAR', sub: 'Sub-5s Mesh', color: '#F59E0B' },
+};
+
+function _connectorStatusColor(conn) {
+  const s = (conn?.status || '').toLowerCase();
+  if (s.includes('error') || s.includes('offline') || s.includes('fail')) return '#EF4444';
+  if (s.includes('degrad') || s.includes('warn') || s.includes('sync')) return '#F59E0B';
+  return '#10B981';
+}
+
+async function refreshMeshTopology() {
+  try {
+    const [topoRes] = await Promise.all([
+      apiFetch('/connectors/mesh-topology'),
+      loadConnectors(),
+    ]);
+    if (!topoRes.ok) return;
+    const topo = await topoRes.json();
+    state.mesh.topo = topo;
+    document.getElementById('mesh-counts-label').textContent = `${topo.total_nodes} nós / ${topo.total_edges} arestas`;
+    renderMeshTelemetryBar();
+    computeMeshLayout(state.mesh.layout);
+    renderMeshMap();
+    if (!state.mesh.initialized) {
+      bindMeshInteractions();
+      state.mesh.initialized = true;
+    }
+  } catch (err) {
+    console.error('Mesh load error:', err);
+  }
+}
+
+function computeMeshLayout(mode) {
+  const topo = state.mesh.topo;
+  if (!topo) return;
+  const cx = 580;
+  const cy = 350;
+  const layerIds = Object.keys(MESH_LAYER_META);
+  const byId = Object.fromEntries(topo.nodes.map(n => [n.id, n]));
+  const connByKey = Object.fromEntries(state.connectors.map(c => [c.connector_key, c]));
+
+  const nodes = [
+    { id: 'HUB_PANTHERA', label: 'Panthera onca', type: 'hub', layer: '', color: '#F59E0B', x: cx, y: cy, r: 44 },
+  ];
+  const edges = [];
+
+  if (mode === 'hierarchical') {
+    const colXs = [150, 435, 725, 1010];
+    nodes[0].x = cx;
+    nodes[0].y = 66;
+    nodes[0].r = 36;
+
+    layerIds.forEach((lid, lIdx) => {
+      const lx = colXs[lIdx];
+      const ly = 185;
+      const meta = MESH_LAYER_META[lid];
+      nodes.push({ id: lid, label: meta.label, sub: meta.sub, type: 'layer', layer: lid, color: meta.color, x: lx, y: ly, r: 30 });
+      edges.push({ from: 'HUB_PANTHERA', to: lid, color: meta.color });
+
+      const toolIds = topo.edges.filter(e => e.from === lid).map(e => e.to);
+      const cols = 2;
+      toolIds.forEach((tid, idx) => {
+        const tn = byId[tid];
+        if (!tn) return;
+        const cObj = connByKey[tn.connector_key];
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        nodes.push({
+          id: tid,
+          label: tn.label,
+          connector_key: tn.connector_key,
+          latency: tn.latency || (cObj ? `${cObj.latency_ms}ms` : '-'),
+          status: cObj?.status || 'Active',
+          protocol: cObj?.protocol || '',
+          events: cObj?.records_synced_count || 0,
+          type: 'tool',
+          layer: lid,
+          color: _connectorStatusColor(cObj),
+          x: lx + (col === 0 ? -68 : 68),
+          y: 286 + row * 80,
+          r: 17,
+        });
+        edges.push({ from: lid, to: tid, color: meta.color });
+      });
+    });
+  } else {
+    // Proportional full-360° elliptical layout: dense layers automatically receive wider angular sectors!
+    const layerCounts = layerIds.map(lid => topo.edges.filter(e => e.from === lid).length);
+    const totalTools = Math.max(1, layerCounts.reduce((a, b) => a + b, 0));
+    const totalGapDeg = 32; // clean visual gap between adjacent layers
+    const usableDeg = 360 - totalGapDeg;
+    const gapEach = totalGapDeg / layerIds.length;
+    let cursorDeg = -175;
+
+    layerIds.forEach((lid, lIdx) => {
+      const count = Math.max(1, layerCounts[lIdx]);
+      // Minimum sector 38° so small layers still breathe nicely
+      const rawSpan = (count / totalTools) * usableDeg;
+      const spanDeg = Math.max(38, rawSpan);
+      const midDeg = cursorDeg + spanDeg / 2;
+      cursorDeg += spanDeg + gapEach;
+
+      const ang = (midDeg * Math.PI) / 180;
+      const lx = cx + Math.cos(ang) * 165;
+      const ly = cy + Math.sin(ang) * 108;
+      const meta = MESH_LAYER_META[lid];
+      nodes.push({ id: lid, label: meta.label, sub: meta.sub, type: 'layer', layer: lid, color: meta.color, x: lx, y: ly, r: 30 });
+      edges.push({ from: 'HUB_PANTHERA', to: lid, color: meta.color });
+
+      const toolIds = topo.edges.filter(e => e.from === lid).map(e => e.to);
+      toolIds.forEach((tid, idx) => {
+        const tn = byId[tid];
+        if (!tn) return;
+        const cObj = connByKey[tn.connector_key];
+        const frac = count === 1 ? 0 : (idx / (count - 1)) - 0.5;
+        const tAng = ((midDeg + frac * (spanDeg * 0.92)) * Math.PI) / 180;
+        const ringIdx = count >= 8 ? (idx % 3) : (idx % 2);
+        const rx = count >= 8 ? [340, 430, 512][ringIdx] : [370, 470][ringIdx];
+        const ry = count >= 8 ? [210, 268, 312][ringIdx] : [225, 290][ringIdx];
+        const tx = Math.max(58, Math.min(1102, cx + Math.cos(tAng) * rx));
+        const ty = Math.max(50, Math.min(646, cy + Math.sin(tAng) * ry));
+        nodes.push({
+          id: tid,
+          label: tn.label,
+          connector_key: tn.connector_key,
+          latency: tn.latency || (cObj ? `${cObj.latency_ms}ms` : '-'),
+          status: cObj?.status || 'Active',
+          protocol: cObj?.protocol || '',
+          events: cObj?.records_synced_count || 0,
+          type: 'tool',
+          layer: lid,
+          color: _connectorStatusColor(cObj),
+          x: tx,
+          y: ty,
+          r: 15.5,
+        });
+        edges.push({ from: lid, to: tid, color: meta.color });
+      });
+    });
+  }
+
+  state.mesh.nodes = nodes;
+  state.mesh.edges = edges;
+}
+
+function updateMeshViewportTransform() {
+  const vp = document.getElementById('mesh-viewport');
+  if (!vp) return;
+  vp.setAttribute('transform', `translate(${state.mesh.panX}, ${state.mesh.panY}) scale(${state.mesh.zoom})`);
+  const lbl = document.getElementById('mesh-zoom-label');
+  if (lbl) lbl.textContent = `Zoom: ${Math.round(state.mesh.zoom * 100)}%`;
+}
+
+function _nodeMatchesFilter(n) {
+  if (n.type === 'hub') return true;
+  const lf = state.mesh.layerFilter;
+  const sq = (state.mesh.searchQuery || '').toLowerCase().trim();
+  const matchLayer = !lf || n.layer === lf;
+  const matchSearch = !sq || n.type !== 'tool' || (n.label || '').toLowerCase().includes(sq) || (n.connector_key || '').toLowerCase().includes(sq);
+  return matchLayer && matchSearch;
+}
+
+function _meshEdgePath(a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  // Gentle perpendicular bend for organic curved telemetry links
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const bend = Math.min(26, len * 0.085);
+  const cx = mx - (dy / len) * bend;
+  const cy = my + (dx / len) * bend;
+  return { d: `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`, bx: cx * 0.5 + (a.x + b.x) * 0.25, by: cy * 0.5 + (a.y + b.y) * 0.25 };
+}
+
+function renderMeshMap() {
+  const backdropEl = document.getElementById('mesh-backdrop-layer');
+  const edgesEl = document.getElementById('mesh-edges-layer');
+  const nodesEl = document.getElementById('mesh-nodes-layer');
+  if (!edgesEl || !nodesEl) return;
+
+  const byId = Object.fromEntries(state.mesh.nodes.map(n => [n.id, n]));
+  const hub = byId.HUB_PANTHERA;
+
+  // Animated sonar rings, orbital guide ellipses & rotating radar sweep cone
+  if (backdropEl && hub) {
+    backdropEl.innerHTML = state.mesh.layout === 'radial' ? `
+      <ellipse cx="${hub.x}" cy="${hub.y}" rx="188" ry="122" fill="none" stroke="rgba(245,158,11,0.14)" stroke-dasharray="4 8" />
+      <ellipse cx="${hub.x}" cy="${hub.y}" rx="382" ry="230" fill="none" stroke="rgba(59,130,246,0.1)" stroke-dasharray="3 10" />
+      <ellipse cx="${hub.x}" cy="${hub.y}" rx="488" ry="298" fill="none" stroke="rgba(16,185,129,0.09)" stroke-dasharray="2 12" />
+      <g class="mesh-radar-sweep" style="transform-origin:${hub.x}px ${hub.y}px">
+        <path d="M ${hub.x} ${hub.y} L ${hub.x + 260} ${hub.y - 95} A 280 280 0 0 1 ${hub.x + 260} ${hub.y + 95} Z" fill="url(#radar-grad)" opacity="0.55" />
+      </g>
+      <circle class="mesh-sonar-ring" cx="${hub.x}" cy="${hub.y}" r="52" fill="none" stroke="rgba(245,158,11,0.4)" stroke-width="1.5" />
+      <circle class="mesh-sonar-ring delay-1" cx="${hub.x}" cy="${hub.y}" r="52" fill="none" stroke="rgba(16,185,129,0.3)" stroke-width="1.2" />
+      <circle class="mesh-sonar-ring delay-2" cx="${hub.x}" cy="${hub.y}" r="52" fill="none" stroke="rgba(59,130,246,0.28)" stroke-width="1.1" />
+    ` : `
+      <circle class="mesh-sonar-ring" cx="${hub.x}" cy="${hub.y}" r="42" fill="none" stroke="rgba(245,158,11,0.38)" stroke-width="1.4" />
+      <circle class="mesh-sonar-ring delay-1" cx="${hub.x}" cy="${hub.y}" r="42" fill="none" stroke="rgba(16,185,129,0.28)" stroke-width="1.1" />
+    `;
+  }
+
+  const maxToolVol = Math.max(1, ...state.mesh.nodes.filter(n => n.type === 'tool').map(n => Number(n.events || 0)));
+  edgesEl.innerHTML = state.mesh.edges.map((e, i) => {
+    const a = byId[e.from];
+    const b = byId[e.to];
+    if (!a || !b) return '';
+    const dim = !_nodeMatchesFilter(b);
+    const vol = b.type === 'tool' ? Number(b.events || 0) : maxToolVol * 0.7;
+    const ratio = b.type === 'tool' ? Math.min(1, vol / maxToolVol) : 0.75;
+    const strokeW = b.type === 'layer' ? 3 : (1.1 + ratio * 3.6).toFixed(2);
+    const flowDur = (2.1 - ratio * 1.1).toFixed(2);
+    const pktDur = (b.type === 'layer' ? 2.4 : (4.2 - ratio * 2.1)).toFixed(2);
+    const pktBegin = `-${((i * 0.55) % 3).toFixed(2)}s`;
+    const { d, bx, by } = _meshEdgePath(a, b);
+    const revPath = _meshEdgePath(b, a).d;
+    const showBadge = state.mesh.showVolume && b.type === 'tool' && vol > 0 && !dim;
+    const pid = `mp-${i}`;
+    return `
+      <g class="mesh-edge ${dim ? 'is-dimmed' : ''}" data-from="${escapeHtml(e.from)}" data-to="${escapeHtml(e.to)}">
+        <path id="${pid}" class="edge-base" d="${d}" fill="none" stroke="${e.color}" stroke-opacity="${(0.2 + ratio * 0.25).toFixed(2)}" stroke-width="${strokeW}" />
+        <path class="mesh-edge-flow" d="${d}" fill="none" stroke="${e.color}" stroke-opacity="0.88" stroke-width="${Math.max(1.1, strokeW * 0.65).toFixed(2)}" style="animation-duration:${flowDur}s; animation-delay:${(i % 7) * -0.2}s" />
+        ${!dim ? `
+          <circle class="mesh-packet" r="${b.type === 'layer' ? 3.8 : (2.2 + ratio * 1.8).toFixed(1)}" fill="${e.color}" color="${e.color}">
+            <animateMotion dur="${pktDur}s" begin="${pktBegin}" repeatCount="indefinite" path="${revPath}" />
+          </circle>
+          ${(b.type === 'layer' || ratio > 0.55) ? `
+            <circle class="mesh-packet" r="2.2" fill="#FDE68A" color="#FDE68A">
+              <animateMotion dur="${(Number(pktDur) * 1.25).toFixed(2)}s" begin="${pktBegin}" repeatCount="indefinite" path="${d}" />
+            </circle>
+          ` : ''}
+        ` : ''}
+        ${showBadge ? `
+          <g class="edge-vol-badge" transform="translate(${bx.toFixed(1)},${by.toFixed(1)})">
+            <rect x="-20" y="-7.5" width="40" height="14" rx="7" fill="#060A11" stroke="${e.color}" stroke-opacity="0.72" stroke-width="0.9" />
+            <text y="2.8" text-anchor="middle" fill="#FDE68A" font-size="7.2" font-family="monospace" font-weight="700">${escapeHtml(_formatCompactVolume(vol))}</text>
+          </g>
+        ` : ''}
+      </g>
+    `;
+  }).join('');
+
+  nodesEl.innerHTML = state.mesh.nodes.map(n => {
+    const dim = !_nodeMatchesFilter(n);
+    const isSel = state.mesh.selectedId === n.id;
+    const isTopTalker = n.type === 'tool' && Number(n.events || 0) >= maxToolVol * 0.6;
+    const shortLbl = n.label.length > 18 ? `${n.label.slice(0, 17)}…` : n.label;
+    if (n.type === 'hub') {
+      return `
+        <g class="mesh-node-g" data-id="${escapeHtml(n.id)}" transform="translate(${n.x},${n.y})">
+          <circle class="mesh-layer-ring" r="${n.r + 12}" fill="rgba(245,158,11,0.09)" stroke="rgba(245,158,11,0.45)" stroke-dasharray="5 5" />
+          <circle class="mesh-node-ring mesh-hub-core" r="${n.r}" fill="#0F172A" stroke="#F59E0B" stroke-width="3.2" />
+          <text y="-3" text-anchor="middle" fill="#FCD34D" font-size="11" font-weight="800">Panthera</text>
+          <text y="11" text-anchor="middle" fill="#FFFFFF" font-size="9.5" font-weight="700">CSMA HUB</text>
+        </g>
+      `;
+    }
+    if (n.type === 'layer') {
+      return `
+        <g class="mesh-node-g ${dim ? 'is-dimmed' : ''}" data-id="${escapeHtml(n.id)}" transform="translate(${n.x},${n.y})">
+          <circle class="mesh-layer-ring" r="${n.r + 6}" fill="none" stroke="${n.color}" stroke-opacity="0.35" stroke-dasharray="3 5" />
+          <circle class="mesh-node-ring" r="${n.r}" fill="#0B1120" stroke="${n.color}" stroke-width="2.6" />
+          <text y="-2" text-anchor="middle" fill="#FFFFFF" font-size="8.6" font-weight="700">${escapeHtml(n.label)}</text>
+          <text y="10" text-anchor="middle" fill="${n.color}" font-size="7.2" font-family="monospace">${escapeHtml(n.sub || '')}</text>
+        </g>
+      `;
+    }
+    return `
+      <g class="mesh-node-g ${dim ? 'is-dimmed' : ''}" data-id="${escapeHtml(n.id)}" transform="translate(${n.x},${n.y})">
+        ${isTopTalker ? `<circle class="mesh-layer-ring" r="${n.r + 6}" fill="none" stroke="${n.color}" stroke-opacity="0.48" stroke-dasharray="2 4" />` : ''}
+        <circle class="mesh-node-ring" r="${n.r}" fill="#111827" stroke="${isSel ? '#F59E0B' : n.color}" stroke-width="${isSel ? 3 : 2}" />
+        <circle r="4.5" fill="${n.color}" />
+        <text y="${n.r + 12}" text-anchor="middle" fill="#E5E7EB" font-size="8.2" font-weight="600">${escapeHtml(shortLbl)}</text>
+      </g>
+    `;
+  }).join('');
+
+  updateMeshViewportTransform();
+}
+
+function _svgPoint(evt) {
+  const svg = document.getElementById('mesh-svg');
+  const rect = svg.getBoundingClientRect();
+  return {
+    x: ((evt.clientX - rect.left) / rect.width) * 1160,
+    y: ((evt.clientY - rect.top) / rect.height) * 700,
+  };
+}
+
+function _updateConnectedEdgesForNode(node) {
+  const edgesEl = document.getElementById('mesh-edges-layer');
+  if (!edgesEl) return;
+  const byId = Object.fromEntries(state.mesh.nodes.map(n => [n.id, n]));
+  edgesEl.querySelectorAll('.mesh-edge').forEach(g => {
+    const fromId = g.getAttribute('data-from');
+    const toId = g.getAttribute('data-to');
+    if (fromId !== node.id && toId !== node.id) return;
+    const a = byId[fromId];
+    const b = byId[toId];
+    if (!a || !b) return;
+    const { d, bx, by } = _meshEdgePath(a, b);
+    const revD = _meshEdgePath(b, a).d;
+    g.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
+    const motions = g.querySelectorAll('animateMotion');
+    if (motions[0]) motions[0].setAttribute('path', revD);
+    if (motions[1]) motions[1].setAttribute('path', d);
+    const badge = g.querySelector('g.edge-vol-badge');
+    if (badge) badge.setAttribute('transform', `translate(${bx.toFixed(1)},${by.toFixed(1)})`);
+  });
+}
+
+function bindMeshInteractions() {
+  const wrap = document.getElementById('mesh-map-wrap');
+  const svg = document.getElementById('mesh-svg');
+  const tooltip = document.getElementById('mesh-tooltip');
+  if (!wrap || !svg) return;
+
+  let draggingNode = null;
+  let movedNode = false;
+  let panning = false;
+  let panStart = { x: 0, y: 0, origX: 0, origY: 0 };
+
+  svg.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('.mesh-node-g');
+    if (g) {
+      const id = g.getAttribute('data-id');
+      draggingNode = state.mesh.nodes.find(n => n.id === id) || null;
+      movedNode = false;
+      svg.setPointerCapture(e.pointerId);
+      e.stopPropagation();
+    } else {
+      panning = true;
+      wrap.classList.add('is-panning');
+      panStart = { x: e.clientX, y: e.clientY, origX: state.mesh.panX, origY: state.mesh.panY };
+      svg.setPointerCapture(e.pointerId);
+    }
+  });
+
+  svg.addEventListener('pointermove', (e) => {
+    if (draggingNode) {
+      const pt = _svgPoint(e);
+      draggingNode.x = (pt.x - state.mesh.panX) / state.mesh.zoom;
+      draggingNode.y = (pt.y - state.mesh.panY) / state.mesh.zoom;
+      movedNode = true;
+      const g = svg.querySelector(`.mesh-node-g[data-id="${CSS.escape(draggingNode.id)}"]`);
+      if (g) g.setAttribute('transform', `translate(${draggingNode.x},${draggingNode.y})`);
+      _updateConnectedEdgesForNode(draggingNode);
+      return;
+    }
+    if (panning) {
+      const rect = svg.getBoundingClientRect();
+      state.mesh.panX = panStart.origX + ((e.clientX - panStart.x) / rect.width) * 1160;
+      state.mesh.panY = panStart.origY + ((e.clientY - panStart.y) / rect.height) * 700;
+      updateMeshViewportTransform();
+      return;
+    }
+    // Hover tooltip
+    const g = e.target.closest('.mesh-node-g');
+    if (g && tooltip) {
+      const id = g.getAttribute('data-id');
+      const n = state.mesh.nodes.find(x => x.id === id);
+      if (n) {
+        const wRect = wrap.getBoundingClientRect();
+        tooltip.innerHTML = n.type === 'tool'
+          ? `<div class="font-bold text-amber-300">${escapeHtml(n.label)}</div><div class="text-[10px] text-gray-300">${escapeHtml(n.status)} • ${escapeHtml(n.latency)}</div><div class="text-[10px] text-gray-400 font-mono">${escapeHtml(n.protocol)} • ${Number(n.events || 0).toLocaleString()} evt</div>`
+          : `<div class="font-bold text-white">${escapeHtml(n.label)}</div><div class="text-[10px] text-gray-400">${escapeHtml(n.sub || 'Central CSMA Hub')}</div>`;
+        tooltip.style.left = `${Math.min(wRect.width - 210, e.clientX - wRect.left + 14)}px`;
+        tooltip.style.top = `${Math.max(8, e.clientY - wRect.top - 10)}px`;
+        tooltip.classList.remove('hidden');
+      }
+    } else if (tooltip) {
+      tooltip.classList.add('hidden');
+    }
+  });
+
+  svg.addEventListener('pointerup', (e) => {
+    if (draggingNode) {
+      if (!movedNode) {
+        if (draggingNode.type === 'tool') {
+          state.mesh.selectedId = draggingNode.id;
+          inspectMeshNode(draggingNode.connector_key);
+          renderMeshMap();
+        } else if (draggingNode.type === 'layer') {
+          filterMeshLayer(state.mesh.layerFilter === draggingNode.id ? '' : draggingNode.id);
+        }
+      }
+      draggingNode = null;
+    }
+    panning = false;
+    wrap.classList.remove('is-panning');
+  });
+
+  svg.addEventListener('pointerleave', () => {
+    if (tooltip) tooltip.classList.add('hidden');
+  });
+
+  wrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoomMesh(e.deltaY < 0 ? 1.12 : 0.89);
+  }, { passive: false });
+}
+
+function zoomMesh(factor) {
+  const next = Math.max(0.45, Math.min(2.8, state.mesh.zoom * factor));
+  const ratio = next / state.mesh.zoom;
+  state.mesh.panX = 580 - (580 - state.mesh.panX) * ratio;
+  state.mesh.panY = 350 - (350 - state.mesh.panY) * ratio;
+  state.mesh.zoom = next;
+  updateMeshViewportTransform();
+}
+
+function resetMeshView() {
+  state.mesh.panX = 0;
+  state.mesh.panY = 0;
+  state.mesh.zoom = 1;
+  state.mesh.layerFilter = '';
+  state.mesh.searchQuery = '';
+  const inp = document.getElementById('mesh-search-input');
+  if (inp) inp.value = '';
+  document.querySelectorAll('.mesh-flt-pill').forEach(p => {
+    p.className = p.id === 'mesh-flt-all'
+      ? 'mesh-flt-pill px-2.5 py-1 rounded-full bg-amber-500 text-black font-bold'
+      : 'mesh-flt-pill px-2.5 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700';
+  });
+  computeMeshLayout(state.mesh.layout);
+  renderMeshMap();
+}
+
+function setMeshLayout(mode) {
+  state.mesh.layout = mode;
+  document.getElementById('mesh-layout-radial').className = mode === 'radial'
+    ? 'px-2.5 py-1.5 bg-amber-500 text-black font-bold rounded-lg'
+    : 'px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold rounded-lg';
+  document.getElementById('mesh-layout-hier').className = mode === 'hierarchical'
+    ? 'px-2.5 py-1.5 bg-amber-500 text-black font-bold rounded-lg'
+    : 'px-2.5 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold rounded-lg';
+  state.mesh.panX = 0;
+  state.mesh.panY = 0;
+  state.mesh.zoom = 1;
+  computeMeshLayout(mode);
+  renderMeshMap();
+}
+
+function filterMeshLayer(layerId) {
+  state.mesh.layerFilter = layerId;
+  document.querySelectorAll('.mesh-flt-pill').forEach(p => {
+    const isMatch = (!layerId && p.id === 'mesh-flt-all') || p.id === `mesh-flt-${layerId}`;
+    p.className = isMatch
+      ? 'mesh-flt-pill px-2.5 py-1 rounded-full bg-amber-500 text-black font-bold'
+      : 'mesh-flt-pill px-2.5 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700';
+  });
+  renderMeshMap();
+}
+
+function searchMeshNode(query) {
+  state.mesh.searchQuery = query || '';
+  renderMeshMap();
+  const q = state.mesh.searchQuery.toLowerCase().trim();
+  if (q.length >= 2) {
+    const found = state.mesh.nodes.find(n => n.type === 'tool' && (n.label.toLowerCase().includes(q) || (n.connector_key || '').toLowerCase().includes(q)));
+    if (found) {
+      state.mesh.selectedId = found.id;
+      inspectMeshNode(found.connector_key);
+    }
+  }
+}
+
+async function inspectMeshNode(key) {
+  if (!state.connectors.length) await loadConnectors();
+  const c = state.connectors.find(x => x.connector_key === key);
+  if (!c) return;
+  const totalVol = Math.max(1, state.connectors.reduce((a, x) => a + Number(x.records_synced_count || 0), 0));
+  const share = ((Number(c.records_synced_count || 0) / totalVol) * 100).toFixed(1);
+  document.getElementById('mesh-node-inspector').innerHTML = `
+    <div class="space-y-2.5">
+      <div>
+        <div class="text-sm font-bold text-white">${escapeHtml(c.name)}</div>
+        <div class="text-[10px] text-amber-400">${escapeHtml(c.pillar)} • ${escapeHtml(c.tool_type)}</div>
+      </div>
+      <div class="p-2.5 rounded-lg bg-gray-950 border border-gray-800 space-y-1 text-[11px]">
+        <div>Endpoint: <span class="font-mono text-gray-300 break-all">${escapeHtml(c.endpoint_url)}</span></div>
+        <div>Protocolo: <span class="text-amber-300">${escapeHtml(c.protocol)}</span></div>
+        <div>Status: <span class="text-emerald-400 font-bold">${escapeHtml(c.status)}</span></div>
+        <div>Latência: <b class="text-emerald-400">${escapeHtml(c.latency_ms)}ms</b></div>
+        <div>Volume de Tráfego: <b class="text-amber-300">${Number(c.records_synced_count || 0).toLocaleString()} evt</b></div>
+        <div>Participação na Malha: <b class="text-cyan-300">${share}%</b></div>
+        <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden mt-1"><div class="h-full bg-amber-500" style="width:${Math.min(100, Number(share))}%"></div></div>
+      </div>
+      <div class="text-[10px] text-gray-400 break-words">${escapeHtml(c.health_details || '')}</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="testConnectorLive('${escapeJsAttr(c.connector_key)}')" class="py-1.5 bg-gray-800 hover:bg-gray-700 text-amber-400 rounded-lg font-bold">Ping Probe</button>
+        <button onclick="syncConnectorLive('${escapeJsAttr(c.connector_key)}')" class="py-1.5 bg-amber-500 hover:bg-amber-400 text-black rounded-lg font-bold">Sync Agora</button>
+      </div>
+      <button onclick="openTicketForConnector('${escapeJsAttr(c.connector_key)}', '${escapeJsAttr(c.name)}')" class="w-full py-1.5 bg-pink-600/20 hover:bg-pink-600/35 border border-pink-500/40 text-pink-200 rounded-lg font-bold">⚡ Abrir Ticket ITSM</button>
+      <button onclick="deleteConnectorFromMesh(${c.id}, '${escapeJsAttr(c.name)}')" class="w-full py-1.5 bg-red-950/60 hover:bg-red-700 border border-red-500/40 text-red-300 hover:text-white rounded-lg font-bold">Remover Conector</button>
+    </div>
+  `;
+}
+
+async function deleteConnectorFromMesh(id, name) {
+  const res = await apiFetch(`/connectors/${id}`, { method: 'DELETE' });
+  if (res.ok) {
+    showToast(`Conector [${name}] removido da malha CSMA.`, 'info');
+    state.mesh.selectedId = null;
+    document.getElementById('mesh-node-inspector').textContent = 'Conector removido. Selecione outro nó no mapa.';
+    await refreshMeshTopology();
+  } else {
+    const err = await res.json().catch(() => ({}));
+    showToast(err.detail || 'Erro ao remover conector.', 'error');
+  }
+}
+
+async function openTicketForConnector(key, name) {
+  const intRes = await apiFetch('/itsm/integrations');
+  if (!intRes.ok) return showToast('Falha ao consultar integrações ITSM.', 'error');
+  const ints = await intRes.json();
+  if (!ints.length) return showToast('Configure uma integração ITSM primeiro.', 'error');
+  const res = await apiFetch('/itsm/tickets', {
+    method: 'POST',
+    body: JSON.stringify({
+      integration_key: ints[0].integration_key,
+      title: `[CSMA Mesh] Verificar conector ${name}`,
+      description: `Ticket aberto diretamente a partir do mapa interativo CSMA para o conector ${key}.`,
+      priority: 'Medium',
+      assigned_team: 'IT Operations',
+      linked_resource_type: 'CONNECTOR',
+      linked_resource_id: key,
+    }),
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`Ticket ${d.ticket_key} aberto para ${name}!`, 'success');
+  }
+}
+
+/* ---------- Tab 3: CSMA 4 Layers ---------- */
+async function loadCSMATab() {
+  try {
+    const [idRes, ocsfRes, polRes, itdrRes] = await Promise.all([
+      apiFetch('/csma/identity-fabric'),
+      apiFetch('/csma/telemetry-ocsf'),
+      apiFetch('/csma/policy-as-code'),
+      apiFetch('/pillars/itdr')
+    ]);
+    if (itdrRes.ok) {
+      const itdr = await itdrRes.json();
+      const box = document.getElementById('csma-itdr-list');
+      if (box) {
+        box.innerHTML = itdr.map(e => `
+          <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="font-mono font-bold text-amber-400">${escapeHtml(e.event_code)}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${severityBadge(e.severity)}">${escapeHtml(e.severity)}</span>
+            </div>
+            <div class="font-semibold text-white">${escapeHtml(e.threat_type)} — <span class="text-cyan-300">${escapeHtml(e.identity_type)}</span></div>
+            <div class="text-[11px] text-gray-400">${escapeHtml(e.identity_principal)} • MITRE ${escapeHtml(e.mitre_technique)} • Risco ${escapeHtml(e.risk_score)}</div>
+            <div class="flex justify-between items-center pt-1 border-t border-gray-800">
+              <span class="text-[10px] text-emerald-400 font-bold">${escapeHtml(e.response_status)}</span>
+              <button onclick="updateItdrStatus('${escapeHtml(e.event_code)}', 'Resolved')" class="px-2 py-0.5 bg-gray-800 hover:bg-emerald-700 text-gray-200 rounded text-[10px]">Marcar Resolvido</button>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+    if (idRes.ok) {
+      const nodes = await idRes.json();
+      document.getElementById('csma-identity-tbody').innerHTML = nodes.map(n => `
+        <tr class="hover:bg-gray-900/50">
+          <td class="p-2.5">
+            <div class="font-bold text-white">${escapeHtml(n.principal_name)}</div>
+            <div class="text-[10px] text-gray-400 font-mono">${escapeHtml(n.node_id)}</div>
+          </td>
+          <td class="p-2.5 text-gray-300">${escapeHtml(n.principal_type)}<div class="text-[10px] text-gray-400">${escapeHtml(n.source_idp)}</div></td>
+          <td class="p-2.5 font-bold ${n.risk_signal_score >= 50 ? 'text-red-400' : 'text-emerald-400'}">${escapeHtml(n.risk_signal_score)}</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${n.caep_session_status === 'Token Revoked' ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'}">${escapeHtml(n.caep_session_status)}</span></td>
+          <td class="p-2.5 text-right whitespace-nowrap">
+            ${n.caep_session_status === 'Token Revoked'
+              ? `<button onclick="restoreCaepSession('${escapeHtml(n.node_id)}')" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-bold">Restaurar</button>`
+              : `<button onclick="revokeCaepSession('${escapeHtml(n.node_id)}')" class="px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-bold">Revogar CAEP</button>`
+            }
+          </td>
+        </tr>
+      `).join('');
+    }
+    if (ocsfRes.ok) {
+      const events = await ocsfRes.json();
+      document.getElementById('csma-ocsf-list').innerHTML = events.map(e => `
+        <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1">
+          <div class="flex justify-between">
+            <span class="font-mono font-bold text-blue-400">${escapeHtml(e.event_id)}</span>
+            <span class="text-[10px] text-gray-400">Sev ${escapeHtml(e.severity_id)} • ${escapeHtml(e.raw_source_tool)}</span>
+          </div>
+          <div class="text-gray-200 font-semibold">${escapeHtml(e.category_name)} — ${escapeHtml(e.class_name)}</div>
+          <div class="text-[11px] text-gray-400">${escapeHtml(e.actor_principal)} → ${escapeHtml(e.target_resource)}</div>
+        </div>
+      `).join('');
+    }
+    if (polRes.ok) {
+      const policies = await polRes.json();
+      document.getElementById('csma-policies-list').innerHTML = policies.map(p => `
+        <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-2 flex flex-col justify-between">
+          <div class="space-y-1">
+            <div class="flex justify-between items-center">
+              <span class="font-mono text-purple-400 font-bold">${escapeHtml(p.policy_code)}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${p.enforcement_mode === 'Enforced' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${escapeHtml(p.enforcement_mode)}</span>
+            </div>
+            <div class="font-bold text-white">${escapeHtml(p.name)}</div>
+            <div class="text-[10px] text-gray-400">${escapeHtml(p.compliance_mappings)}</div>
+          </div>
+          <select onchange="togglePolicyMode('${escapeHtml(p.policy_code)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-[11px] text-white">
+            <option value="Enforced" ${p.enforcement_mode === 'Enforced' ? 'selected' : ''}>Enforced</option>
+            <option value="Audit/Monitor" ${p.enforcement_mode === 'Audit/Monitor' ? 'selected' : ''}>Audit/Monitor</option>
+            <option value="Disabled" ${p.enforcement_mode === 'Disabled' ? 'selected' : ''}>Disabled</option>
+          </select>
+        </div>
+      `).join('');
+    }
+  } catch {}
+}
+
+async function revokeCaepSession(nodeId) {
+  const res = await apiFetch('/csma/caep/dispatch-signal', {
+    method: 'POST',
+    body: JSON.stringify({ principal_id: nodeId, risk_reason: 'Revogação manual via Cockpit CSMA' })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    showToast(`CAEP session-revoked (${data.enforcement_latency_ms}ms) para ${nodeId}`, 'success');
+    loadCSMATab();
+  }
+}
+
+async function restoreCaepSession(nodeId) {
+  const res = await apiFetch(`/csma/identity-fabric/${encodeURIComponent(nodeId)}/reset-session`, { method: 'POST' });
+  if (res.ok) {
+    showToast(`Sessão restaurada após re-atestação Passkey para ${nodeId}`, 'success');
+    loadCSMATab();
+  }
+}
+
+async function submitNewIdentity(e) {
+  e.preventDefault();
+  const payload = {
+    node_id: document.getElementById('idn-id').value.trim(),
+    principal_name: document.getElementById('idn-name').value.trim(),
+    principal_type: document.getElementById('idn-type').value,
+    assigned_roles: document.getElementById('idn-roles').value.trim(),
+    entitlements_graph: document.getElementById('idn-graph').value.trim()
+  };
+  const res = await apiFetch('/csma/identity-fabric', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-identity');
+    showToast('Identidade registrada na malha CSMA.', 'success');
+    loadCSMATab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao registrar identidade', 'error');
+  }
+}
+
+async function submitOcsfIngest(e) {
+  e.preventDefault();
+  const payload = {
+    source_tool: document.getElementById('ocsf-tool').value.trim(),
+    principal: document.getElementById('ocsf-principal').value.trim(),
+    target_service: document.getElementById('ocsf-target').value.trim(),
+    severity_id: Number(document.getElementById('ocsf-severity').value)
+  };
+  const res = await apiFetch('/csma/telemetry-ocsf/ingest', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const data = await res.json();
+    closeModal('modal-ingest-ocsf');
+    showToast(`Evento ${data.event_id} normalizado em OCSF v1.2!`, 'success');
+    loadCSMATab();
+  }
+}
+
+async function compileRegoPolicy(persist) {
+  const name = document.getElementById('rego-policy-name').value.trim() || 'Custom Zero Trust Rule';
+  const code = document.getElementById('rego-code-input').value.trim() || 'package panthera\ndefault allow = false';
+  const map = document.getElementById('rego-compliance-map').value.trim() || 'NIST CSF 2.0';
+  const res = await apiFetch('/csma/policy-as-code/compile', {
+    method: 'POST',
+    body: JSON.stringify({ policy_name: name, rego_code: code, persist, compliance_mappings: map })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    const out = document.getElementById('rego-compile-output');
+    out.classList.remove('hidden');
+    out.textContent = JSON.stringify(data, null, 2);
+    showToast(persist ? `Política compilada e persistida (${data.persisted_policy_code})!` : 'Política Rego compilada!', 'success');
+    if (persist) loadCSMATab();
+  }
+}
+
+async function togglePolicyMode(code, mode) {
+  const res = await apiFetch(`/csma/policy-as-code/${encodeURIComponent(code)}/mode`, {
+    method: 'PUT',
+    body: JSON.stringify({ enforcement_mode: mode })
+  });
+  if (res.ok) showToast(`${code} alterado para ${mode}`, 'success');
+}
+
+/* ---------- Tab 4: GRC & Risk Register ---------- */
+async function loadGRCTab() {
+  const [ctrlRes, riskRes, riskSumRes] = await Promise.all([
+    apiFetch('/grc/controls'),
+    apiFetch('/grc/risks'),
+    apiFetch('/grc/risks-summary')
+  ]);
+  if (ctrlRes.ok) {
+    state.grcControls = await ctrlRes.json();
+    renderGRCTable();
+  }
+  if (riskRes.ok) {
+    const risks = await riskRes.json();
+    document.getElementById('grc-risks-tbody').innerHTML = risks.map(r => `
+      <tr class="hover:bg-gray-900/50">
+        <td class="p-2.5 font-mono font-bold text-amber-400">${escapeHtml(r.risk_code)}</td>
+        <td class="p-2.5"><div class="font-semibold text-white">${escapeHtml(r.title)}</div><div class="text-[10px] text-gray-400">${escapeHtml(r.owner)}</div></td>
+        <td class="p-2.5 text-gray-300">${escapeHtml(r.category)}</td>
+        <td class="p-2.5 font-mono">${escapeHtml(r.inherent_score)} → <b class="text-white">${escapeHtml(r.residual_score)}</b></td>
+        <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${severityBadge(r.risk_tier)}">${escapeHtml(r.risk_tier)}</span></td>
+        <td class="p-2.5">
+          <select onchange="updateRiskStatus('${escapeJsAttr(r.risk_code)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-1.5 py-1 text-[10px] text-white">
+            ${['Open', 'In Treatment', 'Accepted', 'Closed'].map(st => `<option ${r.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+        </td>
+        <td class="p-2.5 text-right">
+          <button onclick="deleteRisk('${escapeHtml(r.risk_code)}')" class="px-2 py-1 bg-gray-800 hover:bg-red-700 text-gray-300 hover:text-white rounded text-[10px]">Remover</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+  if (riskSumRes.ok) {
+    const s = await riskSumRes.json();
+    document.getElementById('grc-risk-summary-badge').textContent = `${s.total_risks} riscos • Residual médio: ${s.avg_residual_score}/25`;
+  }
+}
+
+function filterGRC(fw) {
+  state.grcFilter = fw;
+  document.querySelectorAll('.grc-pill').forEach(p => {
+    if ((p.getAttribute('data-fw') ?? '') === fw) {
+      p.className = 'grc-pill px-3 py-1 rounded-full bg-amber-500 text-black font-bold';
+    } else {
+      p.className = 'grc-pill px-3 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700';
+    }
+  });
+  renderGRCTable();
+}
+
+function renderGRCTable() {
+  const list = state.grcFilter
+    ? state.grcControls.filter(c => (c.framework || '').toLowerCase().includes(state.grcFilter.toLowerCase()))
+    : state.grcControls;
+  document.getElementById('grc-table-body').innerHTML = list.map(c => `
+    <tr class="hover:bg-gray-900/50">
+      <td class="p-3 font-mono text-amber-400 font-bold">${escapeHtml(c.control_id)}<div class="text-[10px] text-gray-400 font-sans">${escapeHtml(c.framework)}</div></td>
+      <td class="p-3"><div class="font-medium text-white">${escapeHtml(c.title)}</div><div class="text-[10px] text-gray-400">${escapeHtml(c.evidence_notes || '')}</div></td>
+      <td class="p-3 text-gray-400">${escapeHtml(c.category)}</td>
+      <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${c.status === 'compliant' ? 'bg-emerald-500/20 text-emerald-400' : (c.status === 'partial' ? 'bg-amber-500/20 text-amber-400' : 'bg-red-500/20 text-red-400')}">${escapeHtml(c.status)}</span></td>
+      <td class="p-3 font-bold ${c.compliance_score >= 90 ? 'text-emerald-400' : 'text-amber-400'}">${escapeHtml(c.compliance_score)}%</td>
+      <td class="p-3 text-gray-300">${escapeHtml(c.assigned_owner || '')}</td>
+      <td class="p-3 text-right whitespace-nowrap space-x-1">
+        <button onclick="openEditControl('${escapeJsAttr(c.control_id)}')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-amber-300 rounded text-[10px] font-bold">Editar</button>
+        <button onclick="quickBumpControl('${escapeHtml(c.control_id)}', ${Math.min(100, Number(c.compliance_score) + 5)})" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-emerald-400 rounded text-[10px] font-bold">+5%</button>
+        <button onclick="deleteControl('${escapeHtml(c.control_id)}')" class="px-2 py-1 bg-gray-800 hover:bg-red-700 text-gray-300 rounded text-[10px]">✕</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openEditControl(controlId) {
+  const c = state.grcControls.find(x => x.control_id === controlId);
+  if (!c) return;
+  document.getElementById('edit-ctrl-id').value = c.control_id;
+  document.getElementById('edit-ctrl-status').value = c.status;
+  document.getElementById('edit-ctrl-score').value = c.compliance_score;
+  document.getElementById('edit-ctrl-owner').value = c.assigned_owner || '';
+  document.getElementById('edit-ctrl-evidence-url').value = c.evidence_url || '';
+  document.getElementById('edit-ctrl-notes').value = c.evidence_notes || '';
+  openModal('modal-edit-control');
+}
+
+async function submitEditControl(e) {
+  e.preventDefault();
+  const id = document.getElementById('edit-ctrl-id').value;
+  const payload = {
+    status: document.getElementById('edit-ctrl-status').value,
+    compliance_score: Number(document.getElementById('edit-ctrl-score').value),
+    assigned_owner: document.getElementById('edit-ctrl-owner').value.trim(),
+    evidence_url: document.getElementById('edit-ctrl-evidence-url').value.trim() || null,
+    evidence_notes: document.getElementById('edit-ctrl-notes').value.trim() || null,
+  };
+  const res = await apiFetch(`/grc/controls/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-edit-control');
+    showToast(`Controle ${id} atualizado.`, 'success');
+    loadGRCTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao atualizar controle.', 'error');
+  }
+}
+
+async function updateRiskStatus(riskCode, status) {
+  const res = await apiFetch(`/grc/risks/${encodeURIComponent(riskCode)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ status }),
+  });
+  if (res.ok) {
+    showToast(`Risco ${riskCode} → ${status}.`, 'success');
+    loadGRCTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao atualizar risco.', 'error');
+  }
+}
+
+async function quickBumpControl(id, newScore) {
+  const status = newScore >= 90 ? 'compliant' : (newScore >= 50 ? 'partial' : 'non_compliant');
+  const res = await apiFetch(`/grc/controls/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ compliance_score: newScore, status })
+  });
+  if (res.ok) {
+    showToast(`Controle ${id} atualizado para ${newScore}% (${status}).`, 'success');
+    loadGRCTab();
+  }
+}
+
+async function submitNewControl(e) {
+  e.preventDefault();
+  const payload = {
+    control_id: document.getElementById('ctrl-id').value.trim(),
+    framework: document.getElementById('ctrl-framework').value,
+    title: document.getElementById('ctrl-title').value.trim(),
+    category: document.getElementById('ctrl-category').value.trim(),
+    description: document.getElementById('ctrl-desc').value.trim(),
+    status: document.getElementById('ctrl-status').value,
+    compliance_score: Number(document.getElementById('ctrl-score').value),
+    assigned_owner: document.getElementById('ctrl-owner').value.trim()
+  };
+  const res = await apiFetch('/grc/controls', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-control');
+    showToast('Controle GRC criado.', 'success');
+    loadGRCTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao criar controle', 'error');
+  }
+}
+
+async function deleteControl(id) {
+  const res = await apiFetch(`/grc/controls/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  if (res.ok) { showToast(`Controle ${id} removido.`, 'info'); loadGRCTab(); }
+}
+
+async function submitNewRisk(e) {
+  e.preventDefault();
+  const payload = {
+    risk_code: document.getElementById('risk-code').value.trim(),
+    category: document.getElementById('risk-category').value,
+    title: document.getElementById('risk-title').value.trim(),
+    description: document.getElementById('risk-desc').value.trim(),
+    likelihood: Number(document.getElementById('risk-likelihood').value),
+    impact: Number(document.getElementById('risk-impact').value),
+    residual_score: Number(document.getElementById('risk-residual').value)
+  };
+  const res = await apiFetch('/grc/risks', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-risk');
+    showToast('Risco registrado com sucesso.', 'success');
+    loadGRCTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao registrar risco', 'error');
+  }
+}
+
+async function deleteRisk(code) {
+  const res = await apiFetch(`/grc/risks/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  if (res.ok) { showToast(`Risco ${code} removido.`, 'info'); loadGRCTab(); }
+}
+
+async function exportGRCCsv() {
+  return exportReport('grc_controls', 'csv', { framework: state.grcFilter || undefined });
+}
+
+/* ---------- Tab 5: Defensive (Blue Team) ---------- */
+async function loadDefensiveTab() {
+  const [incRes, devRes, ruleRes, iocRes, pbRes] = await Promise.all([
+    apiFetch('/defensive/incidents'),
+    apiFetch('/defensive/devices'),
+    apiFetch('/defensive/detection-rules'),
+    apiFetch('/defensive/threat-intel'),
+    apiFetch('/defensive/playbooks')
+  ]);
+  if (pbRes.ok) state.playbooks = await pbRes.json();
+
+  if (incRes.ok) {
+    const incidents = await incRes.json();
+    const pbOptions = state.playbooks.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.id)} - ${escapeHtml(p.stage)}</option>`).join('');
+    document.getElementById('blue-incidents-list').innerHTML = incidents.map(i => `
+      <div class="p-3.5 rounded-xl bg-gray-900 border border-gray-800 flex flex-wrap items-start justify-between gap-3 text-xs">
+        <div class="space-y-1 flex-1 min-w-[220px]">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded font-bold text-[10px] ${severityBadge(i.severity)}">${escapeHtml(i.severity)}</span>
+            <span class="font-mono text-gray-400">${escapeHtml(i.incident_number)}</span>
+            <span class="px-2 py-0.5 rounded bg-gray-800 text-amber-300 text-[10px] font-bold">${escapeHtml(i.status)}</span>
+            ${i.mitre_technique ? `<span class="font-mono text-blue-300 text-[10px]">${escapeHtml(i.mitre_technique)}</span>` : ''}
+          </div>
+          <div class="font-bold text-white">${escapeHtml(i.title)}</div>
+          <div class="text-gray-400">${escapeHtml(i.description)}</div>
+          <div class="text-[11px] text-gray-400">Asset: <b class="text-gray-200">${escapeHtml(i.affected_asset)}</b> ${i.containment_action ? `• Ação: <span class="text-emerald-400">${escapeHtml(i.containment_action)}</span>` : ''}</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select onchange="updateIncidentStatus('${escapeJsAttr(i.incident_number)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-[11px] text-amber-300">
+            ${['Triage', 'Containment', 'Recovery', 'Closed'].map(st => `<option ${i.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+          <select id="pb-sel-${escapeHtml(i.incident_number)}" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-[11px] text-white">${pbOptions}</select>
+          <button onclick="executePlaybook('${escapeHtml(i.incident_number)}', document.getElementById('pb-sel-${escapeHtml(i.incident_number)}').value)" class="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white rounded font-bold">Executar SOAR</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (devRes.ok) {
+    const devices = await devRes.json();
+    document.getElementById('identity-devices-list').innerHTML = devices.map(d => `
+      <div class="p-4 rounded-xl bg-gray-900 border border-gray-800 space-y-2.5 text-xs">
+        <div class="flex justify-between items-center">
+          <div class="font-bold text-white">${escapeHtml(d.device_name)}</div>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${d.conditional_access_status === 'Granted' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}">${escapeHtml(d.conditional_access_status)}</span>
+        </div>
+        <div class="text-[11px] text-gray-400">Usuário: <span class="text-gray-200">${escapeHtml(d.user_principal)}</span></div>
+        <div class="text-[11px] text-gray-400">OS: ${escapeHtml(d.os_version)} • Passkey: ${d.passkey_enabled ? '✅' : '❌'}</div>
+        <div class="flex justify-between items-center pt-2 border-t border-gray-800">
+          <span>Trust: <b class="${d.trust_score >= 80 ? 'text-emerald-400' : 'text-red-400'}">${escapeHtml(d.trust_score)}/100</b></span>
+          <button onclick="toggleDeviceAccess('${escapeHtml(d.device_id)}', ${!d.is_compliant})" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-amber-400 rounded font-bold text-[10px]">
+            ${d.is_compliant ? 'Bloquear' : 'Liberar'}
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (ruleRes.ok) {
+    const rules = await ruleRes.json();
+    document.getElementById('detection-rules-list').innerHTML = rules.map(r => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1.5">
+        <div class="flex justify-between items-center gap-2">
+          <span class="font-mono text-blue-400 font-bold">${escapeHtml(r.rule_id)} • ${escapeHtml(r.mitre_mapping)}</span>
+          <div class="flex items-center gap-1.5">
+            <select onchange="updateRuleTuningStatus('${escapeJsAttr(r.rule_id)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-1.5 py-0.5 text-[10px] text-gray-200">
+              ${['Active', 'Tuned', 'Testing', 'Disabled'].map(st => `<option ${(r.tuning_status || 'Active') === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${severityBadge(r.severity)}">${escapeHtml(r.severity)}</span>
+          </div>
+        </div>
+        <div class="font-semibold text-white">${escapeHtml(r.name)}</div>
+        <div class="text-[10px] text-gray-400 font-mono truncate">${escapeHtml(r.query_syntax)}</div>
+      </div>
+    `).join('');
+  }
+
+  if (iocRes.ok) {
+    const iocs = await iocRes.json();
+    document.getElementById('threat-intel-list').innerHTML = iocs.map(ioc => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 flex items-center justify-between gap-2 text-xs">
+        <div class="truncate">
+          <div class="font-mono font-bold text-purple-300 truncate">${escapeHtml(ioc.ioc_type)}: ${escapeHtml(ioc.value)}</div>
+          <div class="text-[10px] text-gray-400">${escapeHtml(ioc.threat_actor)} • ${escapeHtml(ioc.confidence_score)}% conf</div>
+        </div>
+        <button onclick="toggleIocBlock(${ioc.id})" class="px-2 py-1 rounded text-[10px] font-bold whitespace-nowrap ${ioc.is_blocked ? 'bg-red-500/20 text-red-300' : 'bg-gray-800 text-gray-300'}">
+          ${ioc.is_blocked ? 'Bloqueado' : 'Monitorando'}
+        </button>
+      </div>
+    `).join('');
+  }
+}
+
+async function executePlaybook(incNum, pbId) {
+  const res = await apiFetch(`/defensive/incidents/${encodeURIComponent(incNum)}/execute-playbook/${encodeURIComponent(pbId)}`, { method: 'POST' });
+  if (res.ok) {
+    const data = await res.json();
+    showToast(`SOAR [${data.execution.playbook_id}] executado em ${incNum}!`, 'success');
+    if (state.activeTab === 'blue') loadDefensiveTab();
+    else loadDashboardSummary();
+  }
+}
+
+async function toggleDeviceAccess(deviceId, compliant) {
+  const res = await apiFetch(`/defensive/devices/${encodeURIComponent(deviceId)}/trust`, {
+    method: 'PUT',
+    body: JSON.stringify({ is_compliant: compliant, conditional_access_status: compliant ? 'Granted' : 'Blocked' })
+  });
+  if (res.ok) { showToast(`Acesso condicional atualizado para ${deviceId}`, 'success'); loadDefensiveTab(); }
+}
+
+async function submitNewIncident(e) {
+  e.preventDefault();
+  const payload = {
+    incident_number: document.getElementById('inc-number').value.trim(),
+    severity: document.getElementById('inc-severity').value,
+    title: document.getElementById('inc-title').value.trim(),
+    affected_asset: document.getElementById('inc-asset').value.trim(),
+    mitre_technique: document.getElementById('inc-mitre').value.trim() || null,
+    description: document.getElementById('inc-desc').value.trim()
+  };
+  const res = await apiFetch('/defensive/incidents', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-incident');
+    showToast(`Incidente ${payload.incident_number} criado!`, 'success');
+    loadDefensiveTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao criar incidente', 'error');
+  }
+}
+
+async function submitNewIoc(e) {
+  e.preventDefault();
+  const payload = {
+    ioc_type: document.getElementById('ioc-type').value,
+    value: document.getElementById('ioc-value').value.trim(),
+    threat_actor: document.getElementById('ioc-actor').value.trim(),
+    source_feed: document.getElementById('ioc-feed').value.trim(),
+    is_blocked: true
+  };
+  const res = await apiFetch('/defensive/threat-intel', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-ioc');
+    showToast('IoC adicionado e bloqueado em borda.', 'success');
+    loadDefensiveTab();
+  }
+}
+
+async function toggleIocBlock(id) {
+  const res = await apiFetch(`/defensive/threat-intel/${id}/toggle-block`, { method: 'PUT' });
+  if (res.ok) { showToast('Status de bloqueio do IoC atualizado.', 'success'); loadDefensiveTab(); }
+}
+
+async function updateIncidentStatus(incNum, status) {
+  const res = await apiFetch(`/defensive/incidents/${encodeURIComponent(incNum)}/action`, {
+    method: 'POST',
+    body: JSON.stringify({ status }),
+  });
+  if (res.ok) {
+    showToast(`Incidente ${incNum} → ${status}.`, 'success');
+    loadDefensiveTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao atualizar incidente.', 'error');
+  }
+}
+
+async function updateRuleTuningStatus(ruleId, tuningStatus) {
+  const res = await apiFetch(`/defensive/detection-rules/${encodeURIComponent(ruleId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ tuning_status: tuningStatus }),
+  });
+  if (res.ok) showToast(`Regra ${ruleId} → ${tuningStatus}.`, 'success');
+  else showToast('Sem permissão ou erro ao atualizar regra.', 'error');
+}
+
+/* ---------- Tab 6: Offensive (Red Team & CTEM) ---------- */
+async function loadOffensiveTab() {
+  const kevOnly = document.getElementById('kev-only-toggle')?.checked ? 'true' : 'false';
+  const [toolsRes, histRes, mitreRes, vulnRes, findRes, tmRes, ctemRes] = await Promise.all([
+    apiFetch('/offensive/tools/supported'),
+    apiFetch('/offensive/tools/scans-history'),
+    apiFetch('/offensive/mitre-matrix-summary'),
+    apiFetch(`/offensive/exposure-vulnerabilities?kev_only=${kevOnly}`),
+    apiFetch('/offensive/pentest-findings'),
+    apiFetch('/offensive/threat-models'),
+    apiFetch('/pillars/ctem-assets')
+  ]);
+
+  if (ctemRes.ok) {
+    const assets = await ctemRes.json();
+    const stages = ['Scoping', 'Discovery', 'Prioritization', 'Validation', 'Mobilization'];
+    const grid = document.getElementById('ctem-cycle-grid');
+    if (grid) {
+      grid.innerHTML = stages.map(st => {
+        const list = assets.filter(a => a.ctem_stage === st);
+        return `
+          <div class="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-2">
+            <div class="font-bold text-amber-400 flex justify-between"><span>${st}</span><span>${list.length}</span></div>
+            ${list.map(a => `
+              <div class="p-2 rounded bg-gray-900 border border-gray-800 space-y-1">
+                <div class="font-semibold text-white text-[11px] truncate">${escapeHtml(a.name)}</div>
+                <div class="text-[10px] text-gray-400">${escapeHtml(a.asset_type)} • Risco ${escapeHtml(a.risk_score)}</div>
+                <select onchange="updateCtemStage('${escapeJsAttr(a.asset_code)}', this.value)" class="w-full bg-gray-950 border border-gray-700 rounded px-1 py-0.5 text-[9px] text-amber-300">
+                  ${stages.map(opt => `<option ${a.ctem_stage === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+                </select>
+              </div>
+            `).join('') || '<div class="text-[10px] text-gray-500">Sem ativos</div>'}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  if (toolsRes.ok) {
+    const tools = await toolsRes.json();
+    document.getElementById('offensive-tools-grid').innerHTML = tools.map(t => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 space-y-2 flex flex-col justify-between text-xs">
+        <div>
+          <div class="font-bold text-white">${escapeHtml(t.name)}</div>
+          <div class="text-[10px] text-amber-400">${escapeHtml(t.category)}</div>
+        </div>
+        <button onclick="executeOffensiveTool('${escapeHtml(t.name)}')" class="w-full py-1.5 bg-red-600 hover:bg-red-500 text-white rounded font-bold text-[11px]">Executar</button>
+      </div>
+    `).join('');
+  }
+
+  if (histRes.ok) {
+    const scans = await histRes.json();
+    document.getElementById('offensive-scans-history').innerHTML = scans.slice(0, 8).map(s => `
+      <div class="p-2.5 rounded-lg bg-gray-950 border border-gray-800 text-[11px] flex justify-between gap-3">
+        <div>
+          <span class="font-mono text-amber-400 font-bold">${escapeHtml(s.scan_id)}</span> • <b class="text-white">${escapeHtml(s.tool_name)}</b> (${escapeHtml(s.target)})
+          <div class="text-gray-400">${escapeHtml(s.raw_output_summary)}</div>
+        </div>
+        <span class="text-emerald-400 font-bold whitespace-nowrap">${escapeHtml(s.findings_count)} achados</span>
+      </div>
+    `).join('');
+  }
+
+  if (mitreRes.ok) {
+    const mitre = await mitreRes.json();
+    document.getElementById('mitre-overall-badge').textContent = `${mitre.overall_detection_coverage_pct}% Cobertura (${mitre.live_emulation_runs_included} live runs)`;
+    document.getElementById('mitre-tactics-list').innerHTML = (mitre.tactics_breakdown || []).map(t => `
+      <div class="space-y-1">
+        <div class="flex justify-between text-[11px]"><span class="text-gray-200">${escapeHtml(t.tactic)}</span><span class="font-mono text-emerald-400">${escapeHtml(t.detected)}/${escapeHtml(t.tested)} (${escapeHtml(t.coverage_pct)}%)</span></div>
+        <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-emerald-500" style="width:${Math.min(100, t.coverage_pct)}%"></div></div>
+      </div>
+    `).join('');
+  }
+
+  if (vulnRes.ok) {
+    const vulns = await vulnRes.json();
+    document.getElementById('exposure-vulns-list').innerHTML = vulns.map(v => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1.5">
+        <div class="flex justify-between items-center">
+          <span class="font-mono font-bold text-amber-400">${escapeHtml(v.cve_id)} ${v.is_in_cisa_kev ? '<span class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 text-[9px]">KEV</span>' : ''}</span>
+          <span class="font-mono text-[10px] text-gray-300">CVSS ${escapeHtml(v.cvss_score)} | EPSS ${(Number(v.epss_score) * 100).toFixed(1)}%</span>
+        </div>
+        <div class="font-medium text-white">${escapeHtml(v.vulnerability_name)}</div>
+        <div class="flex justify-between items-center">
+          <span class="text-[10px] text-gray-400">${escapeHtml(v.affected_asset)}</span>
+          <select onchange="updateExposureStatus('${escapeHtml(v.cve_id)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-1.5 py-0.5 text-[10px] text-white">
+            <option ${v.fix_verification_status === 'Pending Fix' ? 'selected' : ''}>Pending Fix</option>
+            <option ${v.fix_verification_status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+            <option ${v.fix_verification_status === 'Fix Verified' ? 'selected' : ''}>Fix Verified</option>
+          </select>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (findRes.ok) {
+    const findings = await findRes.json();
+    document.getElementById('pentest-findings-list').innerHTML = findings.map(f => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1.5">
+        <div class="flex justify-between items-center">
+          <span class="font-mono text-amber-400 font-bold">${escapeHtml(f.finding_code)}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-bold ${severityBadge(f.severity)}">${escapeHtml(f.severity)}</span>
+        </div>
+        <div class="font-semibold text-white">${escapeHtml(f.title)}</div>
+        <div class="flex justify-between items-center">
+          <span class="text-[10px] text-emerald-400">${escapeHtml(f.retesting_status)}</span>
+          <button onclick="retestFinding('${escapeHtml(f.finding_code)}')" class="px-2 py-0.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded text-[10px] font-bold">Marcar Verificado</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (tmRes.ok) {
+    const models = await tmRes.json();
+    document.getElementById('threat-models-list').innerHTML = models.map(m => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1">
+        <div class="flex justify-between items-center gap-2">
+          <span class="font-mono text-purple-300 font-bold">${escapeHtml(m.model_code)}</span>
+          <div class="flex items-center gap-1.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${severityBadge(m.residual_risk_level)}">Risco: ${escapeHtml(m.residual_risk_level)}</span>
+            <button onclick="deleteThreatModel('${escapeJsAttr(m.model_code)}')" class="px-1.5 py-0.5 bg-gray-800 hover:bg-red-700 text-gray-300 hover:text-white rounded text-[10px]" title="Remover modelo">✕</button>
+          </div>
+        </div>
+        <div class="font-semibold text-white">${escapeHtml(m.title)}</div>
+        <div class="text-[10px] text-gray-400">Alvo: ${escapeHtml(m.system_target)}</div>
+        <div class="text-[11px] text-gray-300">${escapeHtml(m.mitigation_controls)}</div>
+      </div>
+    `).join('');
+  }
+  loadAdversaryEmulations();
+}
+
+async function loadAdversaryEmulations() {
+  const el = document.getElementById('adversary-emulation-list');
+  if (!el) return;
+  const res = await apiFetch('/offensive/adversary-emulation');
+  if (!res.ok) return;
+  const list = await res.json();
+  el.innerHTML = list.slice(0, 6).map(em => `
+    <div class="p-3 rounded-xl bg-gray-950 border ${em.detection_validated ? 'border-emerald-500/30' : 'border-red-500/40'} space-y-1">
+      <div class="flex justify-between items-center gap-1">
+        <span class="font-mono text-purple-300 font-bold text-[10px]">${escapeHtml(em.technique_id)}</span>
+        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${em.detection_validated ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}">${em.detection_validated ? 'Detectado' : 'Gap / Bypass'}</span>
+      </div>
+      <div class="font-semibold text-white">${escapeHtml(em.adversary_name)}</div>
+      <div class="text-[10px] text-gray-400">${escapeHtml(em.technique_name)} • ${escapeHtml(em.engine_used)} • Score ${escapeHtml(em.validation_score)}%</div>
+    </div>
+  `).join('') || '<div class="text-gray-500 text-xs">Nenhuma simulação executada ainda.</div>';
+}
+
+async function runAdversaryEmulation(e) {
+  e.preventDefault();
+  const [techId, techName, tactic] = (document.getElementById('bas-technique').value || '').split('|');
+  const detected = document.getElementById('bas-detected').value === 'true';
+  const payload = {
+    emulation_id: `EMU-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+    adversary_name: document.getElementById('bas-adversary').value,
+    technique_id: techId,
+    technique_name: techName,
+    tactic,
+    engine_used: document.getElementById('bas-engine').value,
+    execution_status: 'Executed',
+    detection_validated: detected,
+    validation_score: detected ? 95.0 : 28.0,
+  };
+  const res = await apiFetch('/offensive/adversary-emulation', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    showToast(`Simulação ${payload.emulation_id} (${techId}) concluída — ${detected ? 'Detecção validada!' : 'Gap de detecção registrado!'}`, detected ? 'success' : 'error');
+    loadOffensiveTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao executar emulação.', 'error');
+  }
+}
+
+async function submitNewCtemAsset(e) {
+  e.preventDefault();
+  const payload = {
+    asset_code: document.getElementById('ctem-code').value.trim(),
+    name: document.getElementById('ctem-name').value.trim(),
+    asset_type: document.getElementById('ctem-type').value,
+    ctem_stage: document.getElementById('ctem-stage').value,
+    risk_score: Number(document.getElementById('ctem-risk').value),
+    owner: document.getElementById('ctem-owner').value.trim(),
+    environment: 'Production',
+    exposure_surface: 'External',
+    source_tool: 'Red Team / CTEM',
+  };
+  const res = await apiFetch('/pillars/ctem-assets', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-ctem');
+    showToast(`Ativo CTEM ${payload.asset_code} adicionado!`, 'success');
+    loadOffensiveTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao adicionar ativo CTEM.', 'error');
+  }
+}
+
+async function executeOffensiveTool(toolName) {
+  const target = document.getElementById('offensive-target-input').value.trim() || '10.200.0.1';
+  const res = await apiFetch('/offensive/tools/execute-scan', {
+    method: 'POST',
+    body: JSON.stringify({ tool_name: toolName, target })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    const out = document.getElementById('scan-terminal-output');
+    out.classList.remove('hidden');
+    out.textContent = JSON.stringify(data.scan, null, 2);
+    showToast(`Scan ${data.scan.scan_id} executado e enviado ao SOC!`, 'success');
+    loadOffensiveTab();
+  }
+}
+
+async function syncCisaEpss() {
+  const res = await apiFetch('/offensive/exposure/sync-cisa-epss-feed', { method: 'POST' });
+  if (res.ok) {
+    const data = await res.json();
+    showToast(`CISA KEV (${data.total_cisa_kev_tracked} CVEs) + EPSS ${data.epss_model_version} sincronizados!`, 'success');
+  }
+}
+
+async function updateExposureStatus(cveId, status) {
+  const res = await apiFetch(`/offensive/exposure-vulnerabilities/${encodeURIComponent(cveId)}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ fix_verification_status: status })
+  });
+  if (res.ok) showToast(`${cveId} atualizado para "${status}".`, 'success');
+}
+
+async function retestFinding(code) {
+  const res = await apiFetch(`/offensive/pentest-findings/${encodeURIComponent(code)}/retest`, {
+    method: 'POST',
+    body: JSON.stringify({ retesting_status: 'Retested & Verified', fix_notes: 'Verificado via Cockpit' })
+  });
+  if (res.ok) { showToast(`Achado ${code} retestado e verificado.`, 'success'); loadOffensiveTab(); }
+}
+
+async function submitNewCve(e) {
+  e.preventDefault();
+  const payload = {
+    cve_id: document.getElementById('cve-id').value.trim(),
+    vulnerability_name: document.getElementById('cve-name').value.trim(),
+    affected_asset: document.getElementById('cve-asset').value.trim(),
+    cvss_score: Number(document.getElementById('cve-cvss').value),
+    epss_score: Number(document.getElementById('cve-epss').value),
+    is_in_cisa_kev: document.getElementById('cve-kev').checked
+  };
+  const res = await apiFetch('/offensive/exposure-vulnerabilities', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const data = await res.json();
+    closeModal('modal-add-cve');
+    showToast(`${payload.cve_id} cadastrado! Prioridade: ${data.risk_priority.tier} (SLA ${data.risk_priority.sla_days}d)`, 'success');
+    loadOffensiveTab();
+  }
+}
+
+async function submitNewThreatModel(e) {
+  e.preventDefault();
+  const payload = {
+    model_code: document.getElementById('tm-code').value.trim(),
+    title: document.getElementById('tm-title').value.trim(),
+    system_target: document.getElementById('tm-target').value.trim(),
+    mitigation_controls: document.getElementById('tm-mitigations').value.trim(),
+    residual_risk_level: document.getElementById('tm-risk').value
+  };
+  const res = await apiFetch('/offensive/threat-models', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-threat-model');
+    showToast(`Threat Model ${payload.model_code} salvo!`, 'success');
+    loadOffensiveTab();
+  }
+}
+
+async function deleteThreatModel(code) {
+  const res = await apiFetch(`/offensive/threat-models/${encodeURIComponent(code)}`, { method: 'DELETE' });
+  if (res.ok) { showToast(`Modelo ${code} removido.`, 'info'); loadOffensiveTab(); }
+}
+
+async function updateCtemStage(assetCode, stage) {
+  const res = await apiFetch(`/pillars/ctem-assets/${encodeURIComponent(assetCode)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ ctem_stage: stage }),
+  });
+  if (res.ok) { showToast(`Ativo ${assetCode} movido para ${stage}.`, 'success'); loadOffensiveTab(); }
+}
+
+async function submitNewFinding(e) {
+  e.preventDefault();
+  const payload = {
+    finding_code: document.getElementById('fnd-code').value.trim(),
+    severity: document.getElementById('fnd-sev').value,
+    title: document.getElementById('fnd-title').value.trim(),
+    target_asset: document.getElementById('fnd-target').value.trim(),
+    fix_guidance: document.getElementById('fnd-fix').value.trim(),
+    test_type: 'Gray Box Pentest',
+    evidence_data: 'Registrado via Cockpit Panthera onca',
+    risk_impact: 'Avaliação técnica em andamento',
+  };
+  const res = await apiFetch('/offensive/pentest-findings', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-finding');
+    showToast(`Achado ${payload.finding_code} registrado.`, 'success');
+    loadOffensiveTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao registrar achado.', 'error');
+  }
+}
+
+/* ---------- Tab 7: Secure Architecture ---------- */
+async function loadArchitectureTab() {
+  const [ztRes, aiRes, pqcRes, pqcSumRes] = await Promise.all([
+    apiFetch('/architecture/zero-trust-policies'),
+    apiFetch('/architecture/ai-agent-controls'),
+    apiFetch('/architecture/pqc-migration-assets'),
+    apiFetch('/architecture/pqc-posture-summary')
+  ]);
+
+  if (ztRes.ok) {
+    const policies = await ztRes.json();
+    document.getElementById('zt-policies-list').innerHTML = policies.map(p => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1.5">
+        <div class="font-bold text-white">${escapeHtml(p.policy_id)}: ${escapeHtml(p.name)}</div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(p.resource_target)} • Re-check ${escapeHtml(p.continuous_verification_interval_sec)}s</div>
+        <select onchange="updateZtStatus('${escapeHtml(p.policy_id)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-[10px] text-white">
+          <option ${p.enforcement_status === 'Enforced' ? 'selected' : ''}>Enforced</option>
+          <option ${p.enforcement_status === 'Audit Mode' ? 'selected' : ''}>Audit Mode</option>
+          <option ${p.enforcement_status === 'Disabled' ? 'selected' : ''}>Disabled</option>
+        </select>
+      </div>
+    `).join('');
+  }
+
+  if (aiRes.ok) {
+    const agents = await aiRes.json();
+    document.getElementById('ai-agents-list').innerHTML = agents.map(a => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1">
+        <div class="font-bold text-white">${escapeHtml(a.agent_name)}</div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(a.llm_model)}</div>
+        <div class="text-[11px] text-emerald-400">Bloqueios: <b>${escapeHtml(a.total_blocked_prompts)}</b> • Budget: ${escapeHtml(a.max_action_budget)}</div>
+      </div>
+    `).join('');
+    document.getElementById('ai-agent-select').innerHTML = agents.map(a =>
+      `<option value="${escapeHtml(a.agent_id)}">${escapeHtml(a.agent_id)} — ${escapeHtml(a.agent_name)}</option>`
+    ).join('');
+  }
+
+  if (pqcRes.ok) {
+    const assets = await pqcRes.json();
+    document.getElementById('pqc-assets-list').innerHTML = assets.map(a => `
+      <div class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-xs space-y-1.5">
+        <div class="font-bold text-white">${escapeHtml(a.system_name)}</div>
+        <div class="text-[10px] text-gray-400">Atual: ${escapeHtml(a.current_algorithm)}</div>
+        <div class="text-[10px] text-purple-300">Alvo: ${escapeHtml(a.target_pqc_algorithm)}</div>
+        <select onchange="updatePqcStage('${escapeHtml(a.asset_identifier)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-[10px] text-white">
+          <option ${a.migration_stage === 'Discovery' ? 'selected' : ''}>Discovery</option>
+          <option ${a.migration_stage === 'Backlog' ? 'selected' : ''}>Backlog</option>
+          <option ${a.migration_stage === 'Hybrid PQC Tested' ? 'selected' : ''}>Hybrid PQC Tested</option>
+          <option ${a.migration_stage === 'Fully Migrated' ? 'selected' : ''}>Fully Migrated</option>
+        </select>
+      </div>
+    `).join('');
+  }
+
+  if (pqcSumRes.ok) {
+    const s = await pqcSumRes.json();
+    document.getElementById('pqc-readiness-badge').textContent = `${s.pqc_migration_readiness_pct}% Pronto`;
+  }
+}
+
+async function updateZtStatus(policyId, status) {
+  const res = await apiFetch(`/architecture/zero-trust-policies/${encodeURIComponent(policyId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ enforcement_status: status })
+  });
+  if (res.ok) showToast(`${policyId} alterado para ${status}.`, 'success');
+}
+
+async function evaluateZeroTrustAccess() {
+  const hp = document.getElementById('zt-has-passkey').checked;
+  const kd = document.getElementById('zt-known-device').checked;
+  const ts = Number(document.getElementById('zt-trust-score').value);
+  const res = await apiFetch(`/architecture/zero-trust/verify-access?user_has_passkey=${hp}&device_trust_score=${ts}&is_known_device=${kd}`, { method: 'POST' });
+  if (res.ok) {
+    const data = await res.json();
+    const el = document.getElementById('zt-eval-result');
+    el.classList.remove('hidden');
+    el.className = `p-2 rounded-lg text-[11px] ${data.decision === 'ACCESS_GRANTED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`;
+    el.textContent = `${data.decision}: ${data.reason}`;
+  }
+}
+
+async function testAIGuardrail() {
+  const agent_id = document.getElementById('ai-agent-select').value;
+  const test_prompt = document.getElementById('test-prompt-input').value.trim();
+  if (!test_prompt) return;
+  const res = await apiFetch('/architecture/ai-agent/inspect-prompt', {
+    method: 'POST',
+    body: JSON.stringify({ agent_id, test_prompt })
+  });
+  if (res.ok) {
+    const data = await res.json();
+    const el = document.getElementById('ai-test-result');
+    el.classList.remove('hidden');
+    if (data.is_safe) {
+      el.className = 'p-2.5 rounded-lg text-[11px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      el.textContent = `PERMITIDO (${Math.round(data.confidence * 100)}% conf): ${data.details}`;
+    } else {
+      el.className = 'p-2.5 rounded-lg text-[11px] bg-red-500/20 text-red-300 border border-red-500/30';
+      el.textContent = `BLOQUEADO [Risco ${data.risk_score}%]: ${data.threat_category} — ${(data.matched_rules || []).join(', ')}`;
+      loadArchitectureTab();
+    }
+  }
+}
+
+async function updatePqcStage(assetId, stage) {
+  const res = await apiFetch(`/architecture/pqc-migration-assets/${encodeURIComponent(assetId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ migration_stage: stage })
+  });
+  if (res.ok) { showToast(`${assetId} → ${stage}`, 'success'); loadArchitectureTab(); }
+}
+
+/* ---------- Tab 8: Connectors ---------- */
+async function loadConnectors() {
+  try {
+    const res = await apiFetch('/connectors/');
+    if (!res.ok) return;
+    state.connectors = await res.json();
+    document.getElementById('header-connectors-badge').textContent = `${state.connectors.length} ${t('connectorsActiveSuffix')}`;
+    renderFilteredConnectors();
+    if (state.activeTab === 'connectors') loadDiscoveryCatalog();
+  } catch {}
+}
+
+/* ---------- Universal Hyperscaler & Infrastructure Discovery ---------- */
+state.discoveryProfiles = [];
+state.selectedDiscProvider = 'aws';
+
+async function loadDiscoveryCatalog() {
+  const grid = document.getElementById('disc-providers-grid');
+  if (!grid) return;
+  if (!state.discoveryProfiles.length) {
+    const res = await apiFetch('/discovery/catalog');
+    if (!res.ok) return;
+    const d = await res.json();
+    state.discoveryProfiles = d.profiles || [];
+    const badge = document.getElementById('disc-profiles-badge');
+    if (badge) badge.textContent = `${state.discoveryProfiles.length} perfis`;
+    const first = state.discoveryProfiles[0];
+    if (first && !document.getElementById('disc-endpoint').value) {
+      document.getElementById('disc-endpoint').value = first.default_endpoint;
+      document.getElementById('disc-region').value = (first.region_hint || 'default').split(' / ')[0];
+    }
+  }
+  renderDiscoveryProviders();
+}
+
+function renderDiscoveryProviders() {
+  const grid = document.getElementById('disc-providers-grid');
+  if (!grid) return;
+  grid.innerHTML = state.discoveryProfiles.map(p => {
+    const active = state.selectedDiscProvider === p.key;
+    const shortName = p.name.replace(/ \(.*\)/, '').slice(0, 18);
+    return `
+      <button type="button" onclick="selectDiscoveryProvider('${escapeJsAttr(p.key)}')"
+        class="conn-tpl-card ${active ? 'is-selected' : ''} !p-2">
+        <div class="font-bold text-white text-[11px] truncate">${escapeHtml(shortName)}</div>
+        <div class="text-[9px] ${p.group === 'Hyperscaler' ? 'text-cyan-400' : 'text-amber-400'} truncate">${escapeHtml(p.group)}</div>
+      </button>
+    `;
+  }).join('');
+}
+
+function selectDiscoveryProvider(key) {
+  const p = state.discoveryProfiles.find(x => x.key === key);
+  if (!p) return;
+  state.selectedDiscProvider = key;
+  document.getElementById('disc-provider').value = key;
+  document.getElementById('disc-endpoint').value = p.default_endpoint;
+  document.getElementById('disc-region').value = (p.region_hint || 'default').split(' / ')[0];
+  renderDiscoveryProviders();
+}
+
+async function submitInfraDiscovery(e) {
+  e.preventDefault();
+  const providerKey = document.getElementById('disc-provider').value || state.selectedDiscProvider || 'aws';
+  const p = state.discoveryProfiles.find(x => x.key === providerKey);
+  const payload = {
+    provider_key: providerKey,
+    endpoint_url: document.getElementById('disc-endpoint').value.trim(),
+    region_or_scope: document.getElementById('disc-region').value.trim() || 'default',
+    environment: document.getElementById('disc-env').value,
+    component_scope: document.getElementById('disc-scope').value,
+    auth_method: p?.default_auth || 'IAM Role / OIDC',
+  };
+  showToast(`Conectando em ${p?.name || providerKey} e executando descoberta...`, 'info');
+  const res = await apiFetch('/discovery/run', { method: 'POST', body: JSON.stringify(payload) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return showToast(err.detail || 'Erro na descoberta inicial.', 'error');
+  }
+  const d = await res.json();
+  document.getElementById('disc-result-panel').classList.remove('hidden');
+  renderKpiActionStrip('disc-kpi-row', [
+    { label: 'Componentes Descobertos', value: d.discovered_count, color: 'cyan', sub: `${d.provider_name}` },
+    { label: 'Ativos CTEM Criados', value: d.ctem_assets_created, color: 'amber', sub: `Estágio: Discovery` },
+    { label: 'Identidades CIEM', value: d.identities_created, color: 'emerald', sub: 'Identity Fabric' },
+    { label: 'Ativos PQC / OCSF', value: d.ocsf_events_ingested, formatLocale: true, color: 'purple', sub: `+${d.pqc_assets_created} ativos PQC` },
+  ]);
+  document.getElementById('disc-items-tbody').innerHTML = (d.items || []).map(it => `
+    <tr class="hover:bg-gray-900/50">
+      <td class="p-2 font-mono text-amber-400 font-bold">${escapeHtml(it.asset_code)}</td>
+      <td class="p-2 font-semibold text-white">${escapeHtml(it.component)} — ${escapeHtml(it.label)}</td>
+      <td class="p-2 text-gray-300">${escapeHtml(it.asset_type)}</td>
+      <td class="p-2 font-bold ${it.risk_score >= 75 ? 'text-red-400' : 'text-amber-300'}">${escapeHtml(it.risk_score)}</td>
+      <td class="p-2 text-gray-300">${escapeHtml(it.finding)}</td>
+    </tr>
+  `).join('');
+  showToast(`Descoberta concluída: ${d.discovered_count} componentes em ${d.provider_name} conectados à malha CSMA!`, 'success');
+  await loadConnectors();
+}
+
+function renderFilteredConnectors() {
+  const q = (document.getElementById('conn-filter-search')?.value || '').toLowerCase();
+  const pillar = document.getElementById('conn-filter-pillar')?.value || '';
+  const type = document.getElementById('conn-filter-type')?.value || '';
+
+  const filtered = state.connectors.filter(c => {
+    const matchQ = !q || c.name.toLowerCase().includes(q) || (c.category || '').toLowerCase().includes(q) || c.connector_key.toLowerCase().includes(q);
+    const matchP = !pillar || (c.pillar || '').includes(pillar);
+    const matchT = !type || (c.tool_type || '').includes(type);
+    return matchQ && matchP && matchT;
+  });
+
+  document.getElementById('connectors-grid').innerHTML = filtered.map(c => `
+    <div class="glass-card rounded-2xl p-4 flex flex-col justify-between space-y-3 border border-gray-800 hover:border-amber-500/40 transition">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <div class="text-sm font-bold text-white">${escapeHtml(c.name)}</div>
+          <div class="text-[10px] text-amber-400 font-semibold">${escapeHtml(c.pillar)} • ${escapeHtml(c.tool_type)}</div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400">${escapeHtml(c.status)}</span>
+      </div>
+      <div class="text-[11px] text-gray-400 space-y-1 bg-gray-950/70 p-2.5 rounded-lg border border-gray-800">
+        <div class="truncate">URL: <span class="font-mono text-gray-300 text-[10px]">${escapeHtml(c.endpoint_url)}</span></div>
+        <div>Protocolo: <span class="text-amber-300">${escapeHtml(c.protocol)}</span></div>
+        <div class="flex justify-between">
+          <span>Latência: <b class="text-emerald-400">${escapeHtml(c.latency_ms)}ms</b></span>
+          <span>Eventos: <b class="text-white">${Number(c.records_synced_count || 0).toLocaleString()}</b></span>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+        <button onclick="testConnectorLive('${escapeHtml(c.connector_key)}')" class="py-1.5 bg-gray-800 hover:bg-gray-700 text-amber-400 rounded-lg font-semibold">Ping</button>
+        <button onclick="syncConnectorLive('${escapeHtml(c.connector_key)}')" class="py-1.5 bg-amber-500 hover:bg-amber-400 text-black rounded-lg font-bold">Sync</button>
+        <button onclick="deleteConnector(${c.id})" class="py-1.5 bg-gray-800 hover:bg-red-700 text-gray-300 rounded-lg font-semibold">Remover</button>
+      </div>
+    </div>
+  `).join('');
+  lucide.createIcons();
+}
+
+/* ---------- Guided 3-Step Connector Onboarding Wizard ---------- */
+state.connectorWizardStep = 1;
+state.connectorTemplates = [];
+state.selectedConnectorTpl = null;
+state.ocsfTargetFields = ['time', 'severity_id', 'actor.user.name', 'src_endpoint.ip', 'resources.name', 'class_name'];
+state.connectorFieldMapping = {
+  'time': 'timestamp',
+  'severity_id': 'severity',
+  'actor.user.name': 'user',
+  'src_endpoint.ip': 'source_ip',
+  'resources.name': 'asset',
+  'class_name': 'event_type',
+};
+
+async function initConnectorWizard() {
+  setConnectorWizardStep(1);
+  if (!state.connectorTemplates.length) {
+    const res = await apiFetch('/connectors/templates');
+    if (res.ok) {
+      const d = await res.json();
+      state.connectorTemplates = d.templates || [];
+      if (d.ocsf_fields?.length) state.ocsfTargetFields = d.ocsf_fields;
+    }
+  }
+  renderConnectorTemplates();
+  renderConnectorMappingFields();
+  updateConnectorMappingPreview();
+  const statusEl = document.getElementById('cw-url-status');
+  if (statusEl) statusEl.classList.add('hidden');
+}
+
+function setConnectorWizardStep(step) {
+  state.connectorWizardStep = step;
+  [1, 2, 3].forEach(n => {
+    const pane = document.getElementById(`cw-step-${n}`);
+    const pill = document.getElementById(`cw-pill-${n}`);
+    if (pane) pane.classList.toggle('hidden', n !== step);
+    if (pill) {
+      pill.classList.remove('is-active', 'is-done');
+      if (n === step) pill.classList.add('is-active');
+      else if (n < step) pill.classList.add('is-done');
+    }
+  });
+  document.getElementById('cw-btn-prev')?.classList.toggle('hidden', step === 1);
+  document.getElementById('cw-btn-next')?.classList.toggle('hidden', step === 3);
+  document.getElementById('cw-btn-submit')?.classList.toggle('hidden', step !== 3);
+  if (step === 3) {
+    renderConnectorMappingFields();
+    updateConnectorMappingPreview();
+  }
+}
+
+function renderConnectorTemplates() {
+  const grid = document.getElementById('cw-templates-grid');
+  if (!grid) return;
+  const q = (document.getElementById('cw-tpl-search')?.value || '').toLowerCase().trim();
+  const list = state.connectorTemplates.filter(tpl =>
+    !q || tpl.name.toLowerCase().includes(q) || tpl.category.toLowerCase().includes(q) || tpl.pillar.toLowerCase().includes(q)
+  );
+  grid.innerHTML = list.map(tpl => `
+    <button type="button" onclick="selectConnectorTemplate('${escapeJsAttr(tpl.key)}')"
+      class="conn-tpl-card ${state.selectedConnectorTpl === tpl.key ? 'is-selected' : ''}">
+      <div class="font-bold text-white text-xs">${escapeHtml(tpl.name)}</div>
+      <div class="text-[10px] text-amber-400 mt-0.5">${escapeHtml(tpl.category)}</div>
+      <div class="text-[9.5px] text-gray-400 mt-1">${escapeHtml(tpl.pillar)} • ${escapeHtml(tpl.protocol)}</div>
+    </button>
+  `).join('');
+}
+
+function selectConnectorTemplate(key) {
+  const tpl = state.connectorTemplates.find(x => x.key === key);
+  if (!tpl) return;
+  state.selectedConnectorTpl = key;
+  document.getElementById('conn-name').value = tpl.name;
+  document.getElementById('conn-category').value = tpl.category;
+  document.getElementById('conn-pillar').value = tpl.pillar;
+  document.getElementById('conn-tool-type').value = tpl.tool_type;
+  document.getElementById('conn-url').value = tpl.endpoint_url;
+  document.getElementById('conn-protocol').value = tpl.protocol;
+  document.getElementById('conn-auth').value = tpl.auth_type;
+  state.connectorFieldMapping = { ...(tpl.mapping || {}) };
+  renderConnectorTemplates();
+  renderConnectorMappingFields();
+  updateConnectorMappingPreview();
+  setConnectorWizardStep(2);
+  showToast(`Template ${tpl.name} aplicado! Ajuste a URL ou avance para o mapeamento.`, 'info');
+}
+
+function validateConnectorEndpointPreview() {
+  const raw = (document.getElementById('conn-url')?.value || '').trim();
+  const el = document.getElementById('cw-url-status');
+  if (!el) return;
+  el.classList.remove('hidden');
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('protocol');
+    const isHttps = u.protocol === 'https:';
+    el.className = `mt-1 text-[11px] ${isHttps ? 'text-emerald-400' : 'text-amber-300'}`;
+    el.textContent = isHttps
+      ? `✅ URL HTTPS válida (${u.host}) — pronta para handshake TLS.`
+      : `⚠️ URL HTTP válida (${u.host}) — recomendamos HTTPS em produção.`;
+  } catch {
+    el.className = 'mt-1 text-[11px] text-red-400';
+    el.textContent = '❌ URL inválida. Informe um endereço completo com https:// ou http://.';
+  }
+}
+
+function renderConnectorMappingFields() {
+  const box = document.getElementById('cw-mapping-fields');
+  if (!box) return;
+  box.innerHTML = state.ocsfTargetFields.map(field => {
+    const val = state.connectorFieldMapping[field] || '';
+    return `
+      <div class="flex items-center gap-2">
+        <span class="w-36 font-mono text-[10px] text-cyan-300 truncate" title="${escapeHtml(field)}">${escapeHtml(field)}</span>
+        <span class="text-gray-500">←</span>
+        <input type="text" value="${escapeHtml(val)}"
+          oninput="state.connectorFieldMapping['${escapeJsAttr(field)}'] = this.value.trim(); updateConnectorMappingPreview();"
+          placeholder="campo_origem"
+          class="flex-1 bg-gray-950 border border-gray-700 rounded-lg px-2 py-1 text-[11px] text-white font-mono" />
+      </div>
+    `;
+  }).join('');
+}
+
+function updateConnectorMappingPreview() {
+  const pre = document.getElementById('cw-mapping-preview');
+  if (!pre) return;
+  const name = document.getElementById('conn-name')?.value.trim() || 'Custom Connector';
+  const m = state.connectorFieldMapping;
+  const sample = {
+    schema: 'OCSF v1.2',
+    raw_source_tool: name,
+    category_name: document.getElementById('conn-pillar')?.value || 'Defensive Security',
+    class_name: `<from ${m['class_name'] || 'event_type'}>`,
+    severity_id: `<from ${m['severity_id'] || 'severity'}>`,
+    time: `<from ${m['time'] || 'timestamp'}>`,
+    actor: { user: { name: `<from ${m['actor.user.name'] || 'user'}>` } },
+    src_endpoint: { ip: `<from ${m['src_endpoint.ip'] || 'source_ip'}>` },
+    resources: [{ name: `<from ${m['resources.name'] || 'asset'}>` }],
+  };
+  pre.textContent = JSON.stringify(sample, null, 2);
+}
+
+async function submitNewConnector(e) {
+  e.preventDefault();
+  const name = document.getElementById('conn-name').value.trim();
+  if (!name) {
+    setConnectorWizardStep(2);
+    return showToast('Informe o nome da integração.', 'error');
+  }
+  const suffix = Math.random().toString(36).slice(2, 5);
+  const baseKey = name.toLowerCase().replace(/[^a-z0-9]/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'connector';
+  const exists = state.connectors.some(c => c.connector_key === baseKey);
+  const payload = {
+    connector_key: exists ? `${baseKey}_${suffix}` : baseKey,
+    name,
+    pillar: document.getElementById('conn-pillar').value,
+    category: document.getElementById('conn-category')?.value.trim() || document.getElementById('conn-pillar').value,
+    tool_type: document.getElementById('conn-tool-type').value,
+    endpoint_url: document.getElementById('conn-url').value.trim(),
+    protocol: document.getElementById('conn-protocol').value,
+    auth_type: document.getElementById('conn-auth').value,
+    sync_frequency_minutes: Number(document.getElementById('conn-sync-freq')?.value || 15),
+    api_key: document.getElementById('conn-secret').value || null,
+    field_mapping: { ...state.connectorFieldMapping },
+  };
+  const res = await apiFetch('/connectors/', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-connector');
+    document.getElementById('add-connector-form').reset();
+    state.selectedConnectorTpl = null;
+    showToast(`Conector [${name}] integrado com mapeamento OCSF v1.2!`, 'success');
+    await loadConnectors();
+    if (state.activeTab === 'mesh') await refreshMeshTopology();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao adicionar conector', 'error');
+  }
+}
+
+/* ---------- Per-Tab Role Action KPI Strips (Live Data + Direct Agent Triggers) ---------- */
+async function triggerAgentFromStrip(agentCode) {
+  showToast(`Acionando agente ${agentCode}...`, 'info');
+  const res = await apiFetch(`/agents/${encodeURIComponent(agentCode)}/run`, { method: 'POST' });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.summary, d.outcome === 'attention' ? 'info' : 'success');
+    loadTabActionKpis(state.activeTab);
+    if (state.activeTab === 'blue') loadDefensiveTab();
+    if (state.activeTab === 'red') loadOffensiveTab();
+    if (state.activeTab === 'grc') loadGRCTab();
+    if (state.activeTab === 'csma') loadCSMATab();
+    if (state.activeTab === 'arch') loadArchitectureTab();
+    if (state.activeTab === 'sase') loadSaseAndDevSecOpsTab();
+    if (state.activeTab === 'itsm') loadItsmAndDispatchTab();
+    if (state.activeTab === 'iam') loadIamTab();
+  } else {
+    const err = await res.json().catch(() => ({}));
+    showToast(err.detail || 'Falha ao acionar agente.', 'error');
+  }
+}
+
+async function loadTabActionKpis(tabId) {
+  try {
+    if (tabId === 'csma') {
+      const [idnR, itdrR, polR] = await Promise.all([apiFetch('/csma/identity-fabric'), apiFetch('/pillars/itdr'), apiFetch('/csma/policy-as-code')]);
+      const idns = idnR.ok ? await idnR.json() : [];
+      const itdr = itdrR.ok ? await itdrR.json() : [];
+      const pols = polR.ok ? await polR.json() : [];
+      const excessive = idns.filter(n => n.excessive_privilege_flag).length;
+      const openItdr = itdr.filter(e => e.response_status === 'Detected').length;
+      const drift = pols.filter(p => p.drift_detected).length;
+      renderKpiActionStrip('kpi-strip-csma', [
+        { label: 'Identidades CIEM', value: idns.length, color: 'emerald', sub: `${excessive} privilégio excessivo`, alert: excessive > 0 ? 'warning' : null, actionLabel: 'Acionar Agente ITDR', onClick: "triggerAgentFromStrip('AGT-ITDR-01')" },
+        { label: 'ITDR Pendentes', value: openItdr, color: openItdr > 0 ? 'red' : 'emerald', sub: 'Aguardando contenção', alert: openItdr > 0 ? 'danger' : null, actionLabel: 'Acionar Agente ITDR', onClick: "triggerAgentFromStrip('AGT-ITDR-01')" },
+        { label: 'Políticas OPA/Rego', value: pols.length, color: 'purple', sub: `${pols.filter(p => p.enforcement_mode === 'Enforced').length} enforced`, actionLabel: 'Exportar CSV', onClick: "exportReport('csma_policies','csv')" },
+        { label: 'Drift Detectado', value: drift, color: drift > 0 ? 'amber' : 'emerald', sub: 'Consistência de política', alert: drift > 0 ? 'warning' : null, actionLabel: 'Acionar Agente SASE', onClick: "triggerAgentFromStrip('AGT-SASE-01')" },
+      ]);
+    } else if (tabId === 'grc') {
+      const [cR, rR] = await Promise.all([apiFetch('/grc/controls'), apiFetch('/grc/risks')]);
+      const ctrls = cR.ok ? await cR.json() : [];
+      const risks = rR.ok ? await rR.json() : [];
+      const below = ctrls.filter(c => c.compliance_score < 85).length;
+      const avg = ctrls.length ? ctrls.reduce((a, c) => a + Number(c.compliance_score || 0), 0) / ctrls.length : 0;
+      const crit = risks.filter(r => r.risk_tier === 'Critical' && r.status !== 'Closed').length;
+      renderKpiActionStrip('kpi-strip-grc', [
+        { label: 'Score Médio GRC', value: avg, decimals: 1, suffix: '%', color: avg >= 85 ? 'emerald' : 'amber', sub: `${ctrls.length} controles mapeados`, actionLabel: 'HTML / PDF', onClick: "exportReport('grc_controls','html')" },
+        { label: 'Controles < 85%', value: below, color: below > 0 ? 'amber' : 'emerald', sub: 'Desvios de compliance', alert: below > 0 ? 'warning' : null, actionLabel: 'Acionar Agente GRC', onClick: "triggerAgentFromStrip('AGT-GRC-01')" },
+        { label: 'Riscos Críticos', value: crit, color: crit > 0 ? 'red' : 'emerald', sub: 'Residual >= 16/25', alert: crit > 0 ? 'danger' : null, actionLabel: 'Gerar Tickets Automáticos', onClick: 'autoGenerateItsmTickets()' },
+        { label: 'Risk Register', value: risks.length, color: 'blue', sub: `${risks.filter(r => r.status !== 'Closed').length} em aberto`, actionLabel: '+ Novo Risco', onClick: "openModal('modal-add-risk')" },
+      ]);
+    } else if (tabId === 'blue') {
+      const [incR, devR, iocR, rulR] = await Promise.all([apiFetch('/defensive/incidents'), apiFetch('/defensive/devices'), apiFetch('/defensive/threat-intel'), apiFetch('/defensive/detection-rules')]);
+      const incs = incR.ok ? await incR.json() : [];
+      const devs = devR.ok ? await devR.json() : [];
+      const iocs = iocR.ok ? await iocR.json() : [];
+      const rules = rulR.ok ? await rulR.json() : [];
+      const triage = incs.filter(i => i.status === 'Triage').length;
+      const badDev = devs.filter(d => !d.is_compliant && d.conditional_access_status !== 'Blocked').length;
+      const unblocked = iocs.filter(i => !i.is_blocked).length;
+      renderKpiActionStrip('kpi-strip-blue', [
+        { label: 'Incidentes em Triagem', value: triage, color: triage > 0 ? 'red' : 'emerald', sub: `${incs.length} incidentes totais`, alert: triage > 0 ? 'danger' : null, actionLabel: 'Acionar Agente Blue', onClick: "triggerAgentFromStrip('AGT-BLUE-01')" },
+        { label: 'Endpoints em Risco', value: badDev, color: badDev > 0 ? 'amber' : 'emerald', sub: 'Acesso ativo não conforme', alert: badDev > 0 ? 'warning' : null, actionLabel: 'Acionar Agente SASE', onClick: "triggerAgentFromStrip('AGT-SASE-01')" },
+        { label: 'IoCs Não Bloqueados', value: unblocked, color: unblocked > 0 ? 'amber' : 'emerald', sub: `${iocs.length} indicadores`, alert: unblocked > 0 ? 'warning' : null, actionLabel: 'Acionar Agente Blue', onClick: "triggerAgentFromStrip('AGT-BLUE-01')" },
+        { label: 'Regras Sigma/XDR', value: rules.length, color: 'blue', sub: 'Mapeadas ao MITRE', actionLabel: 'Exportar CSV', onClick: "exportReport('detection_rules','csv')" },
+      ]);
+    } else if (tabId === 'red') {
+      const [vR, fR, cR, tR] = await Promise.all([apiFetch('/offensive/exposure-vulnerabilities'), apiFetch('/offensive/pentest-findings'), apiFetch('/pillars/ctem-assets'), apiFetch('/offensive/threat-models')]);
+      const vulns = vR.ok ? await vR.json() : [];
+      const finds = fR.ok ? await fR.json() : [];
+      const ctem = cR.ok ? await cR.json() : [];
+      const tms = tR.ok ? await tR.json() : [];
+      const kevOpen = vulns.filter(v => v.is_in_cisa_kev && v.fix_verification_status !== 'Fix Verified').length;
+      const retest = finds.filter(f => f.retesting_status === 'Pending Retest').length;
+      renderKpiActionStrip('kpi-strip-red', [
+        { label: 'CISA KEV Abertas', value: kevOpen, color: kevOpen > 0 ? 'red' : 'emerald', sub: 'Exploração ativa', alert: kevOpen > 0 ? 'danger' : null, actionLabel: 'Acionar Agente Red', onClick: "triggerAgentFromStrip('AGT-RED-01')" },
+        { label: 'Pentest Reteste', value: retest, color: retest > 0 ? 'amber' : 'emerald', sub: `${finds.length} achados`, alert: retest > 0 ? 'warning' : null, actionLabel: 'Gerar Tickets Automáticos', onClick: 'autoGenerateItsmTickets()' },
+        { label: 'Ativos CTEM', value: ctem.length, color: 'purple', sub: `${ctem.filter(a => a.risk_score >= 70).length} alto risco`, actionLabel: 'Acionar Agente Red', onClick: "triggerAgentFromStrip('AGT-RED-01')" },
+        { label: 'Modelos STRIDE', value: tms.length, color: 'cyan', sub: 'Ameaças arquiteturais', actionLabel: '+ STRIDE', onClick: "openModal('modal-add-threat-model')" },
+      ]);
+    } else if (tabId === 'arch') {
+      const [ztR, aiR, pqR] = await Promise.all([apiFetch('/architecture/zero-trust-policies'), apiFetch('/architecture/ai-agent-controls'), apiFetch('/architecture/pqc-migration-assets')]);
+      const zt = ztR.ok ? await ztR.json() : [];
+      const ai = aiR.ok ? await aiR.json() : [];
+      const pqc = pqR.ok ? await pqR.json() : [];
+      const ztPending = zt.filter(p => p.enforcement_status !== 'Enforced').length;
+      const weakAi = ai.filter(a => !a.guardrails_enforced || !a.prompt_injection_shield).length;
+      const blocked = ai.reduce((acc, a) => acc + (a.total_blocked_prompts || 0), 0);
+      const disc = pqc.filter(p => p.migration_stage === 'Discovery').length;
+      renderKpiActionStrip('kpi-strip-arch', [
+        { label: 'ZT Não Enforced', value: ztPending, color: ztPending > 0 ? 'amber' : 'emerald', sub: `${zt.length} políticas`, alert: ztPending > 0 ? 'warning' : null, actionLabel: 'Acionar Agente SASE', onClick: "triggerAgentFromStrip('AGT-SASE-01')" },
+        { label: 'Guardrails IA Alerta', value: weakAi, color: weakAi > 0 ? 'red' : 'emerald', sub: `${ai.length} agentes LLM`, alert: weakAi > 0 ? 'danger' : null, actionLabel: 'Acionar Agente IA/PQC', onClick: "triggerAgentFromStrip('AGT-ARCH-01')" },
+        { label: 'Prompts Bloqueados', value: blocked, formatLocale: true, color: 'cyan', sub: 'Escudo Anti-Injection', actionLabel: 'Exportar CSV', onClick: "exportReport('ai_agents','csv')" },
+        { label: 'PQC em Discovery', value: disc, color: disc > 0 ? 'purple' : 'emerald', sub: 'NIST FIPS 203/204', alert: disc > 0 ? 'warning' : null, actionLabel: 'Acionar Agente IA/PQC', onClick: "triggerAgentFromStrip('AGT-ARCH-01')" },
+      ]);
+    } else if (tabId === 'sase') {
+      const [sR, dR] = await Promise.all([apiFetch('/pillars/sase'), apiFetch('/pillars/devsecops')]);
+      const sase = sR.ok ? await sR.json() : [];
+      const dso = dR.ok ? await dR.json() : [];
+      const shadow = sase.reduce((a, p) => a + (p.shadow_it_apps_detected || 0), 0);
+      const highLat = sase.filter(p => p.avg_latency_ms > 40).length;
+      const blocked = dso.filter(r => r.gate_status === 'Blocked').length;
+      renderKpiActionStrip('kpi-strip-sase', [
+        { label: 'Apps Shadow IT', value: shadow, color: shadow > 0 ? 'amber' : 'emerald', sub: 'Detectados via CASB', alert: shadow >= 5 ? 'warning' : null, actionLabel: 'Acionar Agente SASE', onClick: "triggerAgentFromStrip('AGT-SASE-01')" },
+        { label: 'PoPs Latência > 40ms', value: highLat, color: highLat > 0 ? 'red' : 'emerald', sub: `${sase.length} políticas SASE`, alert: highLat > 0 ? 'danger' : null, actionLabel: 'Gerar Tickets Automáticos', onClick: 'autoGenerateItsmTickets()' },
+        { label: 'Gates CI/CD Bloqueados', value: blocked, color: blocked > 0 ? 'red' : 'emerald', sub: `${dso.length} pipelines`, alert: blocked > 0 ? 'danger' : null, actionLabel: 'Acionar Agente DSO', onClick: "triggerAgentFromStrip('AGT-DSO-01')" },
+        { label: 'Remediação de Código', value: blocked, color: 'cyan', sub: 'Patch unified-diff', actionLabel: 'Abrir Auto-Fix', onClick: "switchTab('agents')" },
+      ]);
+    } else if (tabId === 'itsm') {
+      const [tR, iR, hR] = await Promise.all([apiFetch('/itsm/tickets'), apiFetch('/itsm/integrations'), apiFetch('/dispatch/history')]);
+      const tkts = tR.ok ? await tR.json() : [];
+      const ints = iR.ok ? await iR.json() : [];
+      const hist = hR.ok ? await hR.json() : [];
+      const openT = tkts.filter(t => !['Resolved', 'Closed'].includes(t.status)).length;
+      const critT = tkts.filter(t => t.priority === 'Critical' && !['Resolved', 'Closed'].includes(t.status)).length;
+      renderKpiActionStrip('kpi-strip-itsm', [
+        { label: 'Tickets Abertos', value: openT, color: openT > 0 ? 'amber' : 'emerald', sub: `${tkts.length} sincronizados`, alert: openT > 0 ? 'warning' : null, actionLabel: 'Acionar Triagem N1', onClick: "triggerAgentFromStrip('AGT-ITSM-SD-01')" },
+        { label: 'Críticos em Aberto', value: critT, color: critT > 0 ? 'red' : 'emerald', sub: 'SLA <= 4h', alert: critT > 0 ? 'danger' : null, actionLabel: 'Acionar SLA Guardian', onClick: "triggerAgentFromStrip('AGT-ITSM-SLA-06')" },
+        { label: 'Provedores ITSM', value: ints.length, color: 'pink', sub: 'ServiceNow / Jira / GLPI', actionLabel: 'Gerar Tickets Automáticos', onClick: 'autoGenerateItsmTickets()' },
+        { label: 'Disparos a Pares', value: hist.length, color: 'cyan', sub: 'Email / Teams / Slack', actionLabel: 'CSV Disparos', onClick: "exportReport('dispatch_history','csv')" },
+      ]);
+    } else if (tabId === 'iam') {
+      const [uR, sR] = await Promise.all([apiFetch('/admin/users'), apiFetch('/admin/sod-matrix')]);
+      const users = uR.ok ? await uR.json() : [];
+      const sod = sR.ok ? await sR.json() : {};
+      const noMfa = users.filter(u => u.is_active && !u.mfa_enabled).length;
+      const conflicts = sod.total_role_conflicts || 0;
+      renderKpiActionStrip('kpi-strip-iam', [
+        { label: 'Usuários Ativos', value: users.filter(u => u.is_active).length, color: 'indigo', sub: `${users.length} totais`, actionLabel: 'Exportar CSV', onClick: "exportReport('iam_users','csv')" },
+        { label: 'Ativos sem MFA', value: noMfa, color: noMfa > 0 ? 'amber' : 'emerald', sub: 'Conformidade Passkey', alert: noMfa > 0 ? 'warning' : null, actionLabel: 'Acionar Agente IAM', onClick: "triggerAgentFromStrip('AGT-ITSM-IAM-02')" },
+        { label: 'Conflitos SoD', value: conflicts, color: conflicts > 0 ? 'red' : 'emerald', sub: 'Segregação de Funções', alert: conflicts > 0 ? 'danger' : null, actionLabel: 'HTML/PDF SoD', onClick: "exportReport('sod_matrix','html')" },
+        { label: 'Verificação Contínua', value: 8, color: 'cyan', sub: 'Papéis RBAC', actionLabel: 'Acionar Agente GRC', onClick: "triggerAgentFromStrip('AGT-RES-01')" },
+      ]);
+    } else if (tabId === 'audit') {
+      const [lR, vR] = await Promise.all([apiFetch('/audit/stats'), apiFetch('/audit/verify-integrity')]);
+      const st = lR.ok ? await lR.json() : {};
+      const ver = vR.ok ? await vR.json() : { valid: true };
+      renderKpiActionStrip('kpi-strip-audit', [
+        { label: 'Eventos Auditados', value: st.total_events || 0, formatLocale: true, color: 'cyan', sub: 'Trilha SHA-256 imutável', actionLabel: 'Exportar CSV', onClick: "exportAuditCsv('csv')" },
+        { label: 'Tipos de Recurso', value: Object.keys(st.by_resource_type || {}).length, color: 'blue', sub: 'Cobertura transversal', actionLabel: 'JSON', onClick: "exportAuditCsv('json')" },
+        { label: 'Integridade da Cadeia', value: ver.valid ? 100 : 0, suffix: '%', color: ver.valid ? 'emerald' : 'red', sub: ver.valid ? 'Anti-adulteração OK' : 'Falha detectada!', alert: ver.valid ? null : 'danger', actionLabel: 'Verificar SHA-256', onClick: 'verifyAuditIntegrity()' },
+        { label: 'Auditoria Autônoma', value: 1, color: 'amber', sub: 'Agente independente SoD', actionLabel: 'Acionar Agente GRC', onClick: "triggerAgentFromStrip('AGT-RES-01')" },
+      ]);
+    }
+  } catch (err) {
+    console.warn('KPI strip load skipped:', tabId, err);
+  }
+}
+
+async function testConnectorLive(key) {
+  const res = await apiFetch(`/connectors/${encodeURIComponent(key)}/test-connection`, { method: 'POST' });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`[PING] ${d.name}: ${d.latency_ms}ms | ${d.tls_version}`, 'success');
+    loadConnectors();
+  }
+}
+
+async function syncConnectorLive(key) {
+  const res = await apiFetch(`/connectors/${encodeURIComponent(key)}/sync`, { method: 'POST' });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.message, 'success');
+    loadConnectors();
+  }
+}
+
+async function deleteConnector(id) {
+  const res = await apiFetch(`/connectors/${id}`, { method: 'DELETE' });
+  if (res.ok) { showToast('Conector removido.', 'info'); loadConnectors(); }
+}
+
+async function triggerGlobalSync() {
+  showToast('Sincronizando toda a malha CSMA...', 'info');
+  const res = await apiFetch('/connectors/sync-all', { method: 'POST' });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.message, 'success');
+    if (state.activeTab === 'cockpit') loadDashboardSummary();
+  if (state.activeTab === 'orgs') loadOrgsTab();
+  if (state.activeTab === 'spatial') loadSpatialTab();
+    if (state.activeTab === 'connectors') loadConnectors();
+  }
+}
+
+/* ---------- Tab: ITSM & Stakeholder Dispatch ---------- */
+async function loadItsmAndDispatchTab() {
+  const [intRes, tktRes, chRes, tplRes, histRes] = await Promise.all([
+    apiFetch('/itsm/integrations'),
+    apiFetch('/itsm/tickets'),
+    apiFetch('/dispatch/channels'),
+    apiFetch('/dispatch/templates'),
+    apiFetch('/dispatch/history'),
+  ]);
+  if (intRes.ok) {
+    const ints = await intRes.json();
+    document.getElementById('itsm-integrations-grid').innerHTML = ints.map(i => `
+      <div class="glass-card rounded-2xl p-4 border border-gray-800 space-y-2 text-xs">
+        <div class="flex justify-between items-center">
+          <span class="px-2 py-0.5 rounded bg-pink-500/20 text-pink-300 font-bold text-[10px]">${escapeHtml(i.provider)}</span>
+          <span class="text-emerald-400 font-bold text-[10px]">${escapeHtml(i.status)}</span>
+        </div>
+        <div class="font-bold text-white">${escapeHtml(i.name)}</div>
+        <div class="text-[10px] text-gray-400 font-mono truncate">${escapeHtml(i.instance_url)} (${escapeHtml(i.project_or_queue)})</div>
+        <div class="flex justify-between items-center pt-1 border-t border-gray-800">
+          <span class="text-gray-300">${escapeHtml(i.tickets_synced_count)} tickets</span>
+          <button onclick="testItsmIntegration('${escapeHtml(i.integration_key)}')" class="px-2 py-1 bg-gray-800 hover:bg-gray-700 text-amber-400 rounded text-[10px] font-bold">Testar Sync</button>
+        </div>
+      </div>
+    `).join('');
+    const sel = document.getElementById('tkt-integ');
+    if (sel) sel.innerHTML = ints.map(i => `<option value="${escapeHtml(i.integration_key)}">${escapeHtml(i.provider)} — ${escapeHtml(i.project_or_queue)}</option>`).join('');
+  }
+  if (tktRes.ok) {
+    const tkts = await tktRes.json();
+    document.getElementById('itsm-tickets-tbody').innerHTML = tkts.map(tk => `
+      <tr class="hover:bg-gray-900/50">
+        <td class="p-2.5"><div class="font-mono font-bold text-pink-300">${escapeHtml(tk.ticket_key)}</div><div class="text-[10px] text-gray-400">${escapeHtml(tk.external_id || '')}</div></td>
+        <td class="p-2.5 text-gray-300">${escapeHtml(tk.provider)}</td>
+        <td class="p-2.5"><div class="font-semibold text-white">${escapeHtml(tk.title)}</div><div class="text-[10px] text-gray-400">${escapeHtml(tk.assigned_team)} • SLA ${escapeHtml(tk.sla_target)}</div></td>
+        <td class="p-2.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${severityBadge(tk.priority)}">${escapeHtml(tk.priority)}</span></td>
+        <td class="p-2.5">
+          <select onchange="updateItsmTicketStatus('${escapeHtml(tk.ticket_key)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-1.5 py-1 text-[10px] text-white">
+            ${['Open', 'In Progress', 'Pending Peer', 'Resolved', 'Closed'].map(st => `<option ${tk.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+          </select>
+        </td>
+        <td class="p-2.5 text-[10px] font-mono text-gray-400 whitespace-nowrap">${escapeHtml(formatDateTimeTz(tk.synced_at))}</td>
+        <td class="p-2.5 text-right whitespace-nowrap">
+          <button onclick="suggestTicketResolution('${escapeJsAttr(tk.ticket_key)}')" class="px-2 py-1 bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 rounded text-[10px] font-bold">💡 Sugerir Resolução</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+  if (chRes.ok) {
+    const chs = await chRes.json();
+    document.getElementById('dispatch-channels-list').innerHTML = chs.map(c =>
+      `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-200">${escapeHtml(c.channel_type)}: ${escapeHtml(c.target_audience)} (${c.total_dispatched}) <button onclick="deleteDispatchChannel('${escapeJsAttr(c.channel_key)}')" class="text-gray-400 hover:text-red-400 ml-0.5" title="Remover canal">✕</button></span>`
+    ).join('');
+  }
+  if (tplRes.ok) {
+    const data = await tplRes.json();
+    state.dispatchTemplates = data.templates || [];
+    const sel = document.getElementById('dsp-template');
+    if (sel && sel.options.length <= 1) {
+      state.dispatchTemplates.forEach(tp => {
+        const opt = document.createElement('option');
+        opt.value = tp.key;
+        opt.textContent = `${tp.key} (${tp.audience})`;
+        sel.appendChild(opt);
+      });
+    }
+  }
+  if (histRes.ok) {
+    const hist = await histRes.json();
+    document.getElementById('dispatch-history-list').innerHTML = hist.map(m => `
+      <div class="p-2.5 rounded-lg bg-gray-950 border border-gray-800 space-y-0.5">
+        <div class="flex justify-between items-center">
+          <span class="font-mono font-bold text-amber-400">${escapeHtml(m.dispatch_code)}</span>
+          <span class="text-[10px] text-gray-400">${escapeHtml(formatDateTimeTz(m.sent_at))}</span>
+        </div>
+        <div class="font-semibold text-white">${escapeHtml(m.subject)}</div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(m.target_audience)} • ${escapeHtml(m.channels_sent)}</div>
+      </div>
+    `).join('');
+  }
+}
+
+function applyDispatchTemplate(key) {
+  const tp = state.dispatchTemplates.find(x => x.key === key);
+  if (!tp) return;
+  const lang = window.pantheraLocale.lang || 'pt-BR';
+  document.getElementById('dsp-audience').value = tp.audience;
+  document.getElementById('dsp-severity').value = tp.severity;
+  document.getElementById('dsp-subject').value = tp.subject[lang] || tp.subject['pt-BR'];
+  document.getElementById('dsp-body').value = tp.body[lang] || tp.body['pt-BR'];
+}
+
+async function submitStakeholderDispatch(e) {
+  e.preventDefault();
+  const payload = {
+    template_key: document.getElementById('dsp-template').value,
+    target_audience: document.getElementById('dsp-audience').value,
+    severity: document.getElementById('dsp-severity').value,
+    subject: document.getElementById('dsp-subject').value.trim(),
+    body: document.getElementById('dsp-body').value.trim(),
+    language: window.pantheraLocale.lang || 'pt-BR',
+  };
+  const res = await apiFetch('/dispatch/send', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`Comunicado ${d.dispatch_code} disparado para ${d.target_audience}!`, 'success');
+    loadItsmAndDispatchTab();
+  }
+}
+
+async function testItsmIntegration(key) {
+  const res = await apiFetch(`/itsm/integrations/${encodeURIComponent(key)}/test`, { method: 'POST' });
+  if (res.ok) { const d = await res.json(); showToast(d.message, 'success'); }
+}
+
+async function updateItsmTicketStatus(key, status) {
+  const res = await apiFetch(`/itsm/tickets/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ status }) });
+  if (res.ok) { showToast(`Ticket ${key} → ${status}`, 'success'); loadItsmAndDispatchTab(); }
+}
+
+async function submitNewItsmIntegration(e) {
+  e.preventDefault();
+  const name = document.getElementById('itsm-name').value.trim();
+  const payload = {
+    integration_key: name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
+    provider: document.getElementById('itsm-provider').value,
+    name,
+    instance_url: document.getElementById('itsm-url').value.trim(),
+    project_or_queue: document.getElementById('itsm-queue').value.trim(),
+  };
+  const res = await apiFetch('/itsm/integrations', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) { closeModal('modal-add-itsm'); showToast(`ITSM [${name}] conectado!`, 'success'); loadItsmAndDispatchTab(); }
+}
+
+async function submitNewTicket(e) {
+  e.preventDefault();
+  const payload = {
+    integration_key: document.getElementById('tkt-integ').value,
+    title: document.getElementById('tkt-title').value.trim(),
+    priority: document.getElementById('tkt-priority').value,
+    assigned_team: document.getElementById('tkt-team').value.trim(),
+    description: document.getElementById('tkt-desc').value.trim(),
+  };
+  const res = await apiFetch('/itsm/tickets', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const d = await res.json();
+    closeModal('modal-add-ticket');
+    showToast(`Ticket ${d.ticket_key} (${d.external_id}) aberto!`, 'success');
+    loadItsmAndDispatchTab();
+  }
+}
+
+async function submitNewDispatchChannel(e) {
+  e.preventDefault();
+  const name = document.getElementById('dch-name').value.trim();
+  const payload = {
+    channel_key: name.toLowerCase().replace(/[^a-z0-9]/g, '_'),
+    name,
+    channel_type: document.getElementById('dch-type').value,
+    target_audience: document.getElementById('dch-aud').value,
+    endpoint_or_address: document.getElementById('dch-endpoint').value.trim(),
+  };
+  const res = await apiFetch('/dispatch/channels', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-dispatch-channel');
+    showToast(`Canal [${name}] adicionado!`, 'success');
+    loadItsmAndDispatchTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao adicionar canal.', 'error');
+  }
+}
+
+async function deleteDispatchChannel(key) {
+  const res = await apiFetch(`/dispatch/channels/${encodeURIComponent(key)}`, { method: 'DELETE' });
+  if (res.ok) { showToast(`Canal ${key} removido.`, 'info'); loadItsmAndDispatchTab(); }
+}
+
+async function autoGenerateItsmTickets() {
+  showToast('Analisando incidentes, CVEs KEV, ITDR, DevSecOps, DR e SASE...', 'info');
+  const res = await apiFetch('/itsm/auto-generate', { method: 'POST', body: JSON.stringify({}) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return showToast(err.detail || 'Erro na geração automática de tickets.', 'error');
+  }
+  const d = await res.json();
+  showToast(d.message, d.created_count > 0 ? 'success' : 'info');
+  loadItsmAndDispatchTab();
+}
+
+state.lastResolution = null;
+async function suggestTicketResolution(ticketKey) {
+  const res = await apiFetch(`/itsm/tickets/${encodeURIComponent(ticketKey)}/suggest-resolution`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return showToast(err.detail || 'Não foi possível gerar sugestão.', 'error');
+  }
+  const r = await res.json();
+  state.lastResolution = r;
+  document.getElementById('res-ticket-key').textContent = `${r.ticket_key} • ${r.category} • ~${r.estimated_effort_minutes} min • Confiança ${r.confidence_pct}%`;
+  document.getElementById('res-modal-body').innerHTML = `
+    <div class="p-3.5 rounded-xl bg-gray-950 border border-amber-500/25 space-y-1">
+      <div class="text-[10px] uppercase font-bold text-amber-400">Hipótese de Causa Raiz</div>
+      <div class="text-gray-200">${escapeHtml(r.root_cause_hypothesis)}</div>
+      <div class="text-[11px] text-cyan-300 pt-1">Equipe recomendada: <b>${escapeHtml(r.target_team)}</b></div>
+    </div>
+    <div class="space-y-2">
+      <div class="text-[11px] uppercase font-bold text-emerald-400">Passos de Resolução Recomendados</div>
+      <ol class="space-y-1.5 list-decimal list-inside text-gray-200 bg-gray-950/70 border border-gray-800 rounded-xl p-3.5">
+        ${(r.steps || []).map(st => `<li>${escapeHtml(st)}</li>`).join('')}
+      </ol>
+    </div>
+    <div class="space-y-1.5">
+      <div class="flex items-center justify-between">
+        <span class="text-[11px] uppercase font-bold text-blue-300">Runbook / Comando Sugerido</span>
+        <button type="button" onclick="copyResolutionCli()" class="px-2 py-0.5 bg-gray-800 hover:bg-gray-700 text-white rounded text-[10px] font-semibold">Copiar</button>
+      </div>
+      <pre class="p-3 rounded-xl bg-black border border-gray-800 text-[11px] text-emerald-300 overflow-x-auto font-mono" data-no-i18n>${escapeHtml(r.cli_snippet || '')}</pre>
+    </div>
+    <div class="space-y-1.5">
+      <div class="text-[11px] uppercase font-bold text-purple-300">Checklist de Validação</div>
+      <ul class="space-y-1 text-gray-300 bg-gray-950/70 border border-gray-800 rounded-xl p-3">
+        ${(r.validation_checks || []).map(vc => `<li>✓ ${escapeHtml(vc)}</li>`).join('')}
+      </ul>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-800">
+      <button type="button" onclick="closeModal('modal-ticket-resolution'); switchTab('${escapeJsAttr(r.related_tab || 'itsm')}')" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-cyan-300 rounded-lg font-semibold">Abrir Aba Relacionada →</button>
+      <button type="button" onclick="applyTicketResolution('${escapeJsAttr(r.ticket_key)}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold">Marcar como Resolvido</button>
+    </div>
+  `;
+  openModal('modal-ticket-resolution');
+}
+
+async function copyResolutionCli() {
+  const txt = state.lastResolution?.cli_snippet || '';
+  if (!txt) return;
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('Comando copiado!', 'success');
+  } catch {
+    showToast('Não foi possível copiar o comando.', 'error');
+  }
+}
+
+async function applyTicketResolution(ticketKey) {
+  const notes = state.lastResolution?.category ? `Resolvido com playbook: ${state.lastResolution.category}` : 'Resolvido via sugestão ITSM';
+  const res = await apiFetch(`/itsm/tickets/${encodeURIComponent(ticketKey)}/apply-resolution`, {
+    method: 'POST',
+    body: JSON.stringify({ resolution_notes: notes, new_status: 'Resolved' }),
+  });
+  if (res.ok) {
+    closeModal('modal-ticket-resolution');
+    showToast(`Ticket ${ticketKey} marcado como Resolved!`, 'success');
+    loadItsmAndDispatchTab();
+  }
+}
+
+/* ---------- Tab: Autonomous Agents (Security, ITSM & Dev Code Auto-Fix) ---------- */
+state.agentGroupFilter = 'all';
+state.codeSamples = {};
+state.lastCodeReview = null;
+
+function filterAgentsGroup(group) {
+  state.agentGroupFilter = group;
+  document.querySelectorAll('.agt-pill').forEach(b => {
+    b.className = 'agt-pill px-3 py-1.5 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700';
+  });
+  const active = document.getElementById(`agt-pill-${group}`);
+  if (active) active.className = 'agt-pill px-3 py-1.5 rounded-full bg-amber-500 text-black font-bold';
+  const lbl = document.getElementById('agents-orchestrate-label');
+  if (lbl) {
+    const map = { all: 'Orquestrar Todos', security: 'Orquestrar Segurança', itsm: 'Orquestrar ITSM', dev: 'Orquestrar Dev' };
+    lbl.textContent = map[group] || 'Orquestrar Todos';
+  }
+  loadAgentsTab();
+}
+
+async function loadAgentsTab() {
+  const grp = state.agentGroupFilter || 'all';
+  const grpQuery = grp === 'all' ? '' : `?group=${encodeURIComponent(grp)}`;
+  const [agRes, logRes, sampRes] = await Promise.all([
+    apiFetch(`/agents/${grpQuery}`),
+    apiFetch(`/agents/logs?limit=40${grp === 'all' ? '' : `&group=${encodeURIComponent(grp)}`}`),
+    Object.keys(state.codeSamples || {}).length ? Promise.resolve(null) : apiFetch('/agents/code-samples'),
+  ]);
+  if (sampRes && sampRes.ok) {
+    const sd = await sampRes.json();
+    state.codeSamples = sd.samples || {};
+    const area = document.getElementById('cr-code-input');
+    if (area && !area.value.trim() && state.codeSamples.python) {
+      area.value = state.codeSamples.python.code;
+    }
+  }
+  if (agRes.ok) {
+    const agents = await agRes.json();
+    const autoCount = agents.filter(a => a.mode === 'autonomous').length;
+    const secCount = agents.filter(a => a.group === 'security').length;
+    const itsmCount = agents.filter(a => a.group === 'itsm').length;
+    const devCount = agents.filter(a => a.group === 'dev').length;
+    const totalActions = agents.reduce((acc, a) => acc + (a.total_actions_executed || 0), 0);
+    const totalFindings = agents.reduce((acc, a) => acc + (a.total_findings || 0), 0);
+    document.getElementById('agents-kpi-bar').innerHTML = [
+      ['Agentes Visíveis', `${agents.length} (${autoCount} auto)`, 'amber'],
+      ['Segurança / ITSM / Dev', `${secCount} / ${itsmCount} / ${devCount}`, 'cyan'],
+      ['Achados Totais', totalFindings, 'purple'],
+      ['Ações Executadas', totalActions, 'emerald'],
+    ].map(([label, val, color]) => `
+      <div class="glass-card rounded-xl p-3 border border-gray-800">
+        <div class="text-[10px] text-gray-400 uppercase font-semibold">${escapeHtml(label)}</div>
+        <div class="text-xl font-extrabold text-${color}-400">${escapeHtml(val)}</div>
+      </div>
+    `).join('');
+
+    const grpBadge = {
+      security: ['SEGURANÇA', 'bg-amber-500/15 text-amber-300 border-amber-500/30'],
+      itsm: ['ITSM / TI', 'bg-pink-500/15 text-pink-300 border-pink-500/30'],
+      dev: ['DEV & CODE', 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'],
+    };
+
+    document.getElementById('agents-cards-grid').innerHTML = agents.map(a => {
+      const [gLbl, gCls] = grpBadge[a.group] || grpBadge.security;
+      return `
+      <div class="glass-card rounded-2xl p-4 border ${a.mode === 'autonomous' ? 'border-emerald-500/30' : (a.mode === 'paused' ? 'border-gray-800 opacity-75' : 'border-blue-500/30')} flex flex-col justify-between space-y-3 text-xs">
+        <div class="space-y-1.5">
+          <div class="flex justify-between items-center gap-1 flex-wrap">
+            <span class="font-mono text-[10px] font-bold text-amber-400">${escapeHtml(a.agent_code)}</span>
+            <div class="flex items-center gap-1">
+              <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold ${gCls}">${gLbl}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${a.mode === 'autonomous' ? 'bg-emerald-500/20 text-emerald-300' : (a.mode === 'paused' ? 'bg-gray-700 text-gray-300' : 'bg-blue-500/20 text-blue-300')}">${escapeHtml(a.mode)}</span>
+            </div>
+          </div>
+          <div class="font-bold text-white leading-snug">${escapeHtml(a.name)}</div>
+          <div class="text-[10px] text-cyan-300">${escapeHtml(a.security_function)} • <span class="font-mono">${escapeHtml(a.bound_role)}</span></div>
+          <p class="text-[11px] text-gray-400">${escapeHtml(a.description)}</p>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-gray-800">
+          <div class="flex justify-between text-[10px] text-gray-300">
+            <span>Ciclos: <b>${a.total_runs}</b></span>
+            <span>Achados: <b class="text-amber-300">${a.total_findings}</b></span>
+            <span>Ações: <b class="text-emerald-400">${a.total_actions_executed}</b></span>
+          </div>
+          <div class="text-[9px] text-gray-500 font-mono">Último: ${a.last_run_at ? escapeHtml(formatDateTimeTz(a.last_run_at)) : 'nunca'}</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <select onchange="updateAgentMode('${escapeHtml(a.agent_code)}', this.value)" class="bg-gray-950 border border-gray-700 rounded px-1.5 py-1 text-[10px] text-white">
+              <option value="autonomous" ${a.mode === 'autonomous' ? 'selected' : ''}>Autônomo</option>
+              <option value="co_pilot" ${a.mode === 'co_pilot' ? 'selected' : ''}>Co-Pilot</option>
+              <option value="paused" ${a.mode === 'paused' ? 'selected' : ''}>Pausado</option>
+            </select>
+            <button onclick="runSingleAgent('${escapeHtml(a.agent_code)}')" class="py-1 bg-amber-500 hover:bg-amber-400 text-black rounded font-bold text-[10px]">Executar</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  if (logRes.ok) {
+    const logs = await logRes.json();
+    document.getElementById('agents-logs-list').innerHTML = logs.map(l => `
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <span class="font-mono font-bold text-amber-400">${escapeHtml(l.execution_id)}</span>
+            <span class="text-white font-semibold ml-1">${escapeHtml(l.agent_name)}</span>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ml-1 ${l.outcome === 'completed' ? 'bg-emerald-500/20 text-emerald-300' : (l.outcome === 'skipped_paused' ? 'bg-gray-700 text-gray-300' : 'bg-amber-500/20 text-amber-300')}">${escapeHtml(l.outcome)}</span>
+          </div>
+          <span class="text-[10px] font-mono text-gray-400">${escapeHtml(formatDateTimeTz(l.executed_at))}</span>
+        </div>
+        <div class="text-[11px] text-gray-300">${escapeHtml(l.summary)}</div>
+        ${(l.details?.actions || []).length ? `<div class="text-[10px] text-emerald-400">⚡ ${escapeHtml(l.details.actions.join(' | '))}</div>` : ''}
+        ${(l.details?.findings || []).length ? `<div class="text-[10px] text-amber-300">• ${escapeHtml(l.details.findings.slice(0, 3).join(' | '))}</div>` : ''}
+      </div>
+    `).join('') || '<div class="text-gray-500">Nenhum ciclo executado ainda. Clique em "Orquestrar Todos".</div>';
+  }
+  lucide.createIcons();
+}
+
+async function updateAgentMode(agentCode, mode) {
+  const res = await apiFetch(`/agents/${encodeURIComponent(agentCode)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ mode })
+  });
+  if (res.ok) { showToast(`Agente ${agentCode} → ${mode}.`, 'success'); loadAgentsTab(); }
+}
+
+async function runSingleAgent(agentCode) {
+  const res = await apiFetch(`/agents/${encodeURIComponent(agentCode)}/run`, { method: 'POST' });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.summary, d.outcome === 'attention' ? 'info' : 'success');
+    loadAgentsTab();
+  }
+}
+
+async function orchestrateAllAgents(group = 'all') {
+  const label = group === 'all' ? 'todos os 18 agentes' : `agentes do grupo [${group}]`;
+  showToast(`Orquestrando ${label}...`, 'info');
+  const q = group && group !== 'all' ? `?group=${encodeURIComponent(group)}` : '';
+  const res = await apiFetch(`/agents/orchestrate${q}`, { method: 'POST' });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`Ciclo concluído: ${d.active_agents_run}/${d.orchestrated_agents} agentes, ${d.total_findings} achados, ${d.total_actions_executed} ações!`, 'success');
+    loadAgentsTab();
+  }
+}
+
+function loadCodeSample(key) {
+  const s = state.codeSamples?.[key];
+  if (!s) return showToast('Exemplo indisponível.', 'error');
+  document.getElementById('cr-language').value = s.language;
+  document.getElementById('cr-filename').value = s.filename;
+  document.getElementById('cr-code-input').value = s.code;
+  showToast(`Carregado: ${s.label}`, 'info');
+}
+
+async function runCodeReviewAutofix() {
+  const code = document.getElementById('cr-code-input')?.value || '';
+  if (!code.trim()) return showToast('Cole um código ou selecione um exemplo.', 'error');
+  const payload = {
+    code,
+    language: document.getElementById('cr-language')?.value || 'auto',
+    filename: document.getElementById('cr-filename')?.value.trim() || 'snippet.py',
+    repository: document.getElementById('cr-repo')?.value.trim() || 'panthera/app',
+    auto_fix: !!document.getElementById('cr-autofix')?.checked,
+    persist_to_devsecops: !!document.getElementById('cr-persist')?.checked,
+    open_ticket_on_critical: !!document.getElementById('cr-ticket')?.checked,
+  };
+  const res = await apiFetch('/agents/code-review', { method: 'POST', body: JSON.stringify(payload) });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    return showToast(err.detail || 'Erro na avaliação de código.', 'error');
+  }
+  const d = await res.json();
+  state.lastCodeReview = d;
+  document.getElementById('cr-results-panel').classList.remove('hidden');
+  document.getElementById('cr-kpi-row').innerHTML = [
+    ['Score Inicial → Pós-Fix', `${d.security_score}% → ${d.post_fix_score}%`, 'emerald'],
+    ['Gate CI/CD', d.gate_status, d.gate_status === 'Blocked' ? 'red' : (d.gate_status === 'Warning' ? 'amber' : 'emerald')],
+    ['Falhas Detectadas', `${d.findings_count} (${d.auto_fixable_count} auto-fix)`, 'amber'],
+    ['Correções Aplicadas', d.applied_fixes_count, 'cyan'],
+  ].map(([lbl, val, col]) => `
+    <div class="p-3 rounded-xl bg-gray-950 border border-gray-800">
+      <div class="text-[10px] text-gray-400 uppercase font-semibold">${escapeHtml(lbl)}</div>
+      <div class="text-base font-extrabold text-${col}-400">${escapeHtml(val)}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('cr-findings-list').innerHTML = (d.findings || []).map(f => `
+    <div class="p-2.5 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+      <div class="flex flex-wrap justify-between items-center gap-1">
+        <span class="font-mono font-bold text-amber-400">L${f.line} • ${escapeHtml(f.cwe)}</span>
+        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${severityBadge(f.severity)}">${escapeHtml(f.severity)}</span>
+      </div>
+      <div class="font-semibold text-white">${escapeHtml(f.title)}</div>
+      <div class="text-[11px] text-gray-400">${escapeHtml(f.message)}</div>
+      <div class="text-[10px] text-emerald-400">💡 ${escapeHtml(f.remediation)} ${f.auto_fixable ? '<b>(Auto-fix aplicado)</b>' : ''}</div>
+    </div>
+  `).join('') || '<div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">✅ Nenhuma vulnerabilidade encontrada!</div>';
+
+  document.getElementById('cr-fixed-output').textContent = d.fixed_code || '';
+  document.getElementById('cr-diff-output').textContent = d.unified_diff || '(Sem alterações de diff)';
+  const extra = d.devsecops_run_id ? ` | Run ${d.devsecops_run_id}` : '';
+  const tkt = d.itsm_ticket_created ? ' | Ticket Jira aberto!' : '';
+  showToast(`Análise concluída: ${d.findings_count} achados, ${d.applied_fixes_count} correções${extra}${tkt}`, 'success');
+}
+
+function toggleCodeOutputView(view) {
+  const fixedEl = document.getElementById('cr-fixed-output');
+  const diffEl = document.getElementById('cr-diff-output');
+  const btnFixed = document.getElementById('cr-tab-fixed');
+  const btnDiff = document.getElementById('cr-tab-diff');
+  if (view === 'diff') {
+    fixedEl.classList.add('hidden');
+    diffEl.classList.remove('hidden');
+    btnDiff.className = 'px-2.5 py-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold';
+    btnFixed.className = 'px-2.5 py-1 rounded bg-gray-800 border border-gray-700 text-gray-300 font-semibold';
+  } else {
+    diffEl.classList.add('hidden');
+    fixedEl.classList.remove('hidden');
+    btnFixed.className = 'px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold';
+    btnDiff.className = 'px-2.5 py-1 rounded bg-gray-800 border border-gray-700 text-gray-300 font-semibold';
+  }
+}
+
+async function copyFixedCode() {
+  const txt = state.lastCodeReview?.fixed_code || '';
+  if (!txt) return showToast('Nenhum código corrigido para copiar.', 'info');
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('Código corrigido copiado!', 'success');
+  } catch {
+    showToast('Não foi possível acessar a área de transferência.', 'error');
+  }
+}
+
+function downloadDiffPatch() {
+  const diff = state.lastCodeReview?.unified_diff;
+  if (!diff) return showToast('Nenhum diff gerado ainda.', 'info');
+  const name = (state.lastCodeReview?.filename || 'patch').replace(/[^a-zA-Z0-9._-]/g, '_');
+  triggerBlobDownload(new Blob([diff], { type: 'text/plain; charset=utf-8' }), `${name}.autofix.diff`);
+  showToast('Patch .diff baixado!', 'success');
+}
+
+/* ---------- Tab: IAM, Users & SoD ---------- */
+async function loadIamTab() {
+  const [uRes, sodRes] = await Promise.all([
+    apiFetch('/admin/users'),
+    apiFetch('/admin/sod-matrix'),
+  ]);
+  if (uRes.ok) {
+    const users = await uRes.json();
+    document.getElementById('iam-users-tbody').innerHTML = users.map(u => `
+      <tr class="hover:bg-gray-900/50">
+        <td class="p-2.5"><div class="font-bold text-white">${escapeHtml(u.full_name)}</div><div class="text-[10px] text-gray-400 font-mono">${escapeHtml(u.username)} • ${escapeHtml(u.email)}</div></td>
+        <td class="p-2.5 text-gray-300">${escapeHtml(u.department || 'Security')}</td>
+        <td class="p-2.5">
+          <select onchange="updateUserRole(${u.id}, this.value)" class="bg-gray-950 border border-gray-700 rounded px-1.5 py-1 text-[10px] text-amber-300 font-semibold">
+            ${['admin', 'ciso_grc', 'grc_auditor', 'blue_team_soc', 'red_team_offensive', 'security_architect', 'it_ops_peer', 'viewer'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+          </select>
+        </td>
+        <td class="p-2.5 text-[10px] text-gray-300 font-mono">${escapeHtml(u.preferred_language || 'pt-BR')} / ${escapeHtml(u.timezone || 'America/Sao_Paulo')}</td>
+        <td class="p-2.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${u.is_active ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}">${u.is_active ? 'Ativo' : 'Inativo'}</span> ${u.passkey_registered ? '🔑' : ''}</td>
+        <td class="p-2.5 text-[10px] font-mono text-gray-400 whitespace-nowrap">${escapeHtml(formatDateTimeTz(u.last_login))}</td>
+        <td class="p-2.5 text-right whitespace-nowrap space-x-1">
+          <button onclick="unlockUserAccount(${u.id})" class="px-2 py-0.5 bg-gray-800 hover:bg-gray-700 text-cyan-300 rounded text-[10px]" title="Desbloquear conta">🔓</button>
+          <button onclick="toggleUserActive(${u.id}, ${!u.is_active})" class="px-2 py-0.5 bg-gray-800 hover:bg-red-700 text-gray-200 rounded text-[10px] font-semibold">${u.is_active ? 'Desativar' : 'Reativar'}</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+  if (sodRes.ok) {
+    const m = await sodRes.json();
+    const badge = document.getElementById('sod-status-badge');
+    badge.className = `text-xs font-bold ${m.sod_enforced ? 'text-emerald-400' : 'text-red-400'}`;
+    badge.textContent = m.sod_enforced ? `✅ SoD Conforme (0 conflitos • ${m.active_admin_accounts} Admin)` : `⚠️ ${m.total_role_conflicts} conflito(s) SoD detectado(s)`;
+    document.getElementById('sod-roles-grid').innerHTML = (m.roles_audit || []).map(r => `
+      <div class="p-3 rounded-xl bg-gray-900 border ${r.sod_compliant ? 'border-gray-800' : 'border-red-500/50'} space-y-1">
+        <div class="flex justify-between items-center">
+          <span class="font-bold text-white">${escapeHtml(r.display_name)}</span>
+          <span class="text-[10px] ${r.sod_compliant ? 'text-emerald-400' : 'text-red-400'}">${r.sod_compliant ? 'OK' : 'Conflito'}</span>
+        </div>
+        <div class="text-[10px] font-mono text-amber-300">${escapeHtml(r.role_key)} • ${r.active_users_count} usuário(s)</div>
+        <div class="text-[10px] text-gray-400">${escapeHtml((r.permissions || []).slice(0, 4).join(', '))}${r.permissions.length > 4 ? '...' : ''}</div>
+      </div>
+    `).join('');
+  }
+}
+
+async function updateUserRole(userId, role) {
+  const res = await apiFetch(`/admin/users/${userId}`, { method: 'PUT', body: JSON.stringify({ role }) });
+  if (res.ok) { showToast(`Papel atualizado para ${role}.`, 'success'); loadIamTab(); }
+}
+
+async function toggleUserActive(userId, active) {
+  const res = await apiFetch(`/admin/users/${userId}`, { method: 'PUT', body: JSON.stringify({ is_active: active }) });
+  if (res.ok) { showToast(active ? 'Usuário reativado.' : 'Usuário desativado.', 'info'); loadIamTab(); }
+  else { const d = await res.json().catch(() => ({})); showToast(d.detail || 'Erro ao alterar status.', 'error'); }
+}
+
+async function unlockUserAccount(userId) {
+  const res = await apiFetch(`/admin/users/${userId}`, { method: 'PUT', body: JSON.stringify({ unlock_account: true }) });
+  if (res.ok) { showToast('Conta desbloqueada com sucesso.', 'success'); loadIamTab(); }
+}
+
+async function submitNewUser(e) {
+  e.preventDefault();
+  const payload = {
+    full_name: document.getElementById('usr-fullname').value.trim(),
+    username: document.getElementById('usr-username').value.trim(),
+    email: document.getElementById('usr-email').value.trim(),
+    role: document.getElementById('usr-role').value,
+    password: document.getElementById('usr-password').value,
+  };
+  const res = await apiFetch('/admin/users', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) { closeModal('modal-add-user'); showToast(`Usuário ${payload.username} criado!`, 'success'); loadIamTab(); }
+  else { const d = await res.json().catch(() => ({})); showToast(d.detail || 'Erro ao criar usuário', 'error'); }
+}
+
+async function verifyAuditIntegrity() {
+  const res = await apiFetch('/audit/verify-integrity');
+  if (res.ok) {
+    const d = await res.json();
+    showToast(d.valid ? `✅ ${d.message}` : `⚠️ ${d.message}`, d.valid ? 'success' : 'error');
+  }
+}
+
+/* ---------- Tab 9: Audit Logs ---------- */
+async function loadAuditLogs() {
+  const search = document.getElementById('audit-search-input')?.value.trim() || '';
+  const resource = document.getElementById('audit-resource-filter')?.value || '';
+  const params = new URLSearchParams({ limit: '100' });
+  if (search) params.set('search', search);
+  if (resource) params.set('resource_type', resource);
+  const res = await apiFetch(`/audit/logs?${params.toString()}`);
+  if (!res.ok) return;
+  const logs = await res.json();
+  document.getElementById('audit-total-badge').textContent = `${logs.length} eventos`;
+  document.getElementById('audit-logs-tbody').innerHTML = logs.map(l => `
+    <tr class="hover:bg-gray-900/50">
+      <td class="p-2.5 font-mono text-[10px] text-gray-400 whitespace-nowrap">${escapeHtml(formatDateTimeTz(l.created_at))}</td>
+      <td class="p-2.5"><div class="text-amber-300 font-medium">${escapeHtml(l.actor_username)}</div><div class="text-[9px] text-gray-500 font-mono">${escapeHtml(l.actor_role || '')} • ${escapeHtml(l.ip_address || '')}</div></td>
+      <td class="p-2.5 font-mono text-cyan-300 text-[11px]">${escapeHtml(l.action)}${l.status_code ? ` <span class="text-gray-500">[${l.status_code}]</span>` : ''}</td>
+      <td class="p-2.5 text-gray-300">${escapeHtml(l.resource_type)} <span class="text-gray-500 font-mono">${escapeHtml(l.resource_id || '')}</span></td>
+      <td class="p-2.5 text-gray-300">${escapeHtml(l.details || '')}${l.event_hash ? `<div class="text-[9px] font-mono text-emerald-500/70">sha256:${escapeHtml(l.event_hash.slice(0, 14))}…</div>` : ''}</td>
+    </tr>
+  `).join('');
+}
+
+async function exportAuditCsv(format = 'csv') {
+  const search = document.getElementById('audit-search-input')?.value.trim() || undefined;
+  const resource_type = document.getElementById('audit-resource-filter')?.value || undefined;
+  return exportReport('audit_logs', format, { search, resource_type });
+}
+
+/* ---------- 9-Criteria Matrix ---------- */
+async function loadNineCriteriaMatrix() {
+  try {
+    const res = await apiFetch('/dashboard/pillars-compliance');
+    if (!res.ok) return;
+    const data = await res.json();
+    state.lastCriteria = data;
+    renderRoleSpotlight();
+    const dCtx = document.getElementById('criteriaDoughnutChart')?.getContext('2d');
+    if (dCtx) {
+      const attended = data.criteria_attended || 0;
+      const pending = Math.max(0, (data.criteria_total || 9) - attended);
+      if (state.charts.doughnut) {
+        state.charts.doughnut.data.labels = [t('chartAttended'), t('chartInProgress')];
+        state.charts.doughnut.data.datasets[0].data = [attended, pending];
+        state.charts.doughnut.update();
+      } else {
+        state.charts.doughnut = new Chart(dCtx, {
+          type: 'doughnut',
+          data: {
+            labels: [t('chartAttended'), t('chartInProgress')],
+            datasets: [{ data: [attended, pending], backgroundColor: ['#10B981', '#F59E0B'], borderWidth: 0 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: { legend: { position: 'bottom', labels: { color: '#D1D5DB', font: { size: 11 } } } }
+          }
+        });
+      }
+    }
+    const badge = document.getElementById('nine-criteria-badge');
+    if (badge) badge.textContent = `${data.criteria_attended}/${data.criteria_total} Atendidos • Média ${data.overall_criteria_score}%`;
+    const grid = document.getElementById('nine-criteria-grid');
+    if (!grid) return;
+    grid.innerHTML = (data.criteria || []).map(c => `
+      <button onclick="switchTab('${escapeHtml(c.tab)}')" class="text-left glass-card rounded-xl p-3.5 border border-gray-800 hover:border-amber-500/50 transition space-y-1.5">
+        <div class="flex justify-between items-center gap-2">
+          <span class="text-[10px] text-gray-400">${escapeHtml(c.group)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${c.status === 'Attended' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${escapeHtml(c.score)}%</span>
+        </div>
+        <div class="text-xs font-bold text-white">${escapeHtml(c.name)}</div>
+        <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden"><div class="h-full ${c.score >= 70 ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${Math.min(100, c.score)}%"></div></div>
+      </button>
+    `).join('');
+  } catch {}
+}
+
+async function updateItdrStatus(eventCode, status) {
+  const res = await apiFetch(`/pillars/itdr/${encodeURIComponent(eventCode)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ response_status: status })
+  });
+  if (res.ok) { showToast(`ITDR ${eventCode} → ${status}`, 'success'); loadCSMATab(); }
+}
+
+/* ---------- Tab: SASE/SSE & DevSecOps ---------- */
+async function loadSaseAndDevSecOpsTab() {
+  const [saseRes, dsoRes] = await Promise.all([
+    apiFetch('/pillars/sase'),
+    apiFetch('/pillars/devsecops')
+  ]);
+  if (saseRes.ok) {
+    const policies = await saseRes.json();
+    document.getElementById('sase-policies-grid').innerHTML = policies.map(p => `
+      <div class="p-4 rounded-xl bg-gray-900 border border-gray-800 space-y-2 text-xs">
+        <div class="flex justify-between items-center">
+          <span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold text-[10px]">${escapeHtml(p.component)}</span>
+          <span class="text-emerald-400 font-mono text-[10px]">${escapeHtml(p.avg_latency_ms)}ms</span>
+        </div>
+        <div class="font-bold text-white">${escapeHtml(p.name)}</div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(p.region_or_pop)} • TLS ${escapeHtml(p.encrypted_inspection_pct)}%</div>
+        <div class="flex justify-between text-[11px] text-gray-300 pt-1 border-t border-gray-800">
+          <span>Bloqueios 24h: <b>${escapeHtml(p.blocked_threats_24h)}</b></span>
+          <span>Shadow IT: <b>${escapeHtml(p.shadow_it_apps_detected)}</b></span>
+        </div>
+        <select onchange="updateSaseMode('${escapeHtml(p.policy_code)}', this.value)" class="w-full bg-gray-950 border border-gray-700 rounded px-2 py-1 text-[10px] text-white">
+          <option ${p.enforcement_mode === 'Enforced' ? 'selected' : ''}>Enforced</option>
+          <option ${p.enforcement_mode === 'Monitor' ? 'selected' : ''}>Monitor</option>
+          <option ${p.enforcement_mode === 'Disabled' ? 'selected' : ''}>Disabled</option>
+        </select>
+      </div>
+    `).join('');
+  }
+  if (dsoRes.ok) {
+    const runs = await dsoRes.json();
+    document.getElementById('devsecops-runs-tbody').innerHTML = runs.map(r => `
+      <tr class="hover:bg-gray-900/50">
+        <td class="p-2.5"><div class="font-bold text-white">${escapeHtml(r.repository)}</div><div class="text-[10px] font-mono text-gray-400">${escapeHtml(r.run_id)} • ${escapeHtml(r.branch)}</div></td>
+        <td class="p-2.5 text-sky-300 font-semibold">${escapeHtml(r.pipeline_stage)}</td>
+        <td class="p-2.5 text-gray-300">${escapeHtml(r.tool_name)}</td>
+        <td class="p-2.5 font-mono">${r.findings_critical}/${r.findings_high}/${r.findings_medium}/${r.findings_low}</td>
+        <td class="p-2.5">${r.sbom_components_count ? `${r.sbom_components_count} pkgs` : '-'}</td>
+        <td class="p-2.5 text-right"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.gate_status === 'Passed' ? 'bg-emerald-500/20 text-emerald-300' : (r.gate_status === 'Warning' ? 'bg-amber-500/20 text-amber-300' : 'bg-red-500/20 text-red-300')}">${escapeHtml(r.gate_status)}</span></td>
+      </tr>
+    `).join('');
+  }
+}
+
+async function updateSaseMode(code, mode) {
+  const res = await apiFetch(`/pillars/sase/${encodeURIComponent(code)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ enforcement_mode: mode })
+  });
+  if (res.ok) showToast(`SASE ${code} → ${mode}`, 'success');
+}
+
+async function submitNewSasePolicy(e) {
+  e.preventDefault();
+  const payload = {
+    policy_code: document.getElementById('sase-code').value.trim(),
+    component: document.getElementById('sase-comp').value,
+    name: document.getElementById('sase-name').value.trim(),
+    region_or_pop: document.getElementById('sase-pop').value.trim(),
+    enforcement_mode: document.getElementById('sase-mode').value,
+    target_scope: document.getElementById('sase-scope').value.trim(),
+  };
+  const res = await apiFetch('/pillars/sase', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    closeModal('modal-add-sase');
+    showToast(`Política SASE ${payload.policy_code} criada!`, 'success');
+    loadSaseAndDevSecOpsTab();
+  } else {
+    const d = await res.json().catch(() => ({}));
+    showToast(d.detail || 'Erro ao criar política SASE.', 'error');
+  }
+}
+
+/* ---------- Tab: Security Resilience, Vault & DR ---------- */
+async function loadResilienceTab() {
+  loadSecurityVaultPanel();
+  const resRes = await apiFetch('/pillars/resilience');
+  if (resRes.ok) {
+    const tests = await resRes.json();
+    const grid = document.getElementById('resilience-tests-grid');
+    if (grid) {
+      grid.innerHTML = tests.map(t => `
+        <div class="p-4 rounded-xl bg-gray-900 border border-gray-800 space-y-2 text-xs">
+          <div class="flex justify-between"><span class="text-cyan-300 font-bold text-[10px]">${escapeHtml(t.test_type)}</span><span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">${escapeHtml(t.result)}</span></div>
+          <div class="font-bold text-white">${escapeHtml(t.title)}</div>
+          <div class="text-[10px] text-gray-400">${escapeHtml(t.target_system)}</div>
+          <div class="text-[11px] text-gray-300">Imutável: <b>${t.backup_immutable ? 'Sim' : 'Não'}</b> • Air-Gap: <b>${t.air_gapped ? 'Sim' : 'Não'}</b></div>
+          <div class="text-[11px] font-mono text-emerald-400">RTO ${t.rto_actual_minutes}m/${t.rto_target_minutes}m • RPO ${t.rpo_actual_minutes}m/${t.rpo_target_minutes}m</div>
+        </div>
+      `).join('');
+    }
+  }
+  lucide.createIcons();
+}
+
+/* ---------- Tab: Panthera Academy & Security Culture ---------- */
+state.academyFilter = '';
+state.activeCourse = null;
+state.activeLessonIdx = 0;
+
+async function loadAcademyTab() {
+  const params = new URLSearchParams();
+  if (state.academyFilter === 'recommended') params.set('recommended_only', 'true');
+  else if (state.academyFilter) params.set('category', state.academyFilter);
+
+  const [crsRes, progRes, awrRes] = await Promise.all([
+    apiFetch(`/academy/courses?${params.toString()}`),
+    apiFetch('/academy/my-progress'),
+    apiFetch('/pillars/awareness')
+  ]);
+
+  if (progRes.ok) {
+    const p = await progRes.json();
+    if (document.getElementById('academy-kpi-bar')) {
+      renderKpiActionStrip('academy-kpi-bar', [
+        { label: 'Cursos Concluídos', value: p.completed_count, suffix: `/${p.total_courses}`, color: 'emerald', sub: `${Math.round((p.completed_count / Math.max(1, p.total_courses)) * 100)}% da trilha` },
+        { label: 'Aulas Finalizadas', value: p.lessons_completed, color: 'amber', sub: 'Conteúdo interativo' },
+        { label: 'Certificados Emitidos', value: p.certificates_count, color: 'purple', sub: 'Verificáveis em PDF', actionLabel: 'CSV Progresso', onClick: "exportReport('academy_progress','csv')" },
+        { label: 'Média nos Quizzes', value: p.avg_quiz_score_pct, decimals: 1, suffix: '%', color: 'blue', sub: 'Correção no servidor' },
+      ]);
+    }
+  }
+
+  if (crsRes.ok) {
+    const courses = await crsRes.json();
+    const grid = document.getElementById('academy-courses-grid');
+    if (grid) {
+      grid.innerHTML = courses.map(c => {
+        const statusCls = c.status === 'completed'
+          ? 'bg-emerald-500/20 text-emerald-300'
+          : (c.status === 'in_progress' ? 'bg-amber-500/20 text-amber-300' : 'bg-gray-800 text-gray-300');
+        const statusLbl = c.status === 'completed' ? 'Concluído' : (c.status === 'in_progress' ? 'Em andamento' : 'Novo');
+        const btnLbl = c.status === 'completed' ? 'Revisar / Certificado' : (c.status === 'in_progress' ? 'Continuar Curso' : 'Iniciar Curso');
+        return `
+          <div class="p-4 rounded-xl bg-gray-950/85 border ${c.status === 'completed' ? 'border-emerald-500/40' : 'border-gray-800 hover:border-amber-500/50'} flex flex-col justify-between space-y-3 text-xs transition">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap justify-between items-center gap-1">
+                <span class="px-2 py-0.5 rounded bg-gray-800 text-amber-300 text-[10px] font-bold">${escapeHtml(c.category)}</span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold ${statusCls}">${statusLbl}</span>
+              </div>
+              <div class="font-bold text-white text-sm leading-snug">${escapeHtml(c.title)}</div>
+              <p class="text-[11px] text-gray-400 leading-relaxed">${escapeHtml(c.summary)}</p>
+              <div class="flex flex-wrap gap-2 text-[10px] text-gray-300 pt-1">
+                <span>⏱ ${escapeHtml(c.duration_minutes)} min</span>
+                <span>📚 ${escapeHtml(c.lessons_count)} aulas</span>
+                <span>✅ ${escapeHtml(c.quiz_count)} quiz</span>
+                <span class="text-cyan-300">${escapeHtml(c.difficulty)}</span>
+              </div>
+            </div>
+            <div class="space-y-2 pt-2 border-t border-gray-800">
+              <div class="flex justify-between text-[10px] text-gray-400">
+                <span>Progresso</span>
+                <span class="font-mono text-white">${escapeHtml(c.progress_pct)}%</span>
+              </div>
+              <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                <div class="h-full ${c.status === 'completed' ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${Math.min(100, c.progress_pct)}%"></div>
+              </div>
+              ${c.certificate_code ? `<div class="flex items-center justify-between gap-2 text-[10px]"><span class="font-mono text-emerald-400">🏆 ${escapeHtml(c.certificate_code)}</span><button onclick="openCourseCertificate('${escapeJsAttr(c.course_code)}')" class="text-amber-300 hover:underline font-bold">Baixar PDF</button></div>` : ''}
+              <button onclick="openCoursePlayer('${escapeJsAttr(c.course_code)}')" class="w-full py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg transition">${btnLbl}</button>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="text-xs text-gray-400">Nenhum curso encontrado para este filtro.</div>';
+    }
+  }
+
+  if (awrRes.ok) {
+    const camps = await awrRes.json();
+    const awrGrid = document.getElementById('awareness-campaigns-grid');
+    if (awrGrid) {
+      awrGrid.innerHTML = camps.map(c => `
+        <div class="p-4 rounded-xl bg-gray-900 border border-gray-800 space-y-2 text-xs">
+          <div class="flex justify-between"><span class="text-amber-400 font-bold text-[10px]">${escapeHtml(c.campaign_type)}</span><span class="text-emerald-400 text-[10px]">${escapeHtml(c.status)}</span></div>
+          <div class="font-bold text-white">${escapeHtml(c.title)}</div>
+          <div class="text-[11px] text-gray-400">${escapeHtml(c.target_department)} • Adesão ${escapeHtml(c.completion_pct)}%</div>
+          <div class="flex justify-between text-[11px] pt-1 border-t border-gray-800">
+            <span>Clique: <b class="text-amber-300">${escapeHtml(c.click_rate_pct)}%</b></span>
+            <span>Reporte: <b class="text-emerald-400">${escapeHtml(c.report_rate_pct)}%</b></span>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+  lucide.createIcons();
+}
+
+/* ---------- Security Vault, Immutable Encrypted Backups & Break-the-Glass ---------- */
+async function loadSecurityVaultPanel() {
+  const kpi = document.getElementById('vault-kpi-bar');
+  if (!kpi) return;
+  const [pRes, bRes, btgRes] = await Promise.all([
+    apiFetch('/vault/posture'),
+    apiFetch('/vault/backups'),
+    apiFetch('/vault/break-glass'),
+  ]);
+  if (pRes.ok) {
+    const p = await pRes.json();
+    renderKpiActionStrip('vault-kpi-bar', [
+      { label: 'Score de Blindagem', value: p.hardening_score_pct, decimals: 1, suffix: '%', color: p.hardening_score_pct >= 80 ? 'emerald' : 'amber', sub: `${p.db_security?.engine || 'sqlite'} • ${p.db_security?.file_mode_octal || 'ok'}` },
+      { label: 'Backups Imutáveis', value: p.backups_total, color: p.backups_total > 0 ? 'emerald' : 'amber', sub: `${p.backups_verified} verificado(s)`, alert: p.backups_total === 0 ? 'warning' : null, actionLabel: 'Criar Snapshot', onClick: 'createVaultBackup()' },
+      { label: 'Break-the-Glass Ativos', value: p.active_break_glass_count, color: p.active_break_glass_count > 0 ? 'red' : 'cyan', sub: 'Acesso emergencial TTL', alert: p.active_break_glass_count > 0 ? 'danger' : null },
+      { label: 'Modo Lockdown', value: p.lockdown_active ? 100 : 0, suffix: '%', color: p.lockdown_active ? 'red' : 'emerald', sub: p.lockdown_active ? 'Agentes congelados' : 'Operação normal', alert: p.lockdown_active ? 'danger' : null },
+    ]);
+    document.getElementById('vault-checklist-list').innerHTML = (p.checklist || []).map(item => `
+      <div class="p-2 rounded-lg bg-gray-950 border border-gray-800 flex items-center justify-between gap-2">
+        <span class="text-gray-200 font-medium">${item.status === 'ok' ? '✅' : (item.status === 'warn' ? '⚠️' : '❌')} ${escapeHtml(item.control)}</span>
+        <span class="font-mono text-[10px] ${item.status === 'ok' ? 'text-emerald-400' : (item.status === 'warn' ? 'text-amber-300' : 'text-red-400')}">${escapeHtml(item.detail)}</span>
+      </div>
+    `).join('');
+    document.getElementById('vault-prod-recs').innerHTML = `<div class="font-bold text-gray-300 mb-1">Recomendações de Blindagem em Produção:</div>` +
+      (p.production_recommendations || []).map(r => `<div>• ${escapeHtml(r)}</div>`).join('');
+  }
+  if (bRes.ok) {
+    const backups = await bRes.json();
+    document.getElementById('vault-backups-list').innerHTML = backups.map(b => `
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <span class="font-mono font-bold text-emerald-400 text-[11px]">${escapeHtml(b.backup_id)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${b.last_verified_status === 'Verified' ? 'bg-emerald-500/20 text-emerald-300' : (b.last_verified_status === 'Failed' ? 'bg-red-500/20 text-red-300' : 'bg-gray-800 text-amber-300')}">${escapeHtml(b.last_verified_status)}</span>
+        </div>
+        <div class="text-[10px] text-gray-400 font-mono truncate">sha256:${escapeHtml((b.ciphertext_sha256 || '').slice(0, 28))}… • ${(Number(b.size_bytes || 0) / 1024).toFixed(1)} KB • Imutável</div>
+        <div class="flex justify-between items-center pt-1">
+          <span class="text-[10px] text-gray-500">${escapeHtml(formatDateTimeTz(b.created_at))}</span>
+          <button type="button" onclick="verifyVaultBackup('${escapeJsAttr(b.backup_id)}')" class="px-2 py-0.5 bg-gray-800 hover:bg-emerald-700 text-emerald-300 hover:text-white rounded text-[10px] font-bold">Verificar Integridade</button>
+        </div>
+      </div>
+    `).join('') || '<div class="p-3 rounded-xl bg-gray-950 border border-gray-800 text-gray-500">Nenhum snapshot criado ainda. Clique em "Criar Snapshot Imutável".</div>';
+  }
+  if (btgRes.ok) {
+    const list = await btgRes.json();
+    document.getElementById('vault-btg-list').innerHTML = list.map(s => `
+      <div class="p-2.5 rounded-xl bg-gray-950 border ${s.status === 'Active' ? 'border-red-500/50' : 'border-gray-800'} flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <span class="font-mono font-bold text-amber-400">${escapeHtml(s.session_code)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ml-1 ${s.status === 'Active' ? 'bg-red-500/20 text-red-300' : 'bg-gray-800 text-gray-400'}">${escapeHtml(s.status)}</span>
+          <span class="text-white ml-1 font-semibold">${escapeHtml(s.emergency_scope)}</span>
+          <span class="text-gray-400 ml-1">(${escapeHtml(s.linked_incident)})</span>
+          <div class="text-[10px] text-gray-400">${escapeHtml(s.requested_by)} • ${escapeHtml(s.justification)}</div>
+        </div>
+        ${s.status === 'Active' ? `<button type="button" onclick="revokeBreakGlass('${escapeJsAttr(s.session_code)}')" class="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-bold">Revogar</button>` : `<span class="text-[10px] text-gray-500 font-mono">Exp: ${escapeHtml(formatDateTimeTz(s.expires_at))}</span>`}
+      </div>
+    `).join('') || '<div class="text-gray-500 text-[11px]">Nenhuma sessão Break-the-Glass registrada.</div>';
+  }
+}
+
+async function createVaultBackup() {
+  showToast('Gerando snapshot criptografado (Fernet AES + HMAC-SHA256)...', 'info');
+  const res = await apiFetch('/vault/backups/create', { method: 'POST' });
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    return showToast(d.detail || 'Erro ao criar snapshot.', 'error');
+  }
+  const d = await res.json();
+  showToast(`Snapshot imutável ${d.backup_id} criado e selado com SHA-256!`, 'success');
+  loadSecurityVaultPanel();
+}
+
+async function verifyVaultBackup(backupId) {
+  const res = await apiFetch(`/vault/backups/${encodeURIComponent(backupId)}/verify`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  showToast(d.message || (res.ok ? 'Backup verificado!' : 'Falha na verificação!'), d.success ? 'success' : 'error');
+  loadSecurityVaultPanel();
+}
+
+async function activateBreakGlass(e) {
+  e.preventDefault();
+  const payload = {
+    emergency_scope: document.getElementById('btg-scope').value,
+    linked_incident: document.getElementById('btg-incident').value.trim(),
+    justification: document.getElementById('btg-justification').value.trim(),
+    ttl_minutes: Number(document.getElementById('btg-ttl').value || 30),
+  };
+  const res = await apiFetch('/vault/break-glass/activate', { method: 'POST', body: JSON.stringify(payload) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao ativar Break-the-Glass.', 'error');
+  const banner = document.getElementById('btg-token-banner');
+  banner.classList.remove('hidden');
+  banner.innerHTML = `<div class="font-bold text-amber-300">🔑 ${escapeHtml(d.session_code)} ativado — Alerta executivo enviado!</div><div class="font-mono text-white break-all">Token único: <b>${escapeHtml(d.one_time_emergency_token)}</b></div><div class="text-[10px] text-amber-200">${escapeHtml(d.warning)}</div>`;
+  showToast(`Break-the-Glass ${d.session_code} ativado com alerta executivo!`, 'success');
+  loadSecurityVaultPanel();
+}
+
+async function revokeBreakGlass(code) {
+  const res = await apiFetch(`/vault/break-glass/${encodeURIComponent(code)}/revoke`, { method: 'POST' });
+  if (res.ok) { showToast(`Sessão ${code} revogada.`, 'info'); loadSecurityVaultPanel(); }
+}
+
+async function togglePanicLockdown(release) {
+  const reason = release ? 'Liberação controlada após estabilização.' : 'Acionamento de emergência via Cockpit de Resiliência.';
+  const res = await apiFetch('/vault/panic-lockdown', {
+    method: 'POST',
+    body: JSON.stringify({ reason, release }),
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(
+      release ? `Lockdown liberado: ${d.agents_affected} agentes em co_pilot.` : `🚨 LOCKDOWN ATIVO: ${d.agents_affected} agentes pausados e ${d.revoked_break_glass_sessions} sessão(ões) BTG revogada(s)!`,
+      release ? 'success' : 'error',
+    );
+    loadSecurityVaultPanel();
+  }
+}
+
+function filterAcademy(filterVal) {
+  state.academyFilter = filterVal;
+  document.querySelectorAll('.acad-pill').forEach(b => {
+    b.className = 'acad-pill px-3 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700';
+  });
+  const idMap = { '': 'acad-pill-all', 'Conceitos Atuais': 'acad-pill-concepts', 'Uso por Papel': 'acad-pill-roles', recommended: 'acad-pill-rec' };
+  const active = document.getElementById(idMap[filterVal]);
+  if (active) active.className = 'acad-pill px-3 py-1 rounded-full bg-amber-500 text-black font-bold';
+  loadAcademyTab();
+}
+
+async function openCoursePlayer(courseCode) {
+  const res = await apiFetch(`/academy/courses/${encodeURIComponent(courseCode)}`);
+  if (!res.ok) return showToast('Não foi possível abrir o curso.', 'error');
+  state.activeCourse = await res.json();
+  state.activeLessonIdx = 0;
+
+  document.getElementById('cp-course-code').textContent = state.activeCourse.course_code;
+  document.getElementById('cp-course-badge').textContent = `${state.activeCourse.difficulty} • ${state.activeCourse.duration_minutes} min`;
+  document.getElementById('cp-course-title').textContent = state.activeCourse.title;
+
+  renderCourseNav();
+  renderActiveLesson(0);
+  openModal('modal-course-player');
+}
+
+function renderCourseNav() {
+  const c = state.activeCourse;
+  if (!c) return;
+  const doneSet = new Set(c.completed_lessons || []);
+  document.getElementById('cp-lesson-nav').innerHTML = (c.lessons || []).map((l, idx) => {
+    const isDone = doneSet.has(l.number);
+    return `
+      <button onclick="renderActiveLesson(${idx})" class="w-full text-left px-3 py-2 rounded-lg text-xs border transition flex items-start gap-2 ${idx === state.activeLessonIdx ? 'bg-gray-800 border-amber-500/40 text-white' : 'bg-gray-900/60 border-gray-800 text-gray-300 hover:bg-gray-800/80'}">
+        <span class="mt-0.5">${isDone ? '✅' : '○'}</span>
+        <span class="leading-snug"><b>${l.number}.</b> ${escapeHtml(l.title)}</span>
+      </button>
+    `;
+  }).join('');
+  document.getElementById('cp-quiz-badge').textContent = c.status === 'completed' ? `🏆 ${c.quiz_score_pct}%` : `${c.quiz.length} q.`;
+}
+
+function renderActiveLesson(idx) {
+  state.activeLessonIdx = idx;
+  const c = state.activeCourse;
+  const l = c.lessons[idx];
+  if (!l) return;
+  renderCourseNav();
+
+  const isDone = (c.completed_lessons || []).includes(l.number);
+  const takeaways = (l.takeaways || []).map(t => `<li class="flex items-start gap-2"><span class="text-amber-400">▸</span><span>${escapeHtml(t)}</span></li>`).join('');
+  const nextIsQuiz = idx === c.lessons.length - 1;
+
+  document.getElementById('cp-content-area').innerHTML = `
+    <div class="space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-mono text-amber-400">AULA ${l.number} DE ${c.lessons.length} • ${escapeHtml(l.duration_min || 10)} MIN</span>
+        ${isDone ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">✓ Concluída</span>' : ''}
+      </div>
+      <h4 class="text-xl font-bold text-white">${escapeHtml(l.title)}</h4>
+      <p class="text-gray-200 leading-relaxed text-[13.5px]">${escapeHtml(l.content)}</p>
+      <div class="p-4 rounded-xl bg-gray-950/80 border border-amber-500/25 space-y-2">
+        <div class="text-xs font-bold text-amber-400 uppercase tracking-wider">Pontos-Chave</div>
+        <ul class="space-y-1.5 text-xs text-gray-200">${takeaways}</ul>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-800">
+        ${l.practice_tab ? `<button onclick="closeModal('modal-course-player'); switchTab('${escapeJsAttr(l.practice_tab)}')" class="px-3 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-cyan-300 text-xs font-semibold">${escapeHtml(l.practice_label || 'Praticar na plataforma')} →</button>` : '<span></span>'}
+        <button onclick="completeActiveLesson(${l.number}, ${nextIsQuiz})" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold">
+          ${nextIsQuiz ? 'Concluir Aula & Ir para Quiz →' : 'Marcar como Concluída & Próxima →'}
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+async function completeActiveLesson(lessonNum, goQuiz) {
+  const c = state.activeCourse;
+  const res = await apiFetch(`/academy/courses/${encodeURIComponent(c.course_code)}/lessons/${lessonNum}/complete`, { method: 'POST' });
+  if (res.ok) {
+    const data = await res.json();
+    c.completed_lessons = data.completed_lessons;
+    c.progress_pct = data.progress_pct;
+    showToast(`Aula ${lessonNum} concluída! Progresso: ${data.progress_pct}%`, 'success');
+    loadAcademyTab();
+    if (goQuiz) showCourseQuiz();
+    else renderActiveLesson(state.activeLessonIdx + 1);
+  }
+}
+
+function showCourseQuiz() {
+  state.activeLessonIdx = -1;
+  renderCourseNav();
+  const c = state.activeCourse;
+  const certBanner = c.certificate_code ? `
+    <div class="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-1">
+        <div class="font-bold text-sm text-emerald-300">🏆 Curso Aprovado — Certificado Emitido!</div>
+        <div>Código de verificação: <span class="font-mono font-bold text-white">${escapeHtml(c.certificate_code)}</span> • Nota: <b>${escapeHtml(c.quiz_score_pct)}%</b></div>
+      </div>
+      <button type="button" onclick="openCourseCertificate('${escapeJsAttr(c.course_code)}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs">Imprimir / PDF</button>
+    </div>
+  ` : '';
+
+  document.getElementById('cp-content-area').innerHTML = `
+    <form onsubmit="submitActiveQuiz(event)" class="space-y-4">
+      ${certBanner}
+      <div>
+        <h4 class="text-lg font-bold text-white">Avaliação Final — ${escapeHtml(c.title)}</h4>
+        <p class="text-xs text-gray-400">Nota mínima para certificação: <b>${escapeHtml(c.pass_score_pct)}%</b>. Correção executada no servidor.</p>
+      </div>
+      ${c.quiz.map((q, qIdx) => `
+        <div class="p-4 rounded-xl bg-gray-950/80 border border-gray-800 space-y-2 text-xs">
+          <div class="font-bold text-white">${qIdx + 1}. ${escapeHtml(q.question)}</div>
+          <div class="space-y-1.5">
+            ${q.options.map((opt, oIdx) => `
+              <label class="flex items-center gap-2 p-2 rounded-lg bg-gray-900/70 hover:bg-gray-800 cursor-pointer text-gray-200">
+                <input type="radio" name="q_${qIdx}" value="${oIdx}" required class="accent-amber-500" />
+                <span>${escapeHtml(opt)}</span>
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('')}
+      <div id="cp-quiz-feedback" class="hidden space-y-2"></div>
+      <div class="flex justify-end">
+        <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Enviar Avaliação</button>
+      </div>
+    </form>
+  `;
+}
+
+async function submitActiveQuiz(e) {
+  e.preventDefault();
+  const c = state.activeCourse;
+  const answers = c.quiz.map((_, qIdx) => {
+    const checked = document.querySelector(`input[name="q_${qIdx}"]:checked`);
+    return checked ? Number(checked.value) : -1;
+  });
+  const res = await apiFetch(`/academy/courses/${encodeURIComponent(c.course_code)}/submit-quiz`, {
+    method: 'POST',
+    body: JSON.stringify({ answers })
+  });
+  if (!res.ok) return showToast('Erro ao enviar avaliação.', 'error');
+  const d = await res.json();
+  const box = document.getElementById('cp-quiz-feedback');
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="p-4 rounded-xl border ${d.passed ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200' : 'bg-red-500/15 border-red-500/40 text-red-200'} text-xs space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-sm font-bold">${d.passed ? '🏆 Aprovado!' : 'Tente novamente'} — Nota: ${d.score_pct}% (${d.correct_count}/${d.total_questions})</div>
+        ${d.certificate_code ? `<button type="button" onclick="openCourseCertificate('${escapeJsAttr(c.course_code)}')" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs">Imprimir Certificado (PDF)</button>` : ''}
+      </div>
+      ${d.certificate_code ? `<div class="font-mono text-white">Certificado: <b>${escapeHtml(d.certificate_code)}</b></div>` : ''}
+      <div class="space-y-1 pt-1 border-t border-white/10">
+        ${d.feedback.map(f => `<div>${f.correct ? '✅' : '❌'} Q${f.question_index + 1}: ${escapeHtml(f.explanation)}</div>`).join('')}
+      </div>
+    </div>
+  `;
+  if (d.passed) {
+    c.status = 'completed';
+    c.quiz_score_pct = d.score_pct;
+    c.certificate_code = d.certificate_code;
+    c.completed_lessons = c.lessons.map(l => l.number);
+    renderCourseNav();
+    loadAcademyTab();
+    showToast(`Parabéns! Certificado ${d.certificate_code} emitido!`, 'success');
+  } else {
+    showToast(`Nota ${d.score_pct}%. Revise as aulas e tente novamente.`, 'error');
+  }
+}
+
+/* ---------- Tab: Universal Ingestion Hub ---------- */
+state.ingestSamples = {};
+async function loadIngestTab() {
+  const [fmtRes, histRes] = await Promise.all([
+    apiFetch('/ingest/formats'),
+    apiFetch('/ingest/history')
+  ]);
+  if (fmtRes.ok) {
+    const data = await fmtRes.json();
+    state.ingestSamples = data.samples || {};
+    const area = document.getElementById('ingest-json-input');
+    if (area && !area.value.trim() && state.ingestSamples.xdr) {
+      area.value = JSON.stringify(state.ingestSamples.xdr, null, 2);
+    }
+  }
+  if (histRes.ok) {
+    const list = await histRes.json();
+    document.getElementById('ingest-history-list').innerHTML = list.map(h => `
+      <div class="p-3 rounded-lg bg-gray-950 border border-gray-800 flex flex-wrap justify-between gap-2">
+        <div>
+          <span class="font-mono font-bold text-amber-400">${escapeHtml(h.batch_id)}</span>
+          <span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 text-[10px] ml-1">${escapeHtml(h.source_type)}</span>
+          <span class="text-gray-300 ml-1">${escapeHtml(h.summary)}</span>
+        </div>
+        <span class="text-[10px] text-gray-400 font-mono">${escapeHtml(h.ingested_by)}</span>
+      </div>
+    `).join('') || '<div class="text-gray-500">Nenhum lote ingerido ainda.</div>';
+  }
+}
+
+function loadIngestSample(key) {
+  if (state.ingestSamples[key]) {
+    document.getElementById('ingest-json-input').value = JSON.stringify(state.ingestSamples[key], null, 2);
+  }
+}
+
+async function submitUniversalIngest() {
+  const raw = document.getElementById('ingest-json-input').value;
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { return showToast('JSON inválido!', 'error'); }
+  const res = await apiFetch('/ingest/telemetry', { method: 'POST', body: JSON.stringify(parsed) });
+  const data = await res.json().catch(() => ({}));
+  const out = document.getElementById('ingest-result-output');
+  out.classList.remove('hidden');
+  out.textContent = JSON.stringify(data, null, 2);
+  if (res.ok) {
+    showToast(`Lote ${data.batch_id} ingerido (${data.records_persisted} registros, ${data.correlated_incidents_created} incidentes correlacionados)!`, 'success');
+    loadIngestTab();
+  } else {
+    showToast(data.detail || 'Erro na ingestão', 'error');
+  }
+}
+
+async function openCourseCertificate(courseCode) {
+  const res = await apiFetch(`/academy/courses/${encodeURIComponent(courseCode)}/certificate`);
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    return showToast(d.detail || 'Certificado indisponível.', 'error');
+  }
+  const blob = await res.blob();
+  openBlobInNewTab(blob, `certificado_${courseCode}.html`);
+}
+
+async function downloadCsvTemplate() {
+  const src = document.getElementById('csv-source-type')?.value || 'grc_controls';
+  const res = await apiFetch(`/reports/csv-template/${encodeURIComponent(src)}`);
+  if (!res.ok) return showToast('Modelo CSV não encontrado.', 'error');
+  const blob = await res.blob();
+  triggerBlobDownload(blob, `panthera_template_${src}.csv`);
+  showToast(`Modelo CSV (${src}) baixado!`, 'success');
+}
+
+async function submitCsvIngest(e) {
+  e.preventDefault();
+  const file = document.getElementById('csv-file-input').files[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append('source_type', document.getElementById('csv-source-type').value);
+  form.append('source_vendor', document.getElementById('csv-vendor').value);
+  form.append('file', file);
+  const headers = {};
+  if (state.token) headers['Authorization'] = `Bearer ${state.token}`;
+  const res = await fetch(`${API_BASE}/ingest/csv`, { method: 'POST', body: form, headers });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) {
+    showToast(`CSV ingerido: ${data.records_persisted}/${data.records_received} registros!`, 'success');
+    loadIngestTab();
+  } else {
+    showToast(data.detail || 'Erro no upload CSV', 'error');
+  }
+}
+
+/* ---------- Floating AI Security Copilot Chatbot ---------- */
+state.copilotInitialized = false;
+
+function formatBotMarkdown(text) {
+  return escapeHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+    .replace(/`([^`]+)`/g, '<code class="px-1 py-0.5 rounded bg-gray-950 text-amber-300 font-mono text-[11px]">$1</code>')
+    .replace(/\n/g, '<br>');
+}
+
+function toggleCopilotDrawer(forceState) {
+  const drawer = document.getElementById('copilot-drawer');
+  if (!drawer) return;
+  const show = typeof forceState === 'boolean' ? forceState : drawer.classList.contains('hidden');
+  drawer.classList.toggle('hidden', !show);
+  if (show) {
+    if (!state.copilotInitialized) initCopilotChat();
+    setTimeout(() => document.getElementById('copilot-input')?.focus(), 80);
+  }
+  lucide.createIcons();
+}
+
+async function initCopilotChat() {
+  state.copilotInitialized = true;
+  const box = document.getElementById('copilot-messages');
+  const lang = window.pantheraLocale.lang || 'pt-BR';
+  const welcome = {
+    'pt-BR': '🐾 Olá! Sou o **Panthera Copilot IA**, protegido por guardrails contra prompt injection.\nPergunte sobre postura, incidentes, CVEs/KEV, LGPD, ITSM, auditoria SHA-256 ou peça **"orquestrar agentes"**.',
+    'en-US': '🐾 Hi! I am **Panthera AI Copilot**, protected by prompt-injection guardrails.\nAsk about posture, incidents, CVEs/KEV, LGPD, ITSM, SHA-256 audit logs, or say **"orchestrate agents"**.',
+    'es-ES': '🐾 ¡Hola! Soy **Panthera Copilot IA**, protegido por guardrails anti-injection.\nPregunta sobre postura, incidentes, CVEs/KEV, LGPD, ITSM, auditoría SHA-256 o di **"orquestar agentes"**.',
+  };
+  if (box && !box.children.length) {
+    appendBotBubble({
+      reply: welcome[lang] || welcome['pt-BR'],
+      guardrail_status: 'SAFE',
+      data_cards: [{ label: 'Guardrail', value: 'ON' }, { label: 'Mode', value: 'Live DB' }],
+    });
+  }
+  await loadCopilotSuggestions();
+}
+
+async function loadCopilotSuggestions() {
+  const lang = window.pantheraLocale.lang || 'pt-BR';
+  try {
+    const res = await apiFetch(`/chatbot/suggestions?language=${encodeURIComponent(lang)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    renderCopilotSuggestions((data.suggestions || []).slice(0, 4));
+  } catch {}
+}
+
+function renderCopilotSuggestions(items) {
+  const el = document.getElementById('copilot-suggestions');
+  if (!el) return;
+  el.innerHTML = (items || []).map(txt => `
+    <button type="button" onclick="sendCopilotQuick('${escapeJsAttr(txt)}')"
+      class="px-2 py-1 rounded-full bg-gray-900 hover:bg-amber-500/20 border border-gray-700 hover:border-amber-500/40 text-[10px] text-gray-300 hover:text-amber-200 transition">
+      ${escapeHtml(txt)}
+    </button>
+  `).join('');
+}
+
+function clearCopilotChat() {
+  const box = document.getElementById('copilot-messages');
+  if (box) box.innerHTML = '';
+  state.copilotInitialized = false;
+  initCopilotChat();
+}
+
+function sendCopilotQuick(text) {
+  const input = document.getElementById('copilot-input');
+  if (input) input.value = text;
+  submitCopilotMessage({ preventDefault() {} });
+}
+
+function appendUserBubble(text) {
+  const box = document.getElementById('copilot-messages');
+  const div = document.createElement('div');
+  div.className = 'chat-bubble-user';
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendBotBubble(data) {
+  const box = document.getElementById('copilot-messages');
+  const div = document.createElement('div');
+  const blocked = data.guardrail_status === 'BLOCKED';
+  div.className = `chat-bubble-bot ${blocked ? 'chat-bubble-blocked' : ''}`;
+  const cards = (data.data_cards || []).map(c =>
+    `<span class="px-2 py-0.5 rounded-md bg-gray-950/90 border border-gray-700/80 text-[10px] font-mono text-gray-200"><b class="text-amber-400">${escapeHtml(c.label)}:</b> ${escapeHtml(c.value)}</span>`
+  ).join('');
+  const navBtn = data.navigate_tab
+    ? `<button type="button" onclick="switchTab('${escapeJsAttr(data.navigate_tab)}')" class="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[10px] font-bold">Abrir aba →</button>`
+    : '';
+  div.innerHTML = `
+    <div>${formatBotMarkdown(data.reply || '')}</div>
+    ${cards ? `<div class="mt-2 flex flex-wrap gap-1.5">${cards}</div>` : ''}
+    ${navBtn}
+  `;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function submitCopilotMessage(e) {
+  e.preventDefault();
+  const input = document.getElementById('copilot-input');
+  const text = (input?.value || '').trim();
+  if (!text) return;
+  input.value = '';
+  appendUserBubble(text);
+
+  const box = document.getElementById('copilot-messages');
+  const typing = document.createElement('div');
+  typing.className = 'chat-bubble-bot flex items-center gap-1.5 py-2.5';
+  typing.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+  box.appendChild(typing);
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const res = await apiFetch('/chatbot/message', {
+      method: 'POST',
+      body: JSON.stringify({ message: text, language: window.pantheraLocale.lang || 'pt-BR' })
+    });
+    typing.remove();
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      appendBotBubble({ reply: err.detail || 'Erro ao consultar o Copilot.', guardrail_status: 'SAFE' });
+      return;
+    }
+    const data = await res.json();
+    appendBotBubble(data);
+    if (data.suggested_actions?.length) renderCopilotSuggestions(data.suggested_actions);
+    if (data.intent === 'orchestrate_agents' || data.intent === 'run_single_agent') {
+      if (state.activeTab === 'agents') loadAgentsTab();
+      loadDashboardSummary();
+    }
+  } catch {
+    typing.remove();
+    appendBotBubble({ reply: 'Servidor offline. Verifique se o backend FastAPI está em execução.', guardrail_status: 'SAFE' });
+  }
+}
+
+/* ---------- Executive Presentation / Showcase Deck (6 Slides + 8 Industries) ---------- */
+state.showcaseSlide = 0;
+state.showcaseIndustry = 'finance';
+state.showcaseLive = null;
+
+const SHOWCASE_INDUSTRIES = {
+  finance: {
+    name: 'Bancos & Serviços Financeiros',
+    icon: '🏦',
+    frameworks: 'BACEN CMN 4.893 • PCI-DSS 4.0 • DORA • LGPD',
+    risks: 'Fraude Pix/APIs, roubo de credenciais, ransomware em core banking e risco de terceiros.',
+    value: 'Visibilidade unificada de postura, ITDR/CAEP sub-500ms, trilha imutável SHA-256 para auditoria regulatória e Break-the-Glass controlado.',
+    kpi: 'MTTR sub-5s • Prontidão DORA & LGPD em tempo real',
+  },
+  health: {
+    name: 'Saúde & Hospitais',
+    icon: '🏥',
+    frameworks: 'LGPD (Dados Sensíveis) • HIPAA • ISO/IEC 27001',
+    risks: 'Ransomware paralisando prontuários, vazamento de dados clínicos e dispositivos IoMT expostos.',
+    value: 'Backups imutáveis Fernet AES com verificação de integridade, descoberta CTEM contínua e treinamentos anti-phishing na Panthera Academy.',
+    kpi: 'RTO/RPO auditáveis • Proteção anti-ransomware WORM',
+  },
+  retail: {
+    name: 'Varejo & E-commerce',
+    icon: '🛒',
+    frameworks: 'PCI-DSS 4.0 • LGPD • NIST CSF 2.0',
+    risks: 'Ataques a APIs de checkout, credential stuffing, bots e indisponibilidade em picos (Black Friday).',
+    value: 'SASE/SSE em borda, DevSecOps Shift-Left com Auto-Fix de SQLi/XSS/Secrets e geração automática de tickets ITSM para engenharia.',
+    kpi: '0 vazamentos de chaves • Correção de código automatizada',
+  },
+  industry: {
+    name: 'Indústria, Energia & OT/ICS',
+    icon: '⚡',
+    frameworks: 'IEC 62443 • NIS2 • ISO/IEC 27001',
+    risks: 'Propagação lateral TI→OT, falhas em sistemas legados e paradas fabris por ransomware.',
+    value: 'Zero Trust com microsegmentação, descoberta híbrida (On-Prem/VMware/Proxmox/Edge) e Panic Lockdown para contenção imediata.',
+    kpi: 'Visibilidade TI/OT/Edge em um único mapa orbital',
+  },
+  gov: {
+    name: 'Setor Público & Governo',
+    icon: '🏛️',
+    frameworks: 'LGPD • NIST CSF 2.0 • PQC FIPS 203/204/205',
+    risks: 'Exposição de dados de cidadãos, ataques APT persistentes e obsolescência criptográfica.',
+    value: 'Auditoria SHA-256 anti-adulteração, segregação rígida de funções (SoD), software aberto MIT sem lock-in e inventário PQC.',
+    kpi: 'Transparência auditável • Independência de fornecedor',
+  },
+  tech: {
+    name: 'Tecnologia & SaaS',
+    icon: '💻',
+    frameworks: 'SOC 2 Type II • ISO 27001 • OWASP ASVS / LLM Top 10',
+    risks: 'Supply-chain (SCA/SBOM), segredos hardcoded, vulnerabilidades em K8s e prompt injection em LLMs.',
+    value: 'Estúdio Dev Auto-Fix com Unified Diff, AI Agent Guardrails, descoberta AWS/Azure/GCP/Kubernetes e agentes DevSecOps autônomos.',
+    kpi: 'Shift-Left real • 4 agentes dedicados para desenvolvedores',
+  },
+  telecom: {
+    name: 'Telecom & Infraestrutura Crítica',
+    icon: '📡',
+    frameworks: 'NIS2 • DORA • Zero Trust Architecture',
+    risks: 'Ataques DDoS, comprometimento de identidades de máquina/APIs e latência em PoPs distribuídos.',
+    value: 'Monitoramento SASE/Edge com roteamento automático de tickets, 30+ conectores OCSF v1.2 e mapa interativo de volume trafegado.',
+    kpi: 'Correlação multi-fornecedor • Alertas SLA automáticos',
+  },
+  agro: {
+    name: 'Logística & Agronegócio',
+    icon: '🚜',
+    frameworks: 'LGPD • ISO 27001 • NIST CSF 2.0',
+    risks: 'Ransomware em centros de distribuição, fraudes em ERP/WMS e sites remotos com conectividade híbrida.',
+    value: 'SASE para filiais remotas, triagem N1 automatizada via agentes ITSM, simulações de phishing e recuperação de desastres validada.',
+    kpi: 'Operação contínua multi-unidade sem sobrecarregar TI',
+  },
+};
+
+async function openExecutiveShowcase() {
+  state.showcaseSlide = 0;
+  openModal('modal-executive-showcase');
+  const [sumR, vaultR, agR, repR] = await Promise.all([
+    apiFetch('/dashboard/summary'),
+    apiFetch('/vault/posture'),
+    apiFetch('/agents/'),
+    apiFetch('/reports/catalog'),
+  ]);
+  state.showcaseLive = {
+    summary: sumR.ok ? await sumR.json() : state.lastSummary,
+    vault: vaultR.ok ? await vaultR.json() : null,
+    agents: agR.ok ? (await agR.json()).length : 18,
+    reports: repR.ok ? (await repR.json()).total : 32,
+  };
+  renderShowcaseSlide();
+}
+
+function stepShowcaseSlide(delta) {
+  state.showcaseSlide = Math.max(0, Math.min(5, state.showcaseSlide + delta));
+  renderShowcaseSlide();
+}
+
+function goShowcaseSlide(idx) {
+  state.showcaseSlide = idx;
+  renderShowcaseSlide();
+}
+
+function selectShowcaseIndustry(key) {
+  state.showcaseIndustry = key;
+  renderShowcaseSlide();
+}
+
+document.addEventListener('keydown', (ev) => {
+  const modal = document.getElementById('modal-executive-showcase');
+  if (!modal || modal.classList.contains('hidden')) return;
+  if (ev.key === 'ArrowRight') stepShowcaseSlide(1);
+  if (ev.key === 'ArrowLeft') stepShowcaseSlide(-1);
+});
+
+function renderShowcaseSlide() {
+  const body = document.getElementById('showcase-body');
+  const counter = document.getElementById('showcase-slide-counter');
+  const dots = document.getElementById('showcase-dots');
+  const prevBtn = document.getElementById('showcase-prev-btn');
+  const nextBtn = document.getElementById('showcase-next-btn');
+  if (!body) return;
+
+  const s = state.showcaseLive?.summary || state.lastSummary || {};
+  const v = state.showcaseLive?.vault || {};
+  const agentsCnt = state.showcaseLive?.agents || 18;
+  const reportsCnt = state.showcaseLive?.reports || 32;
+  const idx = state.showcaseSlide;
+
+  if (counter) counter.textContent = `Slide ${idx + 1} / 6`;
+  if (prevBtn) prevBtn.disabled = idx === 0;
+  if (nextBtn) nextBtn.textContent = idx === 5 ? 'Concluir ✓' : 'Próximo →';
+  if (nextBtn) nextBtn.onclick = idx === 5 ? () => closeModal('modal-executive-showcase') : () => stepShowcaseSlide(1);
+  if (dots) {
+    dots.innerHTML = [0, 1, 2, 3, 4, 5].map(i => `
+      <button type="button" onclick="goShowcaseSlide(${i})" class="h-2 rounded-full transition-all ${i === idx ? 'w-7 bg-amber-400' : 'w-2 bg-gray-700 hover:bg-gray-500'}" aria-label="Slide ${i + 1}"></button>
+    `).join('');
+  }
+
+  const jumpBtn = (tab, lbl) => `<button type="button" onclick="closeModal('modal-executive-showcase'); switchTab('${tab}')" class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold">${lbl}</button>`;
+
+  const slides = [
+    // Slide 1: Vision & Live KPIs
+    `
+      <div class="text-center space-y-3 py-2 motion-pop">
+        <span class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-bold uppercase tracking-wider">Plataforma Operacional de Cibersegurança • MIT License</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight">Segurança Unificada, Autônoma e Auditável em <span class="text-amber-400">Um Único Cockpit</span></h2>
+        <p class="text-sm text-gray-300 max-w-2xl mx-auto">A <b>Panthera onca</b> substitui silos desconectados por uma malha colaborativa CSMA — unindo prevenção, detecção, resposta automatizada, ITSM, conformidade regulatória e capacitação.</p>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-center motion-stagger">
+        ${[
+          ['Postura CSMA', `${s.overall_security_posture_score ?? '--'}%`, 'amber'],
+          ['Conectores', s.connected_tools_count ?? '30', 'blue'],
+          ['Agentes IA', agentsCnt, 'emerald'],
+          ['Relatórios', reportsCnt, 'purple'],
+          ['Academia', '10 cursos', 'cyan'],
+          ['Blindagem', `${v.hardening_score_pct ?? '88.9'}%`, 'pink'],
+        ].map(([l, val, c]) => `
+          <div class="p-3.5 rounded-xl bg-gray-950/90 border border-gray-800">
+            <div class="text-2xl font-extrabold text-${c}-400">${escapeHtml(val)}</div>
+            <div class="text-[10px] text-gray-400 uppercase font-semibold mt-1">${escapeHtml(l)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="flex flex-wrap justify-center gap-2 pt-2">
+        ${jumpBtn('cockpit', 'Ver Cockpit Geral →')}
+        ${jumpBtn('mesh', 'Explorar Mapa CSMA →')}
+        ${jumpBtn('academy', 'Panthera Academy →')}
+        ${jumpBtn('resilience', 'Cofre & Resiliência →')}
+        ${jumpBtn('reports', 'Ver 32 Relatórios →')}
+      </div>
+    `,
+    // Slide 2: 9 Strategic Criteria
+    `
+      <div class="space-y-1">
+        <span class="text-[11px] font-bold text-emerald-400 uppercase">Arquitetura Moderna</span>
+        <h2 class="text-xl font-extrabold text-white">Atendimento Completo aos 9 Critérios de Cibersegurança</h2>
+        <p class="text-xs text-gray-400">Cada pilar opera integrado em tempo real com ingestão universal (JSON, SARIF, CycloneDX SBOM, STIX 2.1 e CSV).</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs motion-stagger">
+        ${[
+          ['Zero Trust', 'Validação contínua de identidade, contexto, Passkey FIDO2 e saúde do dispositivo.', 'arch'],
+          ['Malha CSMA', '4 camadas interoperáveis (Identity Fabric, OCSF v1.2, OPA/Rego e SOAR).', 'csma'],
+          ['SASE & SSE', 'Convergência SD-WAN, FWaaS, SWG, CASB e ZTNA com monitoramento de latência.', 'sase'],
+          ['DevSecOps', 'Shift-Left com SAST, SCA/SBOM, Containers, IaC e gates CI/CD automáticos.', 'sase'],
+          ['CTEM (5 Etapas)', 'Scoping → Discovery → Prioritization → Validation → Mobilization (CISA KEV/EPSS).', 'red'],
+          ['XDR & SOAR', 'Correlação multi-domínio e playbooks automáticos de contenção sub-5s.', 'blue'],
+          ['ITDR', 'Proteção contra roubo de credenciais humanas, APIs, bots e agentes IA.', 'csma'],
+          ['NIST / ISO / DORA / LGPD', 'GRC, Risk Register e matriz de conformidade executiva exportável.', 'grc'],
+          ['Panthera Academy', '10 cursos executáveis, quizzes no servidor, certificados PDF e campanhas anti-phishing.', 'academy'],
+        ].map(([t, d, tab]) => `
+          <button type="button" onclick="closeModal('modal-executive-showcase'); switchTab('${tab}')" class="text-left p-3.5 rounded-xl bg-gray-950/90 border border-gray-800 hover:border-amber-500/50 transition space-y-1">
+            <div class="font-bold text-amber-300">${t}</div>
+            <div class="text-[11px] text-gray-300">${d}</div>
+          </button>
+        `).join('')}
+      </div>
+    `,
+    // Slide 3: Autonomous Agents, Code Auto-Fix & ITSM
+    `
+      <div class="space-y-1">
+        <span class="text-[11px] font-bold text-amber-400 uppercase">Automação Real</span>
+        <h2 class="text-xl font-extrabold text-white">18 Agentes Autônomos, Auto-Fix de Código & ITSM Inteligente</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs motion-stagger">
+        <div class="p-4 rounded-xl bg-gray-950/90 border border-amber-500/30 space-y-2">
+          <div class="text-sm font-bold text-amber-400">🛡️ 8 Agentes de Segurança</div>
+          <p class="text-gray-300">GRC/LGPD, Blue Team/SOAR, ITDR/CAEP, Red Team/CTEM, Zero Trust/SASE, DevSecOps, AI/PQC e Auditoria/Resiliência (SoD).</p>
+          ${jumpBtn('agents', 'Abrir Agentes →')}
+        </div>
+        <div class="p-4 rounded-xl bg-gray-950/90 border border-pink-500/30 space-y-2">
+          <div class="text-sm font-bold text-pink-400">🎫 6 Agentes ITSM / Time de TI</div>
+          <p class="text-gray-300">Triagem N1, IAM/Acessos, Infra/SRE, Redes/SASE, CAB/Patches e SLA Guardian + <b>geração automática de tickets e playbooks de resolução</b>.</p>
+          ${jumpBtn('itsm', 'Abrir ITSM →')}
+        </div>
+        <div class="p-4 rounded-xl bg-gray-950/90 border border-cyan-500/30 space-y-2">
+          <div class="text-sm font-bold text-cyan-400">💻 4 Agentes Dev & Auto-Fix</div>
+          <p class="text-gray-300">Scanner SAST/OWASP para Python, JS/TS e Dockerfile com <b>correção automática, Unified Diff</b> e abertura de tickets Jira.</p>
+          ${jumpBtn('agents', 'Estúdio Auto-Fix →')}
+        </div>
+      </div>
+      <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+        <span><b>Copilot IA com Guardrail:</b> consulta dados ao vivo, bloqueia prompt injection e aciona orquestração dos 18 agentes por linguagem natural.</span>
+        <button type="button" onclick="closeModal('modal-executive-showcase'); toggleCopilotDrawer(true)" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg">Abrir Copilot</button>
+      </div>
+    `,
+    // Slide 4: Universal Discovery & Interactive Map
+    `
+      <div class="space-y-1">
+        <span class="text-[11px] font-bold text-cyan-400 uppercase">Visibilidade Total</span>
+        <h2 class="text-xl font-extrabold text-white">Qualquer Hyperscaler, Qualquer Infraestrutura & Mapa Vivo 360°</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs motion-stagger">
+        <div class="p-4 rounded-xl bg-gray-950/90 border border-cyan-500/30 space-y-2.5">
+          <div class="text-sm font-bold text-cyan-300">☁️ Descoberta Universal (14 Perfis)</div>
+          <p class="text-gray-300">AWS, Azure, GCP, OCI, IBM, Alibaba, Kubernetes, Docker/OpenShift, VMware vSphere, Proxmox/KVM, On-Prem/AD, Firewalls/Edge, SaaS/IdP e Databases.</p>
+          <p class="text-gray-400">Popula automaticamente CTEM, Identity Fabric (CIEM), inventário PQC e telemetria OCSF v1.2.</p>
+          ${jumpBtn('connectors', 'Abrir Descoberta →')}
+        </div>
+        <div class="p-4 rounded-xl bg-gray-950/90 border border-amber-500/30 space-y-2.5">
+          <div class="text-sm font-bold text-amber-300">🕸️ Mapa Orbital Interativo CSMA</div>
+          <p class="text-gray-300">Pan, zoom, nós arrastáveis, distribuição proporcional em 360°, ondas de sonar, radar rotativo e pacotes luminosos.</p>
+          <p class="text-gray-400">Adicione/remova conectores direto do mapa e monitore volume trafegado, Top Talker e latência em tempo real.</p>
+          ${jumpBtn('mesh', 'Abrir Mapa Vivo →')}
+        </div>
+      </div>
+      <div class="p-3.5 rounded-xl bg-gray-950 border border-gray-800 text-xs text-gray-300">
+        <b>Assistente de Conectores em 3 Passos:</b> 12 templates prontos (CrowdStrike, Sentinel, Wazuh, Cloudflare, Entra, Splunk, OpenCTI, Trivy, Qualys, ServiceNow...) com mapeamento visual para <b>OCSF v1.2</b>.
+      </div>
+    `,
+    // Slide 5: Hardening, Break-the-Glass & Resilience
+    `
+      <div class="space-y-1">
+        <span class="text-[11px] font-bold text-red-400 uppercase">Defesa em Profundidade</span>
+        <h2 class="text-xl font-extrabold text-white">Blindagem, Break-the-Glass & Resiliência Operacional</h2>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs motion-stagger">
+        ${[
+          ['Banco Endurecido', 'SQLite WAL, synchronous=FULL, foreign_keys=ON, secure_delete=ON e permissão 0o600 no arquivo.', 'emerald'],
+          ['Cofre de Backups Imutáveis', 'Snapshots atômicos criptografados com Fernet (AES-128-CBC + HMAC-SHA256) e verificação real de 1 bit.', 'cyan'],
+          ['Break-the-Glass Auditado', 'Acesso emergencial com TTL (5–120 min), justificativa obrigatória, token único SHA-256 e alerta executivo.', 'red'],
+          ['Panic Lockdown (Kill-Switch)', 'Pausa imediatamente todos os 18 agentes autônomos e revoga sessões BTG em incidentes extremos.', 'amber'],
+          ['Trilha SHA-256 Imutável', 'Encadeamento criptográfico verificável contra adulteração em todas as operações críticas.', 'purple'],
+          ['Segregação de Funções (SoD)', '8 papéis RBAC independentes com auditoria automática de conflitos (0 conflitos ativos).', 'blue'],
+        ].map(([t, d, c]) => `
+          <div class="p-3.5 rounded-xl bg-gray-950/90 border border-${c}-500/30 space-y-1">
+            <div class="font-bold text-${c}-400">${t}</div>
+            <div class="text-gray-300 text-[11px]">${d}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="flex flex-wrap gap-2">
+        ${jumpBtn('resilience', 'Abrir Cofre & Break-the-Glass →')}
+        ${jumpBtn('audit', 'Verificar Cadeia SHA-256 →')}
+        ${jumpBtn('iam', 'Matriz SoD →')}
+      </div>
+    `,
+    // Slide 6: Industries & Sectors Value Matrix
+    (() => {
+      const ind = SHOWCASE_INDUSTRIES[state.showcaseIndustry] || SHOWCASE_INDUSTRIES.finance;
+      return `
+        <div class="space-y-1">
+          <span class="text-[11px] font-bold text-amber-400 uppercase">Versatilidade Multissetorial</span>
+          <h2 class="text-xl font-extrabold text-white">Benefícios e Visibilidade para Todo Tipo de Indústria</h2>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-xs">
+          ${Object.entries(SHOWCASE_INDUSTRIES).map(([k, info]) => `
+            <button type="button" onclick="selectShowcaseIndustry('${k}')" class="px-2.5 py-1.5 rounded-full font-semibold transition ${k === state.showcaseIndustry ? 'bg-amber-500 text-black font-bold' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}">
+              ${info.icon} ${escapeHtml(info.name.split(' & ')[0])}
+            </button>
+          `).join('')}
+        </div>
+        <div class="p-5 rounded-2xl bg-gray-950/95 border border-amber-500/35 space-y-3 text-xs motion-pop">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-lg font-extrabold text-white">${ind.icon} ${escapeHtml(ind.name)}</div>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">${escapeHtml(ind.kpi)}</span>
+          </div>
+          <div class="text-[11px] font-mono text-amber-300">${escapeHtml(ind.frameworks)}</div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+            <div class="p-3 rounded-xl bg-red-950/25 border border-red-500/25 space-y-1">
+              <div class="font-bold text-red-300">Desafios & Riscos Críticos</div>
+              <p class="text-gray-300">${escapeHtml(ind.risks)}</p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-950/25 border border-emerald-500/25 space-y-1">
+              <div class="font-bold text-emerald-300">Como a Panthera onca Entrega Valor</div>
+              <p class="text-gray-200">${escapeHtml(ind.value)}</p>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
+          <span>🌐 PT-BR / EN-US / ES-ES • Fuso horário dinâmico • 32 relatórios em CSV/JSON/MD/HTML-PDF • 10 cursos Academy</span>
+          ${jumpBtn('reports', 'Exportar Relatório Executivo →')}
+        </div>
+      `;
+    })(),
+  ];
+
+  body.innerHTML = slides[idx] || slides[0];
+  if (typeof applyTranslations === 'function') applyTranslations();
+}
+
+/* ---------- Multi-Company Portfolio, Sector Specialization & Full 8-Domain Ops Visibility ---------- */
+async function loadOrgContextSelector() {
+  const [orgsRes, secRes] = await Promise.all([
+    apiFetch('/organizations/'),
+    apiFetch('/organizations/sectors'),
+  ]);
+  if (orgsRes.ok) {
+    state.organizations = await orgsRes.json();
+    const sel = document.getElementById('org-context-selector');
+    if (sel) {
+      const current = state.activeOrgCode && state.organizations.some(o => o.org_code === state.activeOrgCode)
+        ? state.activeOrgCode
+        : '';
+      state.activeOrgCode = current;
+      sel.innerHTML = `<option value="" class="bg-gray-900 text-white">🌐 Portfólio (${state.organizations.length})</option>` +
+        state.organizations.map(o => `<option value="${escapeHtml(o.org_code)}" class="bg-gray-900 text-white">${escapeHtml(o.sector_icon)} ${escapeHtml(o.name)}</option>`).join('');
+      sel.value = current;
+    }
+  }
+  if (secRes.ok) {
+    const data = await secRes.json();
+    state.sectorProfiles = data.sectors || [];
+    state.entityCategories = data.categories || [];
+  }
+  renderActiveOrgBanner();
+}
+
+function selectActiveOrganization(orgCode) {
+  state.activeOrgCode = orgCode || '';
+  localStorage.setItem('panthera_org_code', state.activeOrgCode);
+  const sel = document.getElementById('org-context-selector');
+  if (sel) sel.value = state.activeOrgCode;
+  renderActiveOrgBanner();
+  loadFullOperationsVisibility();
+  const org = state.organizations.find(o => o.org_code === state.activeOrgCode);
+  showToast(
+    org ? `Escopo ativo: ${org.name} (${org.sector_name})` : 'Escopo consolidado: Todas as empresas e entidades',
+    'info'
+  );
+  if (state.activeTab === 'orgs') loadOrgsTab();
+  if (state.activeTab === 'spatial') loadSpatialTab();
+}
+
+function renderActiveOrgBanner() {
+  const banner = document.getElementById('active-org-banner');
+  if (!banner) return;
+  if (!state.activeOrgCode) {
+    if (!state.organizations.length) { banner.classList.add('hidden'); return; }
+    const cats = new Set(state.organizations.map(o => o.entity_category)).size;
+    banner.classList.remove('hidden');
+    banner.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px]">VISÃO CONSOLIDADA</span>
+        <span class="text-white font-semibold">${state.organizations.length} entidades ativas em ${cats} categorias (Corporativo, Governo, ONGs, Universidades, Escolas)</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="switchTab('orgs')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold">Gerenciar Portfólio →</button>
+      </div>
+    `;
+    return;
+  }
+  const org = state.organizations.find(o => o.org_code === state.activeOrgCode);
+  if (!org) { banner.classList.add('hidden'); return; }
+  banner.classList.remove('hidden');
+  banner.innerHTML = `
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-lg">${escapeHtml(org.sector_icon)}</span>
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-bold text-white">${escapeHtml(org.name)}</span>
+          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">${escapeHtml(org.entity_category_label)}</span>
+          <span class="px-2 py-0.5 rounded bg-gray-800 text-amber-300 text-[10px] font-mono">${escapeHtml(org.adoption_status)}</span>
+        </div>
+        <div class="text-[11px] text-gray-400">Setor: <b class="text-gray-200">${escapeHtml(org.sector_name)}</b> • Frameworks: ${escapeHtml((org.primary_frameworks || []).join(', '))} • DPO: ${escapeHtml(org.dpo_contact || '—')}</div>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-1.5">
+      <button type="button" onclick="openAdoptionPlan('${escapeJsAttr(org.org_code)}')" class="px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/40 text-emerald-200 font-semibold">Plano 90 Dias</button>
+      <button type="button" onclick="applyOrgSpecialization('${escapeJsAttr(org.org_code)}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 font-semibold">Especializar</button>
+      <button type="button" onclick="selectActiveOrganization('')" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300">Ver Todas</button>
+    </div>
+  `;
+}
+
+async function loadFullOperationsVisibility() {
+  const panel = document.getElementById('full-ops-visibility-panel');
+  if (!panel) return;
+  const qs = state.activeOrgCode ? `?org_code=${encodeURIComponent(state.activeOrgCode)}` : '';
+  const res = await apiFetch(`/organizations/operations-center${qs}`);
+  if (!res.ok) return;
+  const d = await res.json();
+
+  const badge = document.getElementById('full-ops-overall-badge');
+  if (badge) {
+    badge.textContent = `Operação: ${d.overall_operations_score}%`;
+    badge.className = `px-2.5 py-1 rounded-full font-bold border ${
+      d.overall_operations_score >= 80
+        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+        : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+    }`;
+  }
+
+  panel.innerHTML = (d.domains || []).map(dom => {
+    const stCls = dom.status === 'Healthy'
+      ? 'bg-emerald-500/15 text-emerald-300'
+      : (dom.status === 'Attention' ? 'bg-amber-500/15 text-amber-300' : 'bg-red-500/20 text-red-300');
+    return `
+      <button type="button" onclick="switchTab('${escapeJsAttr(dom.tab)}')" class="text-left p-3.5 rounded-xl bg-gray-950/90 border border-gray-800 hover:border-${dom.color}-500/50 transition space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-white text-[12px] leading-tight">${escapeHtml(dom.name)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${stCls}">${escapeHtml(dom.score)}%</span>
+        </div>
+        <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+          <div class="h-full bg-${dom.color}-500" style="width:${Math.min(100, dom.score)}%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[10.5px]">
+          <span class="text-gray-200 font-semibold">${escapeHtml(dom.metric_primary)}</span>
+          <span class="font-mono text-gray-500">${escapeHtml(dom.agent)}</span>
+        </div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(dom.metric_secondary)}</div>
+      </button>
+    `;
+  }).join('');
+
+  const footer = document.getElementById('full-ops-footer-strip');
+  if (footer) {
+    footer.innerHTML = `
+      <div class="flex flex-wrap gap-3">
+        <span>${d.audit_chain_valid ? '✅' : '❌'} Cadeia SHA-256: <b class="text-white">${d.audit_records_checked} registros</b></span>
+        <span>🔌 Conectores: <b class="text-emerald-400">${d.connectors_online}/${d.connectors_total}</b></span>
+        <span>📊 OCSF: <b class="text-blue-300">${d.ocsf_events_count}</b></span>
+        <span>⚖️ Conflitos SoD: <b class="${d.sod_conflicts === 0 ? 'text-emerald-400' : 'text-red-400'}">${d.sod_conflicts}</b></span>
+      </div>
+      <span class="text-amber-300 font-semibold">${d.active_organization ? `Foco: ${escapeHtml(d.active_organization.name)}` : 'Escopo: Portfólio Completo'}</span>
+    `;
+  }
+}
+
+async function loadOrgsTab() {
+  const qs = state.orgFilterCategory ? `?entity_category=${encodeURIComponent(state.orgFilterCategory)}` : '';
+  const [portRes, secRes] = await Promise.all([
+    apiFetch(`/organizations/portfolio/summary${qs}`),
+    apiFetch('/organizations/sectors'),
+  ]);
+
+  if (secRes.ok) {
+    const sData = await secRes.json();
+    state.sectorProfiles = sData.sectors || [];
+    state.entityCategories = sData.categories || [];
+    const grid = document.getElementById('orgs-sector-catalog-grid');
+    if (grid) {
+      grid.innerHTML = state.sectorProfiles.map(sp => `
+        <div class="p-4 rounded-xl bg-gray-950/90 border border-gray-800 hover:border-amber-500/45 flex flex-col justify-between space-y-2.5 transition">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-white text-[13px]">${escapeHtml(sp.icon)} ${escapeHtml(sp.name)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-gray-800 text-cyan-300 text-[9.5px] uppercase font-mono">${escapeHtml(sp.entity_category)}</span>
+            </div>
+            <p class="text-[11px] text-gray-400">${escapeHtml(sp.tagline)}</p>
+            <div class="flex flex-wrap gap-1 pt-0.5">
+              ${(sp.frameworks || []).map(f => `<span class="px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[9.5px] font-semibold">${escapeHtml(f)}</span>`).join('')}
+            </div>
+            <div class="text-[10.5px] text-gray-400"><b class="text-red-300">Riscos:</b> ${escapeHtml(sp.key_risks)}</div>
+            <div class="text-[10px] text-gray-500"><b class="text-emerald-300">Conectores:</b> ${escapeHtml((sp.recommended_connectors || []).join(', '))}</div>
+          </div>
+          <button type="button" onclick="openAddOrgModal('${escapeJsAttr(sp.sector_key)}')" class="w-full py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 font-bold text-[11px] transition">+ Criar Entidade neste Setor</button>
+        </div>
+      `).join('');
+    }
+  }
+
+  if (portRes.ok) {
+    const p = await portRes.json();
+    const orgs = p.organizations || [];
+
+    if (document.getElementById('orgs-kpi-bar')) {
+      renderKpiActionStrip('orgs-kpi-bar', [
+        { label: 'Entidades Gerenciadas', value: p.total_organizations, color: 'amber', sub: `${p.categories_covered}/5 categorias • ${p.sectors_covered} setores` },
+        { label: 'Postura Média', value: p.avg_posture_score, decimals: 1, suffix: '%', color: p.avg_posture_score >= 78 ? 'emerald' : 'amber', sub: `Compliance ${p.avg_compliance_score}%` },
+        { label: 'Endpoints / Usuários', value: p.total_endpoints, color: 'blue', sub: `${Number(p.total_users || 0).toLocaleString()} usuários protegidos` },
+        { label: 'Incidentes / CVEs Crít.', value: p.total_active_incidents, color: p.total_active_incidents > 5 ? 'red' : 'emerald', sub: `${p.total_open_critical_cves} CVEs críticas no portfólio`, alert: p.total_open_critical_cves > 10 ? 'warning' : null },
+      ]);
+    }
+
+    const cntBadge = document.getElementById('orgs-count-badge');
+    if (cntBadge) cntBadge.textContent = `${orgs.length} entidade(s) exibida(s)`;
+
+    const hi = document.getElementById('orgs-highlights-panel');
+    if (hi) {
+      const catRows = Object.values(p.by_category || {}).filter(c => c.count > 0).map(c => `
+        <div class="flex items-center justify-between p-2 rounded-lg bg-gray-950 border border-gray-800">
+          <span class="text-gray-200">${escapeHtml(c.icon)} ${escapeHtml(c.label)}</span>
+          <span class="font-mono text-amber-300 font-bold">${c.count} (${c.avg_posture}%)</span>
+        </div>
+      `).join('');
+      hi.innerHTML = `
+        ${p.best_performer ? `<div class="p-3 rounded-xl bg-emerald-950/30 border border-emerald-500/30"><div class="text-[10px] text-emerald-300 uppercase font-bold">Maior Maturidade</div><div class="font-bold text-white mt-0.5">${escapeHtml(p.best_performer.sector_icon)} ${escapeHtml(p.best_performer.name)}</div><div class="text-[11px] text-emerald-400 font-mono">Postura ${p.best_performer.posture_score}% • ${escapeHtml(p.best_performer.adoption_status)}</div></div>` : ''}
+        ${p.priority_attention ? `<div class="p-3 rounded-xl bg-amber-950/30 border border-amber-500/30"><div class="text-[10px] text-amber-300 uppercase font-bold">Prioridade de Evolução</div><div class="font-bold text-white mt-0.5">${escapeHtml(p.priority_attention.sector_icon)} ${escapeHtml(p.priority_attention.name)}</div><div class="text-[11px] text-amber-300 font-mono">Postura ${p.priority_attention.posture_score}% • ${p.priority_attention.open_critical_cves} CVEs</div></div>` : ''}
+        <div class="space-y-1.5 pt-1">${catRows}</div>
+      `;
+    }
+
+    const tbody = document.getElementById('orgs-table-body');
+    if (tbody) {
+      tbody.innerHTML = orgs.map(o => {
+        const riskCls = o.risk_level === 'Critical' ? 'bg-red-500/20 text-red-300' : (o.risk_level === 'High' ? 'bg-amber-500/20 text-amber-300' : (o.risk_level === 'Medium' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'));
+        const isSel = state.activeOrgCode === o.org_code;
+        return `
+          <tr class="hover:bg-gray-900/60 transition ${isSel ? 'bg-amber-500/5' : ''}">
+            <td class="p-2.5">
+              <div class="font-bold text-white">${escapeHtml(o.sector_icon)} ${escapeHtml(o.name)}</div>
+              <div class="text-[10px] text-gray-400 font-mono">${escapeHtml(o.org_code)} • ${escapeHtml(o.parent_group)}</div>
+            </td>
+            <td class="p-2.5">
+              <div class="text-gray-200 font-medium">${escapeHtml(o.entity_category_label)}</div>
+              <div class="text-[10px] text-gray-400">${escapeHtml(o.sector_name)}</div>
+            </td>
+            <td class="p-2.5 min-w-[140px]">
+              <div class="flex justify-between text-[10.5px] font-mono"><span class="text-amber-300">${o.posture_score}%</span><span class="text-emerald-400">GRC ${o.compliance_score}%</span></div>
+              <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden mt-1">
+                <div class="h-full ${o.posture_score >= 80 ? 'bg-emerald-500' : 'bg-amber-500'}" style="width:${Math.min(100, o.posture_score)}%"></div>
+              </div>
+            </td>
+            <td class="p-2.5 font-mono text-[11px]">
+              <div>${o.active_incidents_count} inc. / ${o.open_critical_cves} CVEs</div>
+              <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9.5px] font-bold ${riskCls}">${escapeHtml(o.risk_level)}</span>
+            </td>
+            <td class="p-2.5">
+              <span class="px-2 py-0.5 rounded-full bg-gray-800 text-cyan-300 text-[10px] font-bold">${escapeHtml(o.adoption_status)}</span>
+              ${o.specialization_applied_count > 0 ? `<div class="text-[9.5px] text-emerald-400 mt-0.5">✓ Especializado (${o.specialization_applied_count}x)</div>` : ''}
+            </td>
+            <td class="p-2.5 max-w-[180px]">
+              <div class="flex flex-wrap gap-1">
+                ${(o.primary_frameworks || []).slice(0, 3).map(f => `<span class="px-1.5 py-0.5 rounded bg-gray-900 border border-gray-800 text-[9.5px] text-gray-300">${escapeHtml(f)}</span>`).join('')}
+              </div>
+            </td>
+            <td class="p-2.5 text-right whitespace-nowrap space-x-1">
+              <button type="button" onclick="selectActiveOrganization('${escapeJsAttr(o.org_code)}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[10px] font-semibold">${isSel ? 'Ativa' : 'Focar'}</button>
+              <button type="button" onclick="applyOrgSpecialization('${escapeJsAttr(o.org_code)}')" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 text-[10px] font-bold">Especializar</button>
+              <button type="button" onclick="openAdoptionPlan('${escapeJsAttr(o.org_code)}')" class="px-2 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600 text-emerald-200 hover:text-white text-[10px] font-semibold">Plano 90d</button>
+              <button type="button" onclick="deleteOrganization('${escapeJsAttr(o.org_code)}')" class="px-2 py-1 rounded bg-red-600/15 hover:bg-red-600 text-red-300 hover:text-white text-[10px]" title="Remover entidade">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="7" class="p-4 text-center text-gray-500">Nenhuma entidade encontrada neste filtro.</td></tr>';
+    }
+
+    renderOrgsChart(orgs);
+  }
+  lucide.createIcons();
+}
+
+function renderOrgsChart(orgs) {
+  const ctx = document.getElementById('orgsPostureChart')?.getContext('2d');
+  if (!ctx || typeof Chart === 'undefined') return;
+  if (state.charts.orgs) state.charts.orgs.destroy();
+  state.charts.orgs = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: orgs.map(o => o.name.length > 22 ? o.name.slice(0, 22) + '…' : o.name),
+      datasets: [
+        {
+          label: t('chartPosture'),
+          data: orgs.map(o => o.posture_score),
+          backgroundColor: 'rgba(245, 158, 11, 0.78)',
+          borderRadius: 6,
+        },
+        {
+          label: t('chartCompliance'),
+          data: orgs.map(o => o.compliance_score),
+          backgroundColor: 'rgba(16, 185, 129, 0.72)',
+          borderRadius: 6,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        y: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#9ca3af', font: { size: 10 } } },
+        x: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { size: 10 } } },
+      },
+      plugins: { legend: { labels: { color: '#e2e8f0', font: { size: 11 } } } },
+    },
+  });
+}
+
+function filterOrganizations(category) {
+  state.orgFilterCategory = category;
+  document.querySelectorAll('.org-cat-pill').forEach(b => {
+    b.className = 'org-cat-pill px-3 py-1 rounded-full bg-gray-800 text-gray-300 hover:bg-gray-700';
+  });
+  const active = document.getElementById(`org-cat-${category || 'all'}`);
+  if (active) active.className = 'org-cat-pill px-3 py-1 rounded-full bg-amber-500 text-black font-bold';
+  loadOrgsTab();
+}
+
+function openAddOrgModal(preselectSector) {
+  if (preselectSector) {
+    const secSel = document.getElementById('org-sector');
+    const catSel = document.getElementById('org-category');
+    if (secSel) secSel.value = preselectSector;
+    const sp = state.sectorProfiles.find(s => s.sector_key === preselectSector);
+    if (sp && catSel) catSel.value = sp.entity_category;
+    const codeEl = document.getElementById('org-code');
+    if (codeEl && !codeEl.value) codeEl.value = `ORG-${preselectSector.slice(0, 3).toUpperCase()}-${String(state.organizations.length + 1).padStart(2, '0')}`;
+  }
+  openModal('modal-add-org');
+}
+
+async function submitAddOrganization(e) {
+  e.preventDefault();
+  const payload = {
+    org_code: document.getElementById('org-code').value.trim().toUpperCase(),
+    name: document.getElementById('org-name').value.trim(),
+    entity_category: document.getElementById('org-category').value,
+    sector_key: document.getElementById('org-sector').value,
+    parent_group: document.getElementById('org-group').value.trim() || 'Portfólio Principal',
+    endpoints_count: Number(document.getElementById('org-endpoints').value || 0),
+    users_count: Number(document.getElementById('org-users').value || 0),
+    dpo_contact: document.getElementById('org-dpo').value.trim() || null,
+    security_lead: document.getElementById('org-lead').value.trim() || null,
+    adoption_status: document.getElementById('org-adoption').value,
+    risk_level: document.getElementById('org-risk').value,
+    country: document.getElementById('org-country').value.trim() || 'Brasil',
+    notes: document.getElementById('org-notes').value.trim() || null,
+    auto_apply_specialization: document.getElementById('org-auto-spec').checked,
+  };
+  const res = await apiFetch('/organizations/', { method: 'POST', body: JSON.stringify(payload) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(data.detail || 'Erro ao cadastrar entidade.', 'error');
+  const sp = data.specialization;
+  showToast(
+    sp
+      ? `${payload.name} criada! +${sp.controls_created} controles, +${sp.risks_created} riscos e +${sp.ctem_assets_created} ativos CTEM provisionados.`
+      : `${payload.name} adicionada ao portfólio.`,
+    'success'
+  );
+  closeModal('modal-add-org');
+  e.target.reset();
+  await loadOrgContextSelector();
+  loadOrgsTab();
+}
+
+async function applyOrgSpecialization(orgCode) {
+  const res = await apiFetch(`/organizations/${encodeURIComponent(orgCode)}/apply-specialization`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao aplicar especialização.', 'error');
+  if (d.already_provisioned) {
+    showToast(`Especialização ${d.sector_name} já estava provisionada para ${orgCode}.`, 'info');
+  } else {
+    showToast(`Especialização ${d.sector_name} aplicada: +${d.controls_created} GRC, +${d.risks_created} riscos, +${d.ctem_assets_created} CTEM!`, 'success');
+  }
+  await loadOrgContextSelector();
+  if (state.activeTab === 'orgs') loadOrgsTab();
+  if (state.activeTab === 'spatial') loadSpatialTab();
+}
+
+async function openAdoptionPlan(orgCode) {
+  const res = await apiFetch(`/organizations/${encodeURIComponent(orgCode)}/adoption-plan`);
+  if (!res.ok) return showToast('Erro ao carregar plano de adoção.', 'error');
+  const p = await res.json();
+  document.getElementById('adopt-modal-title').textContent = `Plano de Adoção (90 Dias) — ${p.name}`;
+  document.getElementById('adopt-modal-sub').textContent = `${p.entity_category_label} • ${p.sector_name} • ${p.budget_profile}`;
+  document.getElementById('adopt-modal-body').innerHTML = `
+    <div class="p-3.5 rounded-xl bg-gray-950 border border-gray-800 space-y-2">
+      <div class="text-emerald-300 font-semibold">${escapeHtml(p.strategic_focus)}</div>
+      <div class="flex flex-wrap gap-1.5">
+        ${(p.frameworks || []).map(f => `<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">${escapeHtml(f)}</span>`).join('')}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] pt-1">
+        <div><b class="text-gray-300">Conectores Recomendados:</b> <span class="text-cyan-300">${escapeHtml((p.recommended_connectors || []).join(', '))}</span></div>
+        <div><b class="text-gray-300">KPIs em Foco:</b> <span class="text-amber-300">${escapeHtml((p.kpis_focus || []).join(' • '))}</span></div>
+      </div>
+      <div class="text-[11px] text-gray-400"><b class="text-indigo-300">Trilha Panthera Academy:</b> ${escapeHtml(p.academy_focus)}</div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      ${(p.roadmap_90_days || []).map((ph, i) => `
+        <div class="p-3.5 rounded-xl bg-gray-950/90 border ${i === 0 ? 'border-amber-500/35' : (i === 1 ? 'border-blue-500/35' : 'border-emerald-500/35')} space-y-2">
+          <div class="font-bold text-white text-[12px]">${escapeHtml(ph.phase)}</div>
+          <ul class="space-y-1.5 text-[11px] text-gray-300">
+            ${(ph.steps || []).map(st => `<li class="flex gap-1.5"><span class="text-amber-400">▸</span><span>${escapeHtml(st)}</span></li>`).join('')}
+          </ul>
+        </div>
+      `).join('')}
+    </div>
+    <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-gray-800">
+      <button type="button" onclick="applyOrgSpecialization('${escapeJsAttr(p.org_code)}')" class="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg">Aplicar Especialização Agora</button>
+      <button type="button" onclick="closeModal('modal-adoption-plan')" class="px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg font-semibold">Fechar</button>
+    </div>
+  `;
+  openModal('modal-adoption-plan');
+}
+
+async function deleteOrganization(orgCode) {
+  const res = await apiFetch(`/organizations/${encodeURIComponent(orgCode)}`, { method: 'DELETE' });
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    return showToast(d.detail || 'Sem permissão ou erro ao remover entidade.', 'error');
+  }
+  if (state.activeOrgCode === orgCode) state.activeOrgCode = '';
+  showToast(`Entidade ${orgCode} removida do portfólio.`, 'info');
+  await loadOrgContextSelector();
+  loadOrgsTab();
+}
+
+/* ---------- Spatial Command Wall (XR / Hybrid SOC) ---------- */
+const spatialState = {
+  mode: 'hybrid',
+  cards: [],
+  cardTransforms: {}, // card_id -> { x, y, scale, z, dismissed }
+  zTop: 10,
+  frames: [],
+  frameIdx: 0,
+  playing: false,
+  playTimer: null,
+  playSpeedMs: 1200,
+  noiseThreshold: 70,
+  fatigueSeconds: 0,
+  fatigueTimer: null,
+  filterDebounce: null,
+  camStream: null,
+  camLoopId: null,
+  prevFrameData: null,
+  lastSwipeAt: 0,
+  voiceRec: null,
+  voiceActive: false,
+  selected: null, // { card_id, item_idx, item, card }
+  focusedTheme: '',
+};
+
+function _startFatigueTimer() {
+  if (spatialState.fatigueTimer) return;
+  spatialState.fatigueTimer = setInterval(() => {
+    if (state.activeTab !== 'spatial') return;
+    const isArmHeavy = spatialState.mode === 'gesture' || Boolean(spatialState.camStream);
+    if (!isArmHeavy) return;
+    spatialState.fatigueSeconds += 1;
+    renderSpatialFatigue();
+  }, 1000);
+}
+
+function renderSpatialFatigue() {
+  const lbl = document.getElementById('sp-fatigue-label');
+  const bar = document.getElementById('sp-fatigue-bar');
+  if (!lbl || !bar) return;
+  const s = spatialState.fatigueSeconds;
+  const mm = Math.floor(s / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  const pct = Math.min(100, Math.round((s / 180) * 100));
+  let status = 'Confortável';
+  let color = 'bg-emerald-500';
+  let textCol = 'text-emerald-400';
+  if (s >= 120) {
+    status = 'Fadiga Alta — use teclado!';
+    color = 'bg-red-500';
+    textCol = 'text-red-400';
+  } else if (s >= 60) {
+    status = 'Atenção (Gorilla Arm)';
+    color = 'bg-amber-500';
+    textCol = 'text-amber-300';
+  }
+  lbl.textContent = `${mm}m ${ss}s • ${status}`;
+  lbl.className = `font-mono ${textCol}`;
+  bar.style.width = `${Math.max(8, pct)}%`;
+  bar.className = `h-full transition-all ${color}`;
+}
+
+function resetSpatialFatigue() {
+  spatialState.fatigueSeconds = 0;
+  renderSpatialFatigue();
+  showToast('Pausa ergonômica registrada — monitor Gorilla Arm zerado.', 'info');
+}
+
+function setSpatialMode(mode) {
+  spatialState.mode = mode;
+  document.querySelectorAll('.sp-mode-btn').forEach(b => {
+    b.className = 'sp-mode-btn px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold';
+  });
+  const active = document.getElementById(`sp-mode-${mode}`);
+  if (active) active.className = 'sp-mode-btn px-2.5 py-1.5 rounded-lg bg-amber-500 text-black font-bold';
+  const labelMap = {
+    hybrid: 'Modo Híbrido: gestos/toque para explorar + atalhos de teclado para precisão.',
+    gesture: 'Modo Gestos/XR ativo — monitor Gorilla Arm em contagem.',
+    keyboard: 'Modo Precisão (Teclado): use ←/→, Space, G, F, S, R e D.',
+  };
+  showToast(labelMap[mode] || mode, 'info');
+  renderSpatialFatigue();
+}
+
+function updateSpatialNoiseThreshold(val) {
+  spatialState.noiseThreshold = Number(val || 70);
+  const lbl = document.getElementById('sp-noise-label');
+  if (lbl) lbl.textContent = `${spatialState.noiseThreshold}%`;
+  applySpatialFiltersDebounced();
+}
+
+async function loadSpatialTab() {
+  _startFatigueTimer();
+  const [boardRes, corrRes] = await Promise.all([
+    apiFetch('/spatial/board'),
+    apiFetch('/spatial/correlation'),
+  ]);
+
+  if (boardRes.ok) {
+    const b = await boardRes.json();
+    spatialState.cards = b.cards || [];
+    // Initialize default layout only once
+    if (Object.keys(spatialState.cardTransforms).length === 0) {
+      arrangeSpatialCards('grid', true);
+    }
+    renderSpatialCards();
+  }
+
+  if (corrRes.ok) {
+    const c = await corrRes.json();
+    const notice = document.getElementById('sp-ethics-notice');
+    if (notice) notice.textContent = c.privacy_notice || '';
+    const pGrid = document.getElementById('sp-predictions-grid');
+    if (pGrid) {
+      pGrid.innerHTML = (c.predictions || []).map(p => `
+        <div class="p-3.5 rounded-xl bg-gray-950/90 border border-cyan-500/30 space-y-2 flex flex-col justify-between">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[9.5px] font-bold">Conf. ${escapeHtml(p.confidence_pct)}%</span>
+              <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${p.severity === 'Critical' ? 'bg-red-500/20 text-red-300' : (p.severity === 'High' ? 'bg-amber-500/20 text-amber-300' : 'bg-blue-500/20 text-blue-300')}">${escapeHtml(p.severity)}</span>
+            </div>
+            <div class="font-bold text-white text-[12px]">${escapeHtml(p.title)}</div>
+            <div class="text-[10px] font-mono text-gray-400">Alvo: ${escapeHtml(p.asset_ref)} • ${escapeHtml(p.bias_guardrail_status)}</div>
+            <ul class="space-y-0.5 text-[10.5px] text-gray-300 pt-1">
+              ${(p.explainability_factors || []).map(f => `<li>• ${escapeHtml(f)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="pt-2 border-t border-gray-800 flex items-center justify-between gap-2">
+            <span class="text-[10px] text-emerald-300 truncate">${escapeHtml(p.recommended_action)}</span>
+            <button type="button" onclick="switchTab('${escapeJsAttr(p.source_tab || 'cockpit')}')" class="shrink-0 px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-black text-amber-200 text-[10px] font-bold transition">Revisar →</button>
+          </div>
+        </div>
+      `).join('') || '<div class="text-gray-400">Nenhum alerta preditivo pendente no momento.</div>';
+    }
+  }
+
+  await applySpatialFilters();
+  lucide.createIcons();
+}
+
+function applySpatialFiltersDebounced() {
+  clearTimeout(spatialState.filterDebounce);
+  spatialState.filterDebounce = setTimeout(applySpatialFilters, 180);
+}
+
+function clearSpatialFilters() {
+  const asset = document.getElementById('sp-flt-asset');
+  const prof = document.getElementById('sp-flt-profile');
+  const sev = document.getElementById('sp-flt-severity');
+  const win = document.getElementById('sp-flt-window');
+  const pred = document.getElementById('sp-flt-predictive');
+  if (asset) asset.value = '';
+  if (prof) prof.value = '';
+  if (sev) sev.value = '';
+  if (win) win.value = 'all';
+  if (pred) pred.checked = false;
+  applySpatialFilters();
+}
+
+async function applySpatialFilters() {
+  const asset = document.getElementById('sp-flt-asset')?.value.trim() || '';
+  const profile = document.getElementById('sp-flt-profile')?.value || '';
+  const severity = document.getElementById('sp-flt-severity')?.value || '';
+  const win = document.getElementById('sp-flt-window')?.value || 'all';
+  const predictiveOnly = Boolean(document.getElementById('sp-flt-predictive')?.checked);
+
+  const params = new URLSearchParams({ window: win, limit: '60' });
+  if (asset) params.set('asset_query', asset);
+  if (profile) params.set('profile', profile);
+  if (severity) params.set('severity', severity);
+  if (predictiveOnly) {
+    params.set('predictive_only', 'true');
+    params.set('min_confidence', String(spatialState.noiseThreshold));
+  }
+
+  const res = await apiFetch(`/spatial/timeline?${params.toString()}`);
+  if (!res.ok) return;
+  const data = await res.json();
+  spatialState.frames = data.frames || [];
+  spatialState.frameIdx = Math.max(0, spatialState.frames.length - 1);
+
+  // Populate profile facet options preserving current choice
+  const profSel = document.getElementById('sp-flt-profile');
+  if (profSel && profSel.options.length <= 1) {
+    const facets = data.facets?.profiles || [];
+    profSel.innerHTML = `<option value="">Todos os Perfis</option>` +
+      facets.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+    profSel.value = profile;
+  }
+
+  const cnt = document.getElementById('sp-match-count');
+  if (cnt) cnt.textContent = `${data.total_frames} quadros (${data.predictive_count} Pre-Risk)`;
+
+  const scrubber = document.getElementById('sp-timeline-scrubber');
+  if (scrubber) {
+    scrubber.max = String(Math.max(0, spatialState.frames.length - 1));
+    scrubber.value = String(spatialState.frameIdx);
+  }
+
+  renderSpatialCarousel();
+  renderActiveSpatialFrame();
+  renderSpatialCards(); // Cross-highlight matching items on floating stage
+}
+
+function arrangeSpatialCards(preset, silent = false) {
+  const stage = document.getElementById('spatial-stage');
+  const w = Math.max(700, stage?.clientWidth || 1040);
+  const cards = spatialState.cards;
+  cards.forEach((c, i) => {
+    spatialState.zTop += 1;
+    let x = 24;
+    let y = 24;
+    let scale = 1;
+    if (preset === 'grid') {
+      const cols = w >= 960 ? 3 : 2;
+      const colW = Math.floor((w - 40) / cols);
+      x = 20 + (i % cols) * colW;
+      y = 20 + Math.floor(i / cols) * 250;
+      scale = cols === 3 ? 0.96 : 0.92;
+    } else if (preset === 'fan') {
+      const span = Math.max(120, w - 340);
+      const step = cards.length > 1 ? span / (cards.length - 1) : 0;
+      x = 20 + step * i;
+      const mid = (cards.length - 1) / 2;
+      y = 70 + Math.abs(i - mid) * 28;
+      scale = i === Math.floor(mid) ? 1.04 : 0.92;
+    } else if (preset === 'stack') {
+      x = Math.max(30, Math.round(w / 2 - 165)) + i * 24 - 50;
+      y = 55 + i * 22;
+      scale = 0.95 + i * 0.015;
+    }
+    spatialState.cardTransforms[c.card_id] = { x, y, scale, z: spatialState.zTop, dismissed: false };
+  });
+  if (!silent) {
+    renderSpatialCards();
+    showToast(`Janelas organizadas em modo ${preset}.`, 'info');
+  }
+}
+
+function restoreAllSpatialCards() {
+  Object.values(spatialState.cardTransforms).forEach(t => { t.dismissed = false; });
+  arrangeSpatialCards('grid', true);
+  renderSpatialCards();
+  showToast('Todas as janelas espaciais restauradas.', 'success');
+}
+
+function dismissSpatialCard(cardId) {
+  const t = spatialState.cardTransforms[cardId];
+  if (!t) return;
+  t.dismissed = true;
+  renderSpatialCards();
+}
+
+function restoreSpatialCard(cardId) {
+  const t = spatialState.cardTransforms[cardId];
+  if (!t) return;
+  t.dismissed = false;
+  spatialState.zTop += 1;
+  t.z = spatialState.zTop;
+  renderSpatialCards();
+}
+
+function scaleSpatialCard(cardId, delta) {
+  const t = spatialState.cardTransforms[cardId];
+  if (!t) return;
+  t.scale = Math.max(0.72, Math.min(1.45, Number((t.scale + delta).toFixed(2))));
+  const el = document.querySelector(`.spatial-card[data-card-id="${cardId}"]`);
+  if (el) el.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.scale})`;
+}
+
+function renderSpatialCards() {
+  const stage = document.getElementById('spatial-stage');
+  const dock = document.getElementById('sp-dismissed-dock');
+  if (!stage) return;
+
+  const assetQ = (document.getElementById('sp-flt-asset')?.value || '').trim().toLowerCase();
+  const sevQ = (document.getElementById('sp-flt-severity')?.value || '').trim().toLowerCase();
+  const predOnly = Boolean(document.getElementById('sp-flt-predictive')?.checked);
+
+  const dismissed = [];
+  stage.innerHTML = spatialState.cards.map(c => {
+    const t = spatialState.cardTransforms[c.card_id] || { x: 24, y: 24, scale: 1, z: 10, dismissed: false };
+    if (t.dismissed) {
+      dismissed.push(c);
+      return '';
+    }
+    const items = (c.items || []).filter(it => {
+      if (predOnly && !c.predictive && !it.predictive) return false;
+      if (sevQ && (it.severity || '').toLowerCase() !== sevQ) return false;
+      if (assetQ && !(
+        (it.label || '').toLowerCase().includes(assetQ) ||
+        (it.asset || '').toLowerCase().includes(assetQ) ||
+        (it.meta || '').toLowerCase().includes(assetQ)
+      )) return false;
+      return true;
+    });
+    const isTop = t.z === spatialState.zTop;
+    return `
+      <div
+        class="spatial-card ${isTop ? 'is-active' : ''} ${c.predictive ? 'is-predictive' : ''}"
+        data-card-id="${escapeHtml(c.card_id)}"
+        style="left:0; top:0; z-index:${t.z}; transform: translate(${t.x}px, ${t.y}px) scale(${t.scale});"
+      >
+        <div class="px-3 py-2 border-b border-gray-800/90 flex items-center justify-between gap-2 bg-gray-950/60 rounded-t-2xl">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2 h-2 rounded-full bg-${escapeHtml(c.accent || 'amber')}-400 shrink-0"></span>
+            <span class="font-bold text-white text-[11.5px] truncate">${escapeHtml(c.title)}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0 text-[10px]">
+            <button type="button" onpointerdown="event.stopPropagation()" onclick="scaleSpatialCard('${escapeJsAttr(c.card_id)}', -0.1)" class="w-5 h-5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold" title="Reduzir">−</button>
+            <button type="button" onpointerdown="event.stopPropagation()" onclick="scaleSpatialCard('${escapeJsAttr(c.card_id)}', 0.1)" class="w-5 h-5 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-bold" title="Ampliar">+</button>
+            <button type="button" onpointerdown="event.stopPropagation()" onclick="dismissSpatialCard('${escapeJsAttr(c.card_id)}')" class="w-5 h-5 rounded bg-red-600/25 hover:bg-red-600 text-red-200 hover:text-white font-bold" title="Descartar">✕</button>
+          </div>
+        </div>
+        <div class="p-3 space-y-1.5 text-[10.5px] max-h-48 overflow-y-auto custom-scrollbar">
+          ${items.map((it, idx) => {
+            const isSel = spatialState.selected && spatialState.selected.card_id === c.card_id && spatialState.selected.item_idx === idx;
+            return `
+              <button
+                type="button"
+                onpointerdown="event.stopPropagation()"
+                onclick="selectSpatialItem('${escapeJsAttr(c.card_id)}', ${idx})"
+                class="spatial-item ${isSel ? 'is-selected' : ''} p-2 rounded-lg bg-gray-950/80 border border-gray-800/90"
+              >
+                <div class="flex items-start justify-between gap-1.5">
+                  <span class="text-gray-100 font-semibold leading-snug">${escapeHtml(it.label)}</span>
+                  ${isSel ? '<span class="text-[9px] text-amber-400 font-bold shrink-0">●</span>' : ''}
+                </div>
+                <div class="text-[9.5px] text-gray-400 font-mono mt-0.5">${escapeHtml(it.meta)}</div>
+              </button>
+            `;
+          }).join('') || '<div class="text-gray-500 italic py-2">Sem itens para o filtro atual.</div>'}
+        </div>
+        <div class="px-3 py-1.5 border-t border-gray-800/80 flex items-center justify-between text-[9.5px]">
+          <span class="px-1.5 py-0.5 rounded bg-gray-900 text-${escapeHtml(c.accent || 'amber')}-300 font-mono">${items.length}/${(c.items || []).length} itens</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onpointerdown="event.stopPropagation()" onclick="focusSpatialTheme('${escapeJsAttr(c.card_id)}')" class="text-cyan-300 hover:underline font-semibold">Focar</button>
+            <button type="button" onpointerdown="event.stopPropagation()" onclick="switchTab('${escapeJsAttr(c.tab || 'cockpit')}')" class="text-amber-300 hover:underline font-semibold">Abrir aba →</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (dock) {
+    dock.innerHTML = dismissed.length
+      ? `<span>Descartadas:</span>` + dismissed.map(c => `
+          <button type="button" onclick="restoreSpatialCard('${escapeJsAttr(c.card_id)}')" class="px-2 py-0.5 rounded-full bg-gray-800 hover:bg-amber-500 hover:text-black text-amber-300 font-semibold transition">↺ ${escapeHtml(c.title)}</button>
+        `).join('')
+      : `<span class="text-emerald-400/80">Arraste • Pince/Scroll para escalar • Clique para empilhar</span>`;
+  }
+
+  _bindSpatialDirectManipulation();
+  renderSpatialThemeActionBar();
+}
+
+function focusSpatialTheme(cardId) {
+  spatialState.focusedTheme = cardId || '';
+  document.querySelectorAll('.sp-theme-pill').forEach(b => {
+    b.classList.remove('bg-amber-500', 'text-black', 'font-bold');
+    b.classList.add('bg-gray-800');
+  });
+  const activePill = document.getElementById(cardId ? `sp-theme-${cardId}` : 'sp-theme-all');
+  if (activePill) {
+    activePill.classList.remove('bg-gray-800');
+    activePill.classList.add('bg-amber-500', 'text-black', 'font-bold');
+  }
+  if (!cardId) {
+    spatialState.selected = null;
+    arrangeSpatialCards('grid', true);
+    renderSpatialCards();
+    return;
+  }
+  const t = spatialState.cardTransforms[cardId];
+  const card = spatialState.cards.find(c => c.card_id === cardId);
+  if (t && card) {
+    t.dismissed = false;
+    spatialState.zTop += 1;
+    t.z = spatialState.zTop;
+    const stage = document.getElementById('spatial-stage');
+    const w = Math.max(700, stage?.clientWidth || 1040);
+    t.x = Math.round(w / 2 - 160);
+    t.y = 72;
+    t.scale = 1.12;
+    if ((card.items || []).length > 0) {
+      spatialState.selected = { card_id: cardId, item_idx: 0, item: card.items[0], card };
+    }
+    renderSpatialCards();
+    showToast(`Tema em foco: ${card.title}`, 'info');
+  }
+}
+
+function selectSpatialItem(cardId, itemIdx) {
+  const card = spatialState.cards.find(c => c.card_id === cardId);
+  if (!card) return;
+  const item = (card.items || [])[itemIdx];
+  if (!item) return;
+  const t = spatialState.cardTransforms[cardId];
+  if (t) {
+    spatialState.zTop += 1;
+    t.z = spatialState.zTop;
+  }
+  spatialState.selected = { card_id: cardId, item_idx: itemIdx, item, card };
+  renderSpatialCards();
+}
+
+function renderSpatialThemeActionBar() {
+  const bar = document.getElementById('sp-theme-action-bar');
+  if (!bar) return;
+  const sel = spatialState.selected;
+  if (!sel || !sel.item || !sel.card) {
+    bar.innerHTML = `
+      <div class="flex items-center gap-2.5 text-gray-400">
+        <span class="text-lg">👆</span>
+        <span>Clique ou <b class="text-amber-300">pince no ar</b> qualquer item dentro das janelas acima para selecioná-lo e exibir os <b class="text-white">botões de ação do tema</b>.</span>
+      </div>
+    `;
+    return;
+  }
+
+  const { item, card } = sel;
+  const theme = item.theme || card.theme || 'prerisk';
+  const ref = escapeJsAttr(item.ref_id || item.asset || '');
+  const tab = escapeJsAttr(item.source_tab || card.tab || 'cockpit');
+
+  const btn = (label, onClick, cls = 'bg-gray-800 hover:bg-gray-700 text-gray-200 border-gray-700') =>
+    `<button type="button" onclick="${onClick}" class="sp-theme-action-btn px-3 py-1.5 rounded-lg border font-bold text-[11px] transition ${cls}">${label}</button>`;
+
+  let actionsHtml = '';
+  if (theme === 'incidents') {
+    actionsHtml = [
+      btn('🛡️ Conter (SOAR)', `spatialContainIncident('${ref}')`, 'bg-red-600 hover:bg-red-500 text-white border-red-500/60'),
+      btn('🎫 Ticket ITSM', `spatialAutoTicket()`, 'bg-pink-600/30 hover:bg-pink-600 text-pink-100 border-pink-500/45'),
+      btn('🤖 Agente Blue', `triggerAgentFromStrip('AGT-BLUE-01')`, 'bg-blue-600/30 hover:bg-blue-600 text-blue-100 border-blue-500/45'),
+      btn('Abrir Blue Team →', `switchTab('blue')`, 'bg-amber-500/20 hover:bg-amber-500 hover:text-black text-amber-200 border-amber-500/40'),
+    ].join('');
+  } else if (theme === 'cves') {
+    actionsHtml = [
+      btn('🔧 Em Progresso', `spatialUpdateCveStatus('${ref}', 'In Progress')`, 'bg-amber-500 hover:bg-amber-400 text-black border-amber-400'),
+      btn('🎫 Ticket Patch', `spatialAutoTicket()`, 'bg-pink-600/30 hover:bg-pink-600 text-pink-100 border-pink-500/45'),
+      btn('🤖 Agente Red', `triggerAgentFromStrip('AGT-RED-01')`, 'bg-red-600/30 hover:bg-red-600 text-red-100 border-red-500/45'),
+      btn('Abrir Red Team →', `switchTab('red')`, 'bg-gray-800 hover:bg-gray-700 text-amber-300 border-gray-700'),
+    ].join('');
+  } else if (theme === 'itdr') {
+    actionsHtml = [
+      btn('🔒 Marcar Mitigado', `spatialMitigateItdr('${ref}')`, 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-500/60'),
+      btn('🤖 Agente ITDR', `triggerAgentFromStrip('AGT-ITDR-01')`, 'bg-cyan-600/30 hover:bg-cyan-600 text-cyan-100 border-cyan-500/45'),
+      btn('Abrir CSMA →', `switchTab('csma')`, 'bg-amber-500/20 hover:bg-amber-500 hover:text-black text-amber-200 border-amber-500/40'),
+    ].join('');
+  } else if (theme === 'mesh') {
+    actionsHtml = [
+      btn('🔄 Sync Malha', `triggerGlobalSync()`, 'bg-blue-600 hover:bg-blue-500 text-white border-blue-500/60'),
+      btn('🕸️ Mapa 360° →', `switchTab('mesh')`, 'bg-amber-500/20 hover:bg-amber-500 hover:text-black text-amber-200 border-amber-500/40'),
+      btn('Conectores →', `switchTab('connectors')`, 'bg-gray-800 hover:bg-gray-700 text-gray-200 border-gray-700'),
+    ].join('');
+  } else if (theme === 'risks') {
+    actionsHtml = [
+      btn('🤖 Agente GRC', `triggerAgentFromStrip('AGT-GRC-01')`, 'bg-purple-600 hover:bg-purple-500 text-white border-purple-500/60'),
+      btn('🖨️ PDF Riscos', `exportReport('grc_risks', 'html')`, 'bg-emerald-600/30 hover:bg-emerald-600 text-emerald-100 border-emerald-500/45'),
+      btn('Abrir GRC →', `switchTab('grc')`, 'bg-amber-500/20 hover:bg-amber-500 hover:text-black text-amber-200 border-amber-500/40'),
+    ].join('');
+  } else {
+    actionsHtml = [
+      btn('🎫 Ticket ITSM', `spatialAutoTicket()`, 'bg-pink-600/30 hover:bg-pink-600 text-pink-100 border-pink-500/45'),
+      btn('📌 Fixar Evidência', `spatialPinSelected()`, 'bg-cyan-600/30 hover:bg-cyan-600 text-cyan-100 border-cyan-500/45'),
+      btn('Revisar Origem →', `switchTab('${tab}')`, 'bg-amber-500 hover:bg-amber-400 text-black border-amber-400'),
+    ].join('');
+  }
+
+  bar.innerHTML = `
+    <div class="space-y-1 min-w-[220px] flex-1">
+      <div class="flex flex-wrap items-center gap-2 text-[10px]">
+        <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold uppercase">${escapeHtml(card.title)}</span>
+        <span class="font-mono text-cyan-300">${escapeHtml(item.ref_id || item.asset)}</span>
+        <span class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-200 font-bold">${escapeHtml(item.severity || 'Info')}</span>
+      </div>
+      <div class="font-bold text-white text-sm">${escapeHtml(item.title_full || item.label)}</div>
+      <div class="text-[10.5px] text-gray-400 font-mono">${escapeHtml(item.meta)} • Ativo: ${escapeHtml(item.asset)}</div>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      ${actionsHtml}
+      <button type="button" onclick="spatialState.selected=null; renderSpatialCards();" class="px-2 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-gray-400 hover:text-white text-[11px]" title="Limpar seleção">✕</button>
+    </div>
+  `;
+}
+
+async function spatialContainIncident(incNumber) {
+  const res = await apiFetch(`/defensive/incidents/${encodeURIComponent(incNumber)}/action`, {
+    method: 'POST',
+    body: JSON.stringify({ status: 'Containment', containment_action: 'Contido via Sala Espacial (XR) — isolamento acionado.' }),
+  });
+  if (!res.ok) return showToast('Sem permissão ou erro ao conter incidente.', 'error');
+  showToast(`🛡️ Incidente ${incNumber} colocado em Containment!`, 'success');
+  loadSpatialTab();
+}
+
+async function spatialUpdateCveStatus(cveId, statusVal) {
+  const res = await apiFetch(`/offensive/exposure-vulnerabilities/${encodeURIComponent(cveId)}/status`, {
+    method: 'PUT',
+    body: JSON.stringify({ fix_verification_status: statusVal }),
+  });
+  if (!res.ok) return showToast('Sem permissão ou erro ao atualizar CVE.', 'error');
+  showToast(`🔧 ${cveId} atualizado para "${statusVal}".`, 'success');
+  loadSpatialTab();
+}
+
+async function spatialMitigateItdr(eventCode) {
+  const res = await apiFetch(`/pillars/itdr/${encodeURIComponent(eventCode)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ response_status: 'Mitigated' }),
+  });
+  if (!res.ok) return showToast('Sem permissão ou erro ao atualizar evento ITDR.', 'error');
+  showToast(`🔒 Evento ITDR ${eventCode} marcado como Mitigated.`, 'success');
+  loadSpatialTab();
+}
+
+async function spatialAutoTicket() {
+  const res = await apiFetch('/itsm/auto-generate', { method: 'POST', body: JSON.stringify({}) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro ao gerar ticket automático.', 'error');
+  showToast(`🎫 ${d.created_count || 0} novo(s) ticket(s) ITSM gerado(s) com sugestão de resolução!`, 'success');
+}
+
+function spatialPinSelected() {
+  const sel = spatialState.selected;
+  if (!sel) return;
+  const it = sel.item;
+  const id = `win-pin-${String(it.ref_id || 'sel').replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  if (!spatialState.cards.some(c => c.card_id === id)) {
+    spatialState.cards.push({
+      card_id: id,
+      theme: it.theme || 'prerisk',
+      title: `Fixado: ${it.ref_id || it.asset}`,
+      icon: 'bookmark',
+      accent: 'cyan',
+      tab: it.source_tab || 'spatial',
+      items: [it],
+    });
+  }
+  spatialState.zTop += 1;
+  spatialState.cardTransforms[id] = { x: 210, y: 110, scale: 1.05, z: spatialState.zTop, dismissed: false };
+  renderSpatialCards();
+  showToast(`Evidência "${it.ref_id || it.label}" fixada no palco!`, 'success');
+}
+
+function _bindSpatialDirectManipulation() {
+  document.querySelectorAll('.spatial-card').forEach(el => {
+    const cardId = el.getAttribute('data-card-id');
+    const pointers = new Map();
+    let dragStart = null;
+    let pinchStartDist = null;
+    let pinchStartScale = 1;
+
+    el.addEventListener('pointerdown', (ev) => {
+      el.setPointerCapture(ev.pointerId);
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const t = spatialState.cardTransforms[cardId];
+      if (!t) return;
+      spatialState.zTop += 1;
+      t.z = spatialState.zTop;
+      document.querySelectorAll('.spatial-card').forEach(c => c.classList.remove('is-active'));
+      el.classList.add('is-active');
+      el.style.zIndex = String(t.z);
+
+      if (pointers.size === 1) {
+        el.classList.add('is-dragging');
+        dragStart = { px: ev.clientX, py: ev.clientY, x: t.x, y: t.y, time: Date.now() };
+      } else if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        pinchStartScale = t.scale;
+        dragStart = null;
+      }
+    });
+
+    el.addEventListener('pointermove', (ev) => {
+      if (!pointers.has(ev.pointerId)) return;
+      pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const t = spatialState.cardTransforms[cardId];
+      if (!t) return;
+      if (pointers.size === 2 && pinchStartDist) {
+        const pts = Array.from(pointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        t.scale = Math.max(0.72, Math.min(1.45, Number((pinchStartScale * (dist / pinchStartDist)).toFixed(2))));
+        el.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.scale})`;
+      } else if (dragStart) {
+        t.x = Math.round(dragStart.x + (ev.clientX - dragStart.px));
+        t.y = Math.round(dragStart.y + (ev.clientY - dragStart.py));
+        el.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.scale})`;
+      }
+    });
+
+    const endHandler = (ev) => {
+      const wasDrag = dragStart;
+      pointers.delete(ev.pointerId);
+      el.classList.remove('is-dragging');
+      if (pointers.size < 2) pinchStartDist = null;
+      // Fast downward flick dismisses the card (direct manipulation gesture)
+      if (wasDrag) {
+        const dt = Math.max(1, Date.now() - wasDrag.time);
+        const dy = ev.clientY - wasDrag.py;
+        if (dy > 220 && dt < 280) {
+          el.classList.add('is-dismissed');
+          setTimeout(() => dismissSpatialCard(cardId), 180);
+        }
+      }
+      dragStart = null;
+    };
+    el.addEventListener('pointerup', endHandler);
+    el.addEventListener('pointercancel', endHandler);
+
+    // Wheel pinch/zoom shortcut
+    el.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      scaleSpatialCard(cardId, ev.deltaY < 0 ? 0.06 : -0.06);
+    }, { passive: false });
+  });
+}
+
+function pinActiveFrameToStage() {
+  const f = spatialState.frames[spatialState.frameIdx];
+  if (!f) return;
+  const id = `win-pin-${f.frame_id.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  if (!spatialState.cards.some(c => c.card_id === id)) {
+    spatialState.cards.push({
+      card_id: id,
+      title: `Memória: ${f.frame_id}`,
+      icon: 'bookmark',
+      accent: f.is_predictive ? 'cyan' : 'amber',
+      tab: f.source_tab || 'audit',
+      predictive: f.is_predictive,
+      items: [
+        { label: f.title, meta: `${f.source} | ${f.severity}`, severity: f.severity, asset: f.asset_ref, profile: f.profile },
+        { label: f.detail || 'Sem detalhe adicional', meta: formatDateTimeTz(f.timestamp), severity: f.severity, asset: f.asset_ref, profile: f.profile },
+      ],
+    });
+  }
+  spatialState.zTop += 1;
+  spatialState.cardTransforms[id] = { x: 180, y: 120, scale: 1.05, z: spatialState.zTop, dismissed: false };
+  renderSpatialCards();
+  showToast(`Quadro ${f.frame_id} fixado como janela flutuante!`, 'success');
+}
+
+function scrubSpatialFrame(idx) {
+  if (!spatialState.frames.length) return;
+  spatialState.frameIdx = Math.max(0, Math.min(spatialState.frames.length - 1, idx));
+  const scrubber = document.getElementById('sp-timeline-scrubber');
+  if (scrubber) scrubber.value = String(spatialState.frameIdx);
+  renderActiveSpatialFrame();
+  renderSpatialCarousel();
+}
+
+function stepSpatialFrame(delta) {
+  scrubSpatialFrame(spatialState.frameIdx + delta);
+}
+
+function renderActiveSpatialFrame() {
+  const detail = document.getElementById('sp-active-frame-detail');
+  const cnt = document.getElementById('sp-frame-counter');
+  if (cnt) cnt.textContent = spatialState.frames.length ? `${spatialState.frameIdx + 1} / ${spatialState.frames.length}` : '0 / 0';
+  if (!detail) return;
+  const f = spatialState.frames[spatialState.frameIdx];
+  if (!f) {
+    detail.innerHTML = '<div class="text-gray-500">Nenhum quadro encontrado para os filtros atuais.</div>';
+    return;
+  }
+  const sevCls = f.severity === 'Critical' ? 'bg-red-500/20 text-red-300' : (f.severity === 'High' ? 'bg-amber-500/20 text-amber-300' : (f.severity === 'Medium' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'));
+  detail.innerHTML = `
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="space-y-1 flex-1 min-w-[240px]">
+        <div class="flex flex-wrap items-center gap-2 text-[10px]">
+          <span class="font-mono font-bold text-amber-400">${escapeHtml(f.frame_id)}</span>
+          <span class="px-1.5 py-0.5 rounded bg-gray-800 text-cyan-300 font-semibold">${escapeHtml(f.source)}</span>
+          <span class="px-1.5 py-0.5 rounded font-bold ${sevCls}">${escapeHtml(f.severity)}</span>
+          ${f.is_predictive ? '<span class="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-200 font-bold">Pre-Risk • Revisão Humana</span>' : ''}
+          <span class="font-mono text-gray-400">${escapeHtml(formatDateTimeTz(f.timestamp))}</span>
+        </div>
+        <div class="text-sm font-bold text-white">${escapeHtml(f.title)}</div>
+        <div class="text-[11px] text-gray-300">${escapeHtml(f.detail)}</div>
+        <div class="text-[10px] text-gray-400 font-mono">Perfil: ${escapeHtml(f.profile)} • Ativo: ${escapeHtml(f.asset_ref)} • Conf: ${escapeHtml(f.confidence_pct)}%</div>
+      </div>
+      <div class="flex flex-wrap gap-1.5 shrink-0">
+        <button type="button" onclick="pinActiveFrameToStage()" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 text-[11px] font-bold">📌 Fixar no Palco</button>
+        <button type="button" onclick="switchTab('${escapeJsAttr(f.source_tab || 'audit')}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 text-[11px] font-bold">Abrir Origem →</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderSpatialCarousel() {
+  const strip = document.getElementById('sp-carousel-strip');
+  if (!strip) return;
+  const start = Math.max(0, spatialState.frameIdx - 6);
+  const end = Math.min(spatialState.frames.length, start + 14);
+  strip.innerHTML = spatialState.frames.slice(start, end).map((f, offset) => {
+    const idx = start + offset;
+    const isCur = idx === spatialState.frameIdx;
+    return `
+      <button type="button" onclick="scrubSpatialFrame(${idx})" class="spatial-carousel-card shrink-0 w-44 text-left p-2.5 rounded-xl bg-gray-950/90 border ${isCur ? 'is-current border-amber-400' : 'border-gray-800 hover:border-gray-600'} space-y-1 text-[10px]">
+        <div class="flex justify-between font-mono text-[9px]">
+          <span class="${f.is_predictive ? 'text-cyan-300' : 'text-amber-300'} font-bold">${escapeHtml(f.source)}</span>
+          <span class="text-gray-500">#${idx + 1}</span>
+        </div>
+        <div class="font-semibold text-white truncate">${escapeHtml(f.title)}</div>
+        <div class="text-gray-400 truncate font-mono">${escapeHtml(f.asset_ref)}</div>
+      </button>
+    `;
+  }).join('') || '<div class="text-xs text-gray-500">Timeline vazia.</div>';
+}
+
+function toggleSpatialPlay() {
+  spatialState.playing = !spatialState.playing;
+  const btn = document.getElementById('sp-play-btn');
+  if (btn) btn.textContent = spatialState.playing ? '⏸ Pause' : '▶ Play';
+  if (spatialState.playing) {
+    clearInterval(spatialState.playTimer);
+    spatialState.playTimer = setInterval(() => {
+      if (!spatialState.frames.length) return;
+      const next = (spatialState.frameIdx + 1) % spatialState.frames.length;
+      scrubSpatialFrame(next);
+    }, spatialState.playSpeedMs);
+  } else {
+    clearInterval(spatialState.playTimer);
+  }
+}
+
+function updateSpatialSpeed(ms) {
+  spatialState.playSpeedMs = Number(ms || 1200);
+  if (spatialState.playing) {
+    toggleSpatialPlay();
+    toggleSpatialPlay();
+  }
+}
+
+function toggleSpatialVoice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btn = document.getElementById('sp-voice-btn');
+  if (spatialState.voiceActive && spatialState.voiceRec) {
+    spatialState.voiceRec.stop();
+    spatialState.voiceActive = false;
+    if (btn) btn.textContent = '🎙️ Voz';
+    return;
+  }
+  if (!SR) {
+    return showToast('Reconhecimento de voz não suportado neste navegador. Use os atalhos de teclado.', 'info');
+  }
+  const rec = new SR();
+  rec.lang = window.pantheraLocale?.lang || 'pt-BR';
+  rec.continuous = true;
+  rec.onresult = (ev) => {
+    const last = ev.results[ev.results.length - 1]?.[0]?.transcript?.toLowerCase() || '';
+    if (last.includes('avanç') || last.includes('next') || last.includes('próxim')) stepSpatialFrame(1);
+    else if (last.includes('volt') || last.includes('back') || last.includes('anterior')) stepSpatialFrame(-1);
+    else if (last.includes('grade') || last.includes('grid')) arrangeSpatialCards('grid');
+    else if (last.includes('leque') || last.includes('fan')) arrangeSpatialCards('fan');
+    else if (last.includes('empilh') || last.includes('stack')) arrangeSpatialCards('stack');
+    else if (last.includes('restaur') || last.includes('restore')) restoreAllSpatialCards();
+    else if (last.includes('limp') || last.includes('clear')) clearSpatialFilters();
+    else if (last.includes('play') || last.includes('reproduz')) { if (!spatialState.playing) toggleSpatialPlay(); }
+    else if (last.includes('paus') || last.includes('stop')) { if (spatialState.playing) toggleSpatialPlay(); }
+    showToast(`🎙️ Comando: "${last}"`, 'info');
+  };
+  rec.onend = () => {
+    spatialState.voiceActive = false;
+    if (btn) btn.textContent = '🎙️ Voz';
+  };
+  rec.start();
+  spatialState.voiceRec = rec;
+  spatialState.voiceActive = true;
+  if (btn) btn.textContent = '🔴 Ouvindo...';
+  showToast('Voz local ativa: diga "avançar", "voltar", "grade", "leque", "empilhar" ou "restaurar".', 'info');
+}
+
+document.addEventListener('keydown', (ev) => {
+  if (state.activeTab !== 'spatial') return;
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  if (['input', 'textarea', 'select'].includes(tag)) return;
+  if (!document.getElementById('modal-executive-showcase')?.classList.contains('hidden')) return;
+  if (ev.key === 'ArrowRight') { ev.preventDefault(); stepSpatialFrame(1); }
+  else if (ev.key === 'ArrowLeft') { ev.preventDefault(); stepSpatialFrame(-1); }
+  else if (ev.key === ' ') { ev.preventDefault(); toggleSpatialPlay(); }
+  else if (ev.key.toLowerCase() === 'g') arrangeSpatialCards('grid');
+  else if (ev.key.toLowerCase() === 'f') arrangeSpatialCards('fan');
+  else if (ev.key.toLowerCase() === 's') arrangeSpatialCards('stack');
+  else if (ev.key.toLowerCase() === 'r') restoreAllSpatialCards();
+  else if (ev.key.toLowerCase() === 'd') {
+    const topCard = Object.entries(spatialState.cardTransforms)
+      .filter(([, t]) => !t.dismissed)
+      .sort((a, b) => b[1].z - a[1].z)[0];
+    if (topCard) dismissSpatialCard(topCard[0]);
+  }
+});
+
+/* ---------- Boot ---------- */
+window.addEventListener('DOMContentLoaded', async () => {
+  const langSel = document.getElementById('lang-selector');
+  const tzSel = document.getElementById('tz-selector');
+  if (langSel) langSel.value = window.pantheraLocale.lang;
+  if (tzSel) tzSel.value = window.pantheraLocale.tz;
+  applyTranslations();
+  await checkHealthAndProfile();
+  await Promise.all([loadDashboardSummary(), loadConnectors(), loadOrgContextSelector()]);
+  applyTranslations();
+  lucide.createIcons();
+});

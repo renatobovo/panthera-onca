@@ -1,0 +1,35 @@
+name: Feature Request
+description: Propose a new integration, security domain capability, or UX improvement.
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Security Use Case
+      description: What problem does this solve (e.g., new connector, framework, ingestion format)?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the API, data model, or UI behavior you envision.
+    validations:
+      required: true
+  - type: dropdown
+    id: pillar
+    attributes:
+      label: Related Pillar
+      options:
+        - Zero Trust / CSMA
+        - SASE & SSE / DevSecOps
+        - CTEM / XDR / ITDR
+        - GRC / LGPD / Culture & Resilience
+        - IAM / SoD / Audit Trail
+        - ITSM / Stakeholder Dispatch
+        - UI / i18n / Time-Zone
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered

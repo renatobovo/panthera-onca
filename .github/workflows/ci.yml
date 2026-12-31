@@ -1,0 +1,58 @@
+name: CI — Tests, Lint & Security
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend Tests (pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+      - name: Run isolated pytest suite
+        env:
+          ENVIRONMENT: development
+          ALLOW_DEMO_MODE: "true"
+        run: python -m pytest -v
+
+  lint-and-security:
+    name: Lint (Ruff) & Security Scan (Bandit / JS Check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Ruff & Bandit
+        run: pip install ruff bandit
+      - name: Run Ruff lint check
+        run: ruff check backend/app backend/tests
+      - name: Run Bandit static security scan
+        run: bandit -r backend/app -ll -q
+      - name: Validate Frontend JS syntax
+        run: node --check frontend/i18n.js && node --check frontend/app.js
+      - name: Check for accidentally committed secrets or DB files
+        run: |
+          if git ls-files | grep -E '(\.env$|\.db$|\.pem$|\.key$)'; then
+            echo "ERROR: Sensitive or database file tracked in git!"
+            exit 1
+          fi
