@@ -304,7 +304,7 @@ function switchTab(tabId) {
   if (tabId === 'iam') loadIamTab();
   if (tabId === 'agents') loadAgentsTab();
   if (tabId === 'connectors') loadConnectors();
-  if (tabId === 'audit') loadAuditLogs();
+  if (tabId === 'audit') { loadAuditLogs(); loadReadinessScorecard(); }
   if (tabId === 'reports') loadReportsTab();
   if (typeof loadTabActionKpis === 'function') loadTabActionKpis(tabId);
   applyStaggerToView(tabId);
@@ -6852,6 +6852,53 @@ async function exportTaxonomyCsv(scope) {
   const blob = await res.blob();
   triggerBlobDownload(blob, `panthera-matriz-isic-gics-${scope}.csv`);
   showToast(`Matriz ISIC/GICS (${scope}) exportada para planilha (.csv)!`, 'success');
+}
+
+/* ---------- Production Readiness & Assurance Evidence Pack (v2027.35) ---------- */
+async function loadReadinessScorecard() {
+  const res = await apiFetch('/readiness/scorecard');
+  if (!res.ok) return;
+  const d = await res.json();
+  const badge = document.getElementById('readiness-score-badge');
+  if (badge) badge.textContent = `${d.readiness_score_pct}%`;
+  const pills = document.getElementById('readiness-summary-pills');
+  if (pills && d.summary) {
+    pills.innerHTML = `
+      <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold">✓ ${d.summary.pass} Pass</span>
+      <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-bold">⚠ ${d.summary.warn} Warn</span>
+      <span class="px-2.5 py-1 rounded-full bg-red-500/15 border border-red-500/35 text-red-300 font-bold">● ${d.summary.action_required} Action Required</span>
+      <span class="px-2.5 py-1 rounded-full bg-gray-900 border border-gray-800 text-gray-300 font-mono">${escapeHtml(d.database_engine)} • ${escapeHtml(d.redis_mode)}</span>
+    `;
+  }
+  const grid = document.getElementById('readiness-checks-grid');
+  if (grid) {
+    grid.innerHTML = (d.checks || []).map(c => {
+      const cls = c.status === 'pass'
+        ? 'border-emerald-500/30 bg-emerald-950/15'
+        : (c.status === 'warn' ? 'border-amber-500/30 bg-amber-950/15' : 'border-red-500/35 bg-red-950/15');
+      const tagCls = c.status === 'pass'
+        ? 'bg-emerald-500/20 text-emerald-300'
+        : (c.status === 'warn' ? 'bg-amber-500/20 text-amber-300' : 'bg-red-500/20 text-red-300');
+      return `
+        <div class="p-3 rounded-xl border ${cls} space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white text-[11px]">${escapeHtml(c.title)}</span>
+            <span class="px-1.5 py-0.5 rounded font-mono text-[9.5px] font-bold uppercase ${tagCls}">${escapeHtml(c.status)}</span>
+          </div>
+          <div class="text-[10.5px] text-gray-300">${escapeHtml(c.detail)}</div>
+          ${c.remediation ? `<div class="text-[10px] text-amber-200/90">→ ${escapeHtml(c.remediation)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+async function exportEvidencePack(format) {
+  const res = await apiFetch(`/readiness/evidence-pack?format=${encodeURIComponent(format)}`);
+  if (!res.ok) return showToast('Erro ao exportar Evidence Pack.', 'error');
+  const blob = await res.blob();
+  triggerBlobDownload(blob, `panthera-assurance-evidence-pack.${format}`);
+  showToast(`Evidence Pack (.${format}) exportado!`, 'success');
 }
 
 /* ---------- Boot ---------- */

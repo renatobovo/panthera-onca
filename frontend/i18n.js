@@ -1186,6 +1186,11 @@ const PANTHERA_PHRASES = {
   'Nenhuma seção encontrada.': ['No section found.', 'Ninguna sección encontrada.'],
   'Customizar': ['Customize', 'Personalizar'],
   '+ Entidade': ['+ Entity', '+ Entidad'],
+  'Prontidão de Produção & Pacote de Evidências (Itens 1–3)': ['Production Readiness & Evidence Pack (Items 1–3)', 'Preparación de Producción y Paquete de Evidencias (Ítems 1–3)'],
+  'Avaliação honesta em tempo real: Infra (PostgreSQL/Redis/TLS), Integrações/IA BYOK e Garantia/Certificação Externa': ['Honest real-time assessment: Infra (PostgreSQL/Redis/TLS), Integrations/AI BYOK, and External Assurance/Certification', 'Evaluación honesta en tiempo real: Infra (PostgreSQL/Redis/TLS), Integraciones/IA BYOK y Garantía/Certificación Externa'],
+  'Evidence CSV': ['Evidence CSV', 'Evidencia CSV'],
+  'Evidence JSON': ['Evidence JSON', 'Evidencia JSON'],
+  'Evidence HTML/PDF': ['Evidence HTML/PDF', 'Evidencia HTML/PDF'],
 };
 
 const PANTHERA_REGEX_RULES = [

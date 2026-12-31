@@ -25,7 +25,7 @@
 
 Diseñada para **corporaciones, gobiernos, defensa y aeroespacial, ONGs, universidades y escuelas (K-12)**, integra gobernanza ejecutiva, **26 agentes autónomos agnósticos a IA** (**8 proveedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM y `AI-LOCAL`), **23 líneas base regulatorias globales segregadas**, **verificación criptográfica de SBOM**, **compartición STIX 2.1 / MISP / TAXII 2.1**, **backups inmutables con Break-the-Glass** y **Sala de Operación Espacial (XR)**.
 
-> **Frontend 100% Air-Gapped (SRI SHA-384) · Matriz ONU ISIC Rev. 4 / GICS · 21 Vistas · 227 Endpoints REST · 112 Pruebas Aprobadas**
+> **Frontend 100% Air-Gapped (SRI SHA-384) · Matriz ONU ISIC Rev. 4 / GICS · Kit TLS 1.3/mTLS · 21 Vistas · 229 Endpoints REST · 114 Pruebas Aprobadas**
 
 > **Especificación Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 

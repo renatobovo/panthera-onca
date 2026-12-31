@@ -1,4 +1,4 @@
-name: CI — Tests, Lint & Security
+name: CI — Tests, Lint, Build & Security Assurance
 
 on:
   push:
@@ -31,8 +31,22 @@ jobs:
           ALLOW_DEMO_MODE: "true"
         run: python -m pytest -v
 
+  frontend-ts-build:
+    name: Frontend TypeScript / React Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend-ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install, Typecheck & Build
+        run: npm install && npx tsc --noEmit && npm run build
+
   lint-and-security:
-    name: Lint (Ruff) & Security Scan (Bandit / JS Check)
+    name: Assurance Suite, Ruff, Bandit & Compose Validation
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,15 +58,19 @@ jobs:
           node-version: "20"
       - name: Install Ruff & Bandit
         run: pip install ruff bandit
+      - name: Run automated security assurance suite (SRI, CSP, secrets, i18n, TLS/RLS)
+        run: python3 scripts/security_assurance_check.py
       - name: Run Ruff lint check
         run: ruff check backend/app backend/tests
       - name: Run Bandit static security scan
         run: bandit -r backend/app -ll -q
       - name: Validate Frontend JS syntax
-        run: node --check frontend/i18n.js && node --check frontend/app.js
-      - name: Check for accidentally committed secrets or DB files
-        run: |
-          if git ls-files | grep -E '(\.env$|\.db$|\.pem$|\.key$)'; then
-            echo "ERROR: Sensitive or database file tracked in git!"
-            exit 1
-          fi
+        run: node --check frontend/i18n.js && node --check frontend/app.js && node --check frontend/spatial_webcam.js
+      - name: Validate Enterprise Docker Compose schema
+        env:
+          POSTGRES_PASSWORD: ci-dummy-pg-password
+          REDIS_PASSWORD: ci-dummy-redis-password
+          SECRET_KEY: ci-dummy-secret-key-at-least-32-chars
+          PANTHERA_VAULT_KEY: ci-dummy-vault-key-at-least-32-chars
+          ITSM_WEBHOOK_SECRET: ci-dummy-webhook-secret-value
+        run: docker compose -f docker-compose.enterprise.yml --profile tls config --quiet

@@ -4,10 +4,20 @@ import { KpiCard } from '@/components/KpiCard';
 import { useApp } from '@/context/AppContext';
 import type { PortfolioSummary } from '@/types/api';
 
+interface IsicSection {
+  isic_code: string;
+  section_name: string;
+  gics_sector: string;
+  global_industries: string;
+  operational_tier: string;
+  primary_frameworks: string[];
+}
+
 const CATEGORIES = [
   { key: '', label: 'Todas' },
   { key: 'corporate', label: '🏢 Corporativo' },
   { key: 'government', label: '🏛️ Governo' },
+  { key: 'defense_aerospace', label: '🛡️ Defesa & Aeroespacial' },
   { key: 'nonprofit', label: '🌱 ONGs' },
   { key: 'university', label: '🎓 Universidades' },
   { key: 'school', label: '🏫 Escolas (K-12)' },
@@ -17,12 +27,18 @@ export const OrganizationsView: React.FC = () => {
   const { setActiveOrgCode, refreshOrganizations, pushToast, t } = useApp();
   const [category, setCategory] = useState('');
   const [data, setData] = useState<PortfolioSummary | null>(null);
+  const [isicQuery, setIsicQuery] = useState('');
+  const [isicRows, setIsicRows] = useState<IsicSection[]>([]);
 
   const load = useCallback(async () => {
     const qs = category ? `?entity_category=${encodeURIComponent(category)}` : '';
-    const res = await apiFetch<PortfolioSummary>(`/organizations/portfolio/summary${qs}`);
-    setData(res);
-  }, [category]);
+    const [portRes, taxRes] = await Promise.all([
+      apiFetch<PortfolioSummary>(`/organizations/portfolio/summary${qs}`),
+      apiFetch<{ sections: IsicSection[] }>(`/taxonomy/isic-gics?q=${encodeURIComponent(isicQuery)}`),
+    ]);
+    setData(portRes);
+    setIsicRows(taxRes.sections || []);
+  }, [category, isicQuery]);
 
   useEffect(() => {
     void load().catch(() => {});
@@ -56,7 +72,7 @@ export const OrganizationsView: React.FC = () => {
       <div>
         <h1 className="text-xl font-extrabold text-white">{t('tabOrgs')}</h1>
         <p className="text-xs text-gray-400">
-          Corporações, governo, ONGs, universidades e escolas em ambiente unificado com especialização setorial.
+          Corporações, governo, defesa, ONGs, universidades e escolas alinhados à Matriz Global UN ISIC Rev. 4 / GICS.
         </p>
       </div>
 
@@ -64,7 +80,7 @@ export const OrganizationsView: React.FC = () => {
         <KpiCard
           label="Entidades Gerenciadas"
           value={data.total_organizations}
-          sub={`${data.categories_covered}/5 categorias • ${data.sectors_covered} setores`}
+          sub={`${data.categories_covered}/6 categorias • ${data.sectors_covered} setores`}
           accent="amber"
         />
         <KpiCard
@@ -161,6 +177,55 @@ export const OrganizationsView: React.FC = () => {
                     >
                       Especializar
                     </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Global UN ISIC Rev. 4 (A-U) + GICS Matrix Parity */}
+      <div className="glass-panel rounded-2xl p-5 space-y-3 border border-cyan-500/25">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-white">Matriz Global UN ISIC Rev. 4 (A–U) + GICS</h2>
+            <p className="text-[11px] text-gray-400">
+              21 seções econômicas globais mapeadas para níveis segregados e frameworks Panthera onca.
+            </p>
+          </div>
+          <a
+            href="/api/v1/taxonomy/export/csv?scope=all"
+            className="px-3 py-1.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-200 hover:text-white text-[11px] font-bold"
+          >
+            Exportar Planilha CSV
+          </a>
+        </div>
+        <input
+          type="text"
+          value={isicQuery}
+          onChange={(e) => setIsicQuery(e.target.value)}
+          placeholder="Buscar seção ISIC, indústria, GICS ou framework..."
+          className="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white"
+        />
+        <div className="overflow-x-auto max-h-80 overflow-y-auto rounded-xl border border-gray-800">
+          <table className="w-full text-left text-[11px]">
+            <thead className="bg-gray-950 text-gray-400 uppercase border-b border-gray-800 sticky top-0">
+              <tr>
+                <th className="p-2">ISIC</th>
+                <th className="p-2">Seção (ONU)</th>
+                <th className="p-2">GICS</th>
+                <th className="p-2">Nível / Frameworks</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-800">
+              {isicRows.map((r) => (
+                <tr key={r.isic_code} className="hover:bg-gray-900/50">
+                  <td className="p-2 font-mono font-bold text-amber-300">{r.isic_code}</td>
+                  <td className="p-2 font-semibold text-white">{r.section_name}</td>
+                  <td className="p-2 text-cyan-200">{r.gics_sector}</td>
+                  <td className="p-2 font-mono text-[10px] text-gray-300">
+                    {r.operational_tier} • {r.primary_frameworks.slice(0, 2).join(', ')}
                   </td>
                 </tr>
               ))}

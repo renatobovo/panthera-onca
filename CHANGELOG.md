@@ -5,6 +5,22 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.35] - 2026-12-31
+
+### Added
+- **Turnkey Production Infrastructure (Item 1):**
+  - [infra/tls/nginx-mtls.conf](infra/tls/nginx-mtls.conf): hardened **TLS 1.3-only** reverse proxy with HSTS, strict CSP `'self'`, auth rate limiting, and **mTLS** enforcement on `/api/v1/ingest` & `/api/v1/threat-intel-hub/publish`.
+  - [infra/tls/generate-dev-certs.sh](infra/tls/generate-dev-certs.sh): verified 4096-bit RSA lab CA + server + client certificate generator (`openssl verify` OK).
+  - Upgraded [docker-compose.enterprise.yml](docker-compose.enterprise.yml) (auto-mounts `rls_multi_tenant.sql`, Redis auth healthcheck, backend `/health`, `no-new-privileges`, optional `--profile tls`) and added [.env.production.example](.env.production.example).
+- **Honest Production Readiness & Evidence Pack API (Items 2 & 3):**
+  - [production_readiness_service.py](backend/app/services/production_readiness_service.py) + [readiness.py](backend/app/api/v1/readiness.py): `GET /api/v1/readiness/scorecard` (14 real-time checks across 3 pillars; never fakes green on SQLite/demo/external pentest) and `GET /api/v1/readiness/evidence-pack?format=json|csv|html`.
+  - Embedded **Prontidão de Produção & Pacote de Evidências (Itens 1–3)** panel inside `#view-audit` (`PT-BR`/`EN-US`/`ES-ES`).
+- **Assurance, Pentest & CI/CD (Item 3):**
+  - [scripts/security_assurance_check.py](scripts/security_assurance_check.py): automated byte-for-byte **SHA-256 & SRI SHA-384** verification, secret scan, CSP/TLS/RLS artifact checks, `i18n.js` uniqueness, and `frontend-ts/` static safety check.
+  - [docs/ASSURANCE_AND_CERTIFICATION.md](docs/ASSURANCE_AND_CERTIFICATION.md): external pentest scoping (`PTES`/`OWASP WSTG`/`TLPT`), `SOC 2`, `ISO 27001`, `CMMC 2.0 C3PAO` checklists, and key rotation schedule.
+  - Upgraded [.github/workflows/ci.yml](.github/workflows/ci.yml) with `frontend-ts` TypeScript/Vite build, `security_assurance_check.py`, and `docker compose config` validation.
+  - Updated `frontend-ts/src/views/OrganizationsView.tsx` to **`6/6` categories** (incl. `defense_aerospace`) and embedded **UN ISIC Rev. 4 (A–U) + GICS** matrix parity.
+
 ## [2027.34] - 2026-12-31
 
 ### Added
