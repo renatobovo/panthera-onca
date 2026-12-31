@@ -8,6 +8,7 @@ const PANTHERA_I18N = {
     btnSyncMesh: 'Sync Malha',
     tabCockpit: 'Cockpit Geral',
     tabOrgs: 'Empresas & Setores',
+    tabAssets: 'Ativos & Reconciliação',
     tabMesh: 'Malha CSMA',
     tabSpatial: 'Sala Espacial (XR)',
     tabCsma: '4 Camadas CSMA',
@@ -73,6 +74,7 @@ const PANTHERA_I18N = {
     btnSyncMesh: 'Sync Mesh',
     tabCockpit: 'Executive Cockpit',
     tabOrgs: 'Companies & Sectors',
+    tabAssets: 'Assets & Reconciliation',
     tabMesh: 'CSMA Mesh',
     tabSpatial: 'Spatial Room (XR)',
     tabCsma: '4 CSMA Layers',
@@ -138,6 +140,7 @@ const PANTHERA_I18N = {
     btnSyncMesh: 'Sync Malla',
     tabCockpit: 'Cockpit General',
     tabOrgs: 'Empresas y Sectores',
+    tabAssets: 'Activos y Reconciliación',
     tabMesh: 'Malla CSMA',
     tabSpatial: 'Sala Espacial (XR)',
     tabCsma: '4 Capas CSMA',
@@ -1196,6 +1199,11 @@ const PANTHERA_PHRASES = {
   '🔐 Assinar Ed25519': ['🔐 Sign Ed25519', '🔐 Firmar Ed25519'],
   'Solicitar Aprovação 4-Olhos': ['Request 4-Eyes Approval', 'Solicitar Aprobación 4 Ojos'],
   '+ Solicitar 4-Olhos': ['+ Request 4-Eyes', '+ Solicitar 4 Ojos'],
+  'Ativos & Reconciliação': ['Assets & Reconciliation', 'Activos y Reconciliación'],
+  'Comando & Visão — Reconciliação Universal de Ativos': ['Command & Vision — Universal Asset Reconciliation', 'Comando y Visión — Reconciliación Universal de Activos'],
+  '🔄 Reconciliar Tudo': ['🔄 Reconcile All', '🔄 Reconciliar Todo'],
+  '🤖 Testar Todos (Agente)': ['🤖 Test All (Agent)', '🤖 Probar Todos (Agente)'],
+  'Dossiê': ['Dossier', 'Dossier'],
 };
 
 const PANTHERA_REGEX_RULES = [

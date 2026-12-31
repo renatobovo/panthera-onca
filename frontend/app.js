@@ -270,7 +270,7 @@ function toggleSidebar(open) {
 
 function switchTab(tabId) {
   state.activeTab = tabId;
-  const tabs = ['cockpit', 'orgs', 'mesh', 'spatial', 'csma', 'regulatory', 'grc', 'blue', 'red', 'arch', 'archlab', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
+  const tabs = ['cockpit', 'orgs', 'assets', 'mesh', 'spatial', 'csma', 'regulatory', 'grc', 'blue', 'red', 'arch', 'archlab', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
   tabs.forEach(t => {
     const view = document.getElementById(`view-${t}`);
     const btn = document.getElementById(`tab-${t}`);
@@ -287,6 +287,7 @@ function switchTab(tabId) {
 
   if (tabId === 'cockpit') loadDashboardSummary();
   if (tabId === 'orgs') loadOrgsTab();
+  if (tabId === 'assets') loadAssetsCommandTab();
   if (tabId === 'mesh') refreshMeshTopology();
   if (tabId === 'spatial') loadSpatialTab();
   if (tabId === 'csma') loadCSMATab();
@@ -7076,6 +7077,236 @@ async function executeApproval(code) {
   if (!res.ok) return showToast(d.detail || 'Erro ao executar.', 'error');
   showToast(`Solicitação ${code} executada e auditada!`, 'success');
   loadApprovalsQueue();
+}
+
+/* ---------- Command & Vision: Unified Asset Reconciliation & Hardening (v2027.37) ---------- */
+async function loadAssetsCommandTab() {
+  const q = encodeURIComponent(document.getElementById('assets-search-input')?.value || '');
+  const provider = encodeURIComponent(document.getElementById('assets-provider-filter')?.value || '');
+  const cat = encodeURIComponent(document.getElementById('assets-category-filter')?.value || '');
+  const st = encodeURIComponent(document.getElementById('assets-status-filter')?.value || '');
+  const res = await apiFetch(`/asset-command/assets?q=${q}&provider=${provider}&category=${cat}&security_status=${st}`);
+  if (!res.ok) return;
+  const d = await res.json();
+  const s = d.summary || {};
+  const kpi = document.getElementById('assets-kpi-bar');
+  if (kpi) {
+    kpi.innerHTML = [
+      ['Total Reconciliados', s.total_assets, 'text-white', `${s.filtered_count} exibidos`],
+      ['Cloud / Hyperscalers', s.cloud_hyperscaler_assets, 'text-cyan-300', 'AWS/Azure/GCP/K8s/SaaS'],
+      ['On-Prem / Edge / OT', s.onprem_edge_ot_assets, 'text-amber-300', 'Híbrido & legado'],
+      ['Hardening Médio', `${s.avg_hardening_score}%`, s.avg_hardening_score >= 75 ? 'text-emerald-300' : 'text-amber-300', 'Postura de blindagem'],
+      ['Críticos / Expostos', s.critical_or_exposed, s.critical_or_exposed > 0 ? 'text-red-300' : 'text-emerald-300', `${s.needs_review} p/ revisão`],
+      ['Testados pelo Agente', s.tested_by_agent, 'text-emerald-300', 'AGT-ASSET-TEST-01'],
+    ].map(([lbl, val, cls, sub]) => `
+      <div class="glass-card rounded-xl p-3 border border-gray-800/80">
+        <div class="text-[10px] text-gray-400 uppercase font-semibold">${escapeHtml(lbl)}</div>
+        <div class="text-xl font-extrabold font-mono ${cls} mt-0.5">${escapeHtml(String(val ?? 0))}</div>
+        <div class="text-[10px] text-gray-500">${escapeHtml(sub)}</div>
+      </div>
+    `).join('');
+  }
+  const tbody = document.getElementById('assets-command-tbody');
+  const assets = d.assets || [];
+  if (tbody) {
+    tbody.innerHTML = assets.map(a => {
+      const stCls = a.security_status === 'Critical' ? 'bg-red-500/20 text-red-300' : (a.security_status === 'Exposed' ? 'bg-amber-500/20 text-amber-300' : (a.security_status === 'Protected' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-blue-500/20 text-blue-300'));
+      const sel = state.selectedAssetUid === a.asset_uid ? 'bg-emerald-500/10' : '';
+      return `
+        <tr class="hover:bg-gray-900/60 align-top cursor-pointer ${sel}" onclick="openAssetDossier('${escapeJsAttr(a.asset_uid)}')">
+          <td class="p-2.5">
+            <div class="font-bold text-white leading-snug">${escapeHtml(a.name)}</div>
+            <div class="text-[9.5px] font-mono text-gray-400">${escapeHtml(a.asset_uid)} • ${(a.sources || []).length} fonte(s) • ${(a.discovered_services || []).length} svc</div>
+            ${(a.open_cves_count || a.open_incidents_count || a.open_findings_count) ? `<div class="text-[9.5px] text-red-300 font-mono mt-0.5">${a.open_cves_count} CVE • ${a.open_incidents_count} inc • ${a.open_findings_count} pentest</div>` : ''}
+          </td>
+          <td class="p-2.5 whitespace-nowrap">
+            <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[9.5px] font-bold">${escapeHtml(a.provider_label)}</span>
+            <div class="text-[10px] text-gray-400 mt-0.5">${escapeHtml(a.asset_category)} • ${escapeHtml(a.region)}</div>
+          </td>
+          <td class="p-2.5 min-w-[115px] font-mono text-[10px]">
+            <div class="flex justify-between"><span class="text-red-300">R ${a.risk_score}</span><span class="text-emerald-300">H ${a.hardening_score}%</span></div>
+            <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden mt-1"><div class="h-full ${a.hardening_score >= 75 ? 'bg-emerald-500' : (a.hardening_score >= 55 ? 'bg-amber-500' : 'bg-red-500')}" style="width:${Math.min(100, a.hardening_score)}%"></div></div>
+          </td>
+          <td class="p-2.5 whitespace-nowrap">
+            <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${stCls}">${escapeHtml(a.security_status)}</span>
+            <div class="text-[9px] text-gray-500 mt-0.5">${escapeHtml(a.reconciliation_status)} • ${escapeHtml(a.criticality)}</div>
+          </td>
+          <td class="p-2.5 text-right whitespace-nowrap space-x-1" onclick="event.stopPropagation()">
+            <button type="button" onclick="openAssetDossier('${escapeJsAttr(a.asset_uid)}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 text-[10px] font-semibold">Dossiê</button>
+            <button type="button" onclick="runSingleAssetTest('${escapeJsAttr(a.asset_uid)}')" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 text-[10px] font-bold">Testar</button>
+          </td>
+        </tr>
+      `;
+    }).join('') || '<tr><td colspan="5" class="p-4 text-center text-gray-500">Nenhum ativo encontrado neste filtro.</td></tr>';
+  }
+  if (!state.selectedAssetUid && assets.length) {
+    openAssetDossier(assets[0].asset_uid);
+  }
+}
+
+async function openAssetDossier(assetUid) {
+  state.selectedAssetUid = assetUid;
+  const res = await apiFetch(`/asset-command/assets/${encodeURIComponent(assetUid)}`);
+  if (!res.ok) return;
+  const d = await res.json();
+  const a = d.asset;
+  const guide = d.hardening_guide || [];
+  const run = d.latest_test_run;
+  const panel = document.getElementById('asset-dossier-panel');
+  if (!panel) return;
+
+  const svcsHtml = (a.discovered_services || []).map(sv => `
+    <div class="px-2 py-1 rounded-lg bg-gray-950 border border-gray-800 text-[10px]">
+      <span class="font-bold text-cyan-300">${escapeHtml(sv.name)}</span>
+      <span class="font-mono text-gray-400">(${escapeHtml(sv.port)} • ${escapeHtml(sv.protocol)})</span>
+      <div class="text-[9.5px] text-gray-500">${escapeHtml(sv.note)}</div>
+    </div>
+  `).join('');
+
+  const guideHtml = guide.map(g => {
+    const pCls = g.priority === 'P0' ? 'bg-red-500/20 text-red-300 border-red-500/35' : (g.priority === 'P1' ? 'bg-amber-500/20 text-amber-300 border-amber-500/35' : (g.priority === 'P2' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/35' : 'bg-gray-800 text-gray-300 border-gray-700'));
+    return `
+      <div class="p-2.5 rounded-xl bg-gray-950 border border-gray-800 space-y-1">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-1.5 py-0.5 rounded border font-mono text-[9.5px] font-bold ${pCls}">${escapeHtml(g.priority)}</span>
+            <span class="font-bold text-white text-[11px]">${escapeHtml(g.action)}</span>
+          </div>
+          <span class="text-[9px] font-mono text-gray-400 whitespace-nowrap">${escapeHtml(g.benchmark)}</span>
+        </div>
+        <div class="text-[10px] text-gray-400">${escapeHtml(g.guidance)}</div>
+        ${g.requires_dual_control ? `<button type="button" onclick="queueChokePointApproval('HARD-${escapeJsAttr(a.asset_uid.slice(0,12))}', '${escapeJsAttr(g.action)}', '${escapeJsAttr(a.asset_uid)}', '${escapeJsAttr(g.guidance)}')" class="px-2 py-0.5 rounded bg-cyan-500/15 hover:bg-cyan-500 hover:text-black border border-cyan-500/35 text-cyan-200 text-[9.5px] font-bold">Solicitar Aprovação 4-Olhos</button>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  const testHtml = run ? `
+    <div class="p-2.5 rounded-xl bg-gray-950 border border-emerald-500/30 space-y-1.5">
+      <div class="flex justify-between items-center text-[10.5px]">
+        <span class="font-bold text-emerald-300">Último Teste: ${escapeHtml(run.run_code)}</span>
+        <span class="font-mono text-gray-300">✓${run.passed_count} ⚠${run.warn_count} ✕${run.fail_count} (${run.score_after}%)</span>
+      </div>
+      <div class="grid grid-cols-1 gap-1">
+        ${(run.checks || []).map(ch => `
+          <div class="flex justify-between gap-2 text-[9.5px] border-t border-gray-800/70 pt-1">
+            <span class="text-gray-300">${escapeHtml(ch.domain)}</span>
+            <span class="font-mono font-bold uppercase ${ch.status === 'pass' ? 'text-emerald-300' : (ch.status === 'warn' ? 'text-amber-300' : 'text-red-300')}">${escapeHtml(ch.status)}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '<div class="text-[10.5px] text-gray-500 p-2 rounded-lg bg-gray-950 border border-gray-800">Ainda não testado pelo agente AGT-ASSET-TEST-01.</div>';
+
+  panel.innerHTML = `
+    <div class="flex flex-wrap items-start justify-between gap-2 border-b border-gray-800 pb-3">
+      <div>
+        <div class="text-sm font-extrabold text-white">${escapeHtml(a.name)}</div>
+        <div class="text-[10px] font-mono text-cyan-300">${escapeHtml(a.asset_uid)} • ${escapeHtml(a.provider_label)} • ${escapeHtml(a.region)}</div>
+        <div class="text-[9.5px] text-gray-500 mt-0.5">Origens: ${escapeHtml((a.sources || []).join(' | '))}</div>
+      </div>
+      <div class="flex gap-1.5">
+        <button type="button" onclick="discoverSingleAssetServices('${escapeJsAttr(a.asset_uid)}')" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-cyan-300 font-semibold text-[10px]">Discovery</button>
+        <button type="button" onclick="runSingleAssetTest('${escapeJsAttr(a.asset_uid)}')" class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-black font-bold text-[10px]">🤖 Testar Ativo</button>
+      </div>
+    </div>
+
+    <div class="space-y-1.5">
+      <div class="text-[10.5px] font-bold text-cyan-300 uppercase">Serviços Descobertos (${(a.discovered_services || []).length})</div>
+      <div class="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto custom-scrollbar">${svcsHtml}</div>
+    </div>
+
+    <form onsubmit="submitAssetRefinement(event, '${escapeJsAttr(a.asset_uid)}')" class="space-y-2 pt-2 border-t border-gray-800">
+      <div class="text-[10.5px] font-bold text-amber-300 uppercase">Refinar Informações do Ativo</div>
+      <div class="grid grid-cols-2 gap-1.5 text-[10.5px]">
+        <input id="ref-owner" value="${escapeHtml(a.owner || '')}" placeholder="Owner" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white" />
+        <input id="ref-bu" value="${escapeHtml(a.business_unit || '')}" placeholder="Unidade de Negócio" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white" />
+        <select id="ref-crit" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white">
+          ${['Tier-0','Tier-1','Tier-2','Tier-3'].map(t => `<option value="${t}" ${a.criticality === t ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+        <select id="ref-class" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white">
+          ${['Public','Internal','CUI','Restricted'].map(c => `<option value="${c}" ${a.data_classification === c ? 'selected' : ''}>${c}</option>`).join('')}
+        </select>
+        <select id="ref-exp" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white">
+          ${['Internet-Facing','Internal','Partner','Air-Gapped'].map(x => `<option value="${x}" ${a.exposure_surface === x ? 'selected' : ''}>${x}</option>`).join('')}
+        </select>
+        <select id="ref-rec" class="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-white">
+          ${['refined','verified','reconciled','needs_review'].map(r => `<option value="${r}" ${a.reconciliation_status === r ? 'selected' : ''}>${r}</option>`).join('')}
+        </select>
+      </div>
+      <input id="ref-tags" value="${escapeHtml(a.tags_csv || '')}" placeholder="Tags (csv, ex: pci, core, cloud)" class="w-full bg-gray-950 border border-gray-700 rounded px-2 py-1 text-[10.5px] text-white" />
+      <button type="submit" class="w-full py-1.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-200 hover:text-white font-bold text-[10.5px]">Salvar Refinamento (Preserva em Reconciliações)</button>
+    </form>
+
+    <div class="space-y-1.5 pt-2 border-t border-gray-800">
+      <div class="text-[10.5px] font-bold text-emerald-300 uppercase">Teste Abrangente (AGT-ASSET-TEST-01)</div>
+      ${testHtml}
+    </div>
+
+    <div class="space-y-1.5 pt-2 border-t border-gray-800">
+      <div class="text-[10.5px] font-bold text-red-300 uppercase">Guia Priorizado de Remediação & Hardening (${guide.length})</div>
+      <div class="space-y-1.5 max-h-64 overflow-y-auto custom-scrollbar">${guideHtml}</div>
+    </div>
+  `;
+}
+
+async function triggerAssetReconciliation() {
+  const res = await apiFetch('/asset-command/reconcile', { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro na reconciliação.', 'error');
+  showToast(`Reconciliação concluída: ${d.total_reconciled} ativos (${d.created} novos, ${d.updated} atualizados)!`, 'success');
+  loadAssetsCommandTab();
+}
+
+async function discoverSingleAssetServices(assetUid) {
+  const res = await apiFetch(`/asset-command/assets/${encodeURIComponent(assetUid)}/discover-services`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro no discovery.', 'error');
+  showToast(`${d.services_count} serviço(s) descoberto(s) em ${assetUid}!`, 'success');
+  openAssetDossier(assetUid);
+}
+
+async function runSingleAssetTest(assetUid) {
+  const res = await apiFetch(`/asset-command/assets/${encodeURIComponent(assetUid)}/agent-test`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro no teste do ativo.', 'error');
+  showToast(d.summary || 'Ativo testado!', 'success');
+  await loadAssetsCommandTab();
+  openAssetDossier(assetUid);
+}
+
+async function runAllAssetsAgentTest() {
+  const provider = encodeURIComponent(document.getElementById('assets-provider-filter')?.value || '');
+  const res = await apiFetch(`/asset-command/agent-test-all?provider=${provider}`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Erro no teste em lote.', 'error');
+  showToast(`AGT-ASSET-TEST-01 testou ${d.tested_count} ativo(s)! Hardening médio: ${d.avg_hardening_after}%`, 'success');
+  loadAssetsCommandTab();
+  if (state.selectedAssetUid) openAssetDossier(state.selectedAssetUid);
+}
+
+async function submitAssetRefinement(ev, assetUid) {
+  ev.preventDefault();
+  const payload = {
+    owner: document.getElementById('ref-owner')?.value.trim(),
+    business_unit: document.getElementById('ref-bu')?.value.trim(),
+    criticality: document.getElementById('ref-crit')?.value,
+    data_classification: document.getElementById('ref-class')?.value,
+    exposure_surface: document.getElementById('ref-exp')?.value,
+    reconciliation_status: document.getElementById('ref-rec')?.value || 'refined',
+    tags_csv: document.getElementById('ref-tags')?.value.trim(),
+  };
+  const res = await apiFetch(`/asset-command/assets/${encodeURIComponent(assetUid)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  if (!res.ok) return showToast('Erro ao refinar ativo.', 'error');
+  showToast(`Ativo ${assetUid} refinado e salvo!`, 'success');
+  await loadAssetsCommandTab();
+  openAssetDossier(assetUid);
+}
+
+async function exportReconciledAssetsCsv() {
+  const res = await apiFetch('/asset-command/export/csv');
+  if (!res.ok) return showToast('Erro ao exportar inventário.', 'error');
+  triggerBlobDownload(await res.blob(), 'panthera-reconciled-assets-hardening.csv');
+  showToast('Inventário reconciliado & hardening exportado (.csv)!', 'success');
 }
 
 /* ---------- Boot ---------- */

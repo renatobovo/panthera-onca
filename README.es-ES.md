@@ -25,7 +25,7 @@
 
 Diseñada para **corporaciones, gobiernos, defensa y aeroespacial, ONGs, universidades y escuelas (K-12)**, integra gobernanza ejecutiva, **26 agentes autónomos agnósticos a IA** (**8 proveedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM y `AI-LOCAL`), **23 líneas base regulatorias globales segregadas**, **verificación criptográfica de SBOM**, **compartición STIX 2.1 / MISP / TAXII 2.1**, **backups inmutables con Break-the-Glass** y **Sala de Operación Espacial (XR)**.
 
-> **Air-Gapped (SRI SHA-384) · Rutas de Ataque · Aprobación 4 Ojos · Evidencia Ed25519 · 238 Endpoints REST · 118 Pruebas Aprobadas**
+> **Air-Gapped (SRI SHA-384) · Reconciliación y Hardening de Activos · Rutas de Ataque · 4 Ojos · Ed25519 · 22 Vistas · 246 Endpoints · 119 Pruebas**
 
 > **Especificación Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 

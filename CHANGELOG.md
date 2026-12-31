@@ -5,6 +5,17 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.37] - 2026-12-31
+
+### Added
+- **Command & Vision — Universal Asset Reconciliation, Service Discovery, Tester Agent & Hardening Guides (`#tab-assets`):**
+  - New `ReconciledAsset` & `AssetTestRun` models ([asset_inventory.py](backend/app/models/asset_inventory.py)) unifying and deduplicating assets from `CTEMAsset`, `PQCMigrationAsset`, `IdentityDevice`, `ExposureVulnerability`, `SecurityIncident`, and `PentestFinding` across **AWS, Azure, GCP, OCI, IBM Cloud, Alibaba Cloud, Kubernetes, Edge/Network, On-Premises, and OT/ICS**.
+  - [asset_reconciliation_service.py](backend/app/services/asset_reconciliation_service.py) + [asset_command.py](backend/app/api/v1/asset_command.py): deterministic service discovery, human curation/refinement preserved across reconciliations (`PATCH /assets/{uid}`), **prioritized `P0–P3` Remediation & Hardening Playbooks** (CIS AWS/Azure/GCP/OCI/K8s, IEC 62443, Zero Trust, NIST), and CWE-1236-safe CSV export.
+  - New autonomous operator **`AGT-ASSET-TEST-01`** (`26 → 27` agents, fully wired into `AGENT_HANDLERS` swarm orchestration) executing broad **8-domain non-destructive tests** per asset or batch.
+
+### Changed
+- Verified inventory updated: **`246` endpoints**, **`34` routers**, **`22` views**, **`27` agents**, **`929` unique PT/EN/ES phrases**, **`119` tests** across **`36` files**.
+
 ## [2027.36] - 2026-12-31
 
 ### Added

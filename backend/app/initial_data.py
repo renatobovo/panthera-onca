@@ -15,6 +15,8 @@ from app.services.academy_seed import seed_academy_courses
 from app.services.sector_specialization_service import seed_organizations
 from app.models.approvals import ApprovalRequest  # noqa: F401
 from app.services.approval_service import seed_approval_requests
+from app.models.asset_inventory import ReconciledAsset, AssetTestRun  # noqa: F401
+from app.services.asset_reconciliation_service import reconcile_all_assets
 from app.core.security import get_password_hash
 from app.models.users import User, AuditLog
 from app.models.grc import GRCControl, GRCRisk, ControlStatus
@@ -2283,6 +2285,18 @@ def init_db(db: Session) -> None:
             schedule_interval_minutes=10,
             capabilities_csv="OCSF Hunting,ITDR Correlation,IOC Matching,MITRE ATT&CK Triage",
         ),
+        AutonomousSecurityAgent(
+            agent_code="AGT-ASSET-TEST-01",
+            name="Auditor Universal de Ativos (Multi-Cloud & On-Prem)",
+            security_function="Asset Testing & Hardening Verification",
+            bound_role="security_architect",
+            description="Reconcilia ativos de qualquer hyperscaler/on-prem/OT, descobre serviços expostos, executa 8 testes defensivos não-destrutivos e gera guias P0–P3 de remediação e hardening.",
+            mode="co_pilot",
+            max_actions_per_cycle=10,
+            requires_human_approval=False,
+            schedule_interval_minutes=30,
+            capabilities_csv="Asset Reconciliation,Service Discovery,Multi-Cloud Test,CIS Hardening Guide",
+        ),
     ]
     added_agents = False
     for ag in agent_seeds:
@@ -2304,3 +2318,7 @@ def init_db(db: Session) -> None:
 
     # 26. Seed Dual-Control / 4-Eyes Maker-Checker approval queue
     seed_approval_requests(db)
+
+    # 27. Reconcile unified cloud/hybrid/on-prem asset inventory on first boot
+    if db.query(ReconciledAsset).count() == 0:
+        reconcile_all_assets(db, actor="auto_boot", role="system")

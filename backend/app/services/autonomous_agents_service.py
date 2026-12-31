@@ -725,7 +725,35 @@ AGENT_HANDLERS = {
     "AGT-SBOM-01": lambda db, agent, can_act: _run_sbom_verifier_agent(db, agent, can_act),
     "AGT-CUI-01": lambda db, agent, can_act: _run_cui_ai_boundary_agent(db, agent, can_act),
     "AGT-HUNT-01": lambda db, agent, can_act: _run_threat_hunter_agent(db, agent, can_act),
+    # 1 Universal Multi-Cloud & On-Prem Asset Tester Agent (v=2027.37)
+    "AGT-ASSET-TEST-01": lambda db, agent, can_act: _run_asset_tester_swarm_agent(db, agent, can_act),
 }
+
+
+def _run_asset_tester_swarm_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
+    from app.models.asset_inventory import ReconciledAsset
+    from app.services.asset_reconciliation_service import reconcile_all_assets, run_asset_tester_agent
+    findings, actions, recs = [], [], []
+    if db.query(ReconciledAsset).count() == 0:
+        reconcile_all_assets(db, actor=agent.agent_code, role="security_architect")
+    risky = (
+        db.query(ReconciledAsset)
+        .filter(ReconciledAsset.security_status.in_(["Critical", "Exposed"]))
+        .order_by(ReconciledAsset.risk_score.desc())
+        .limit(5)
+        .all()
+    )
+    for a in risky:
+        findings.append(f"{a.asset_uid} ({a.provider}): status={a.security_status}, risco={a.risk_score}, hardening={a.hardening_score}%.")
+        if can_act:
+            run_asset_tester_agent(db, a.asset_uid, actor=agent.agent_code, role="security_architect")
+            actions.append(f"Teste abrangente (8 controles) executado em {a.asset_uid}.")
+        else:
+            recs.append(f"Executar teste AGT-ASSET-TEST-01 e aplicar guia P0/P1 de hardening em {a.asset_uid}.")
+    total_unrefined = db.query(ReconciledAsset).filter(ReconciledAsset.reconciliation_status == "needs_review").count()
+    if total_unrefined:
+        recs.append(f"{total_unrefined} ativo(s) aguardam revisão/refinamento no painel Ativos & Reconciliação.")
+    return findings, actions, recs
 
 
 def _run_regulatory_sentinel_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -> Tuple[List[str], List[str], List[str]]:
