@@ -119,24 +119,34 @@ function _findCardAtStagePoint(stageX, stageY) {
 
 async function _tryLoadMediaPipe() {
   if (SPATIAL_CAM.handLandmarker) return true;
-  // 1) Try strictly local self-hosted MediaPipe bundle first (100% air-gapped)
+  // 0) Check vendor manifest before attempting dynamic import so air-gapped boots emit ZERO 404 errors
+  let hasLocalMediaPipe = false;
   try {
-    const mod = await Promise.race([
-      import('./vendor/mediapipe/vision_bundle.mjs'),
-      new Promise((_, rej) => setTimeout(() => rej(new Error('local-timeout')), 2500)),
-    ]);
-    const vision = await mod.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
-    SPATIAL_CAM.handLandmarker = await mod.HandLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath: './vendor/mediapipe/hand_landmarker.task',
-        delegate: 'GPU',
-      },
-      runningMode: 'VIDEO',
-      numHands: 2,
-    });
-    return true;
-  } catch {
-    // Local MediaPipe bundle not present; respect air-gapped default unless explicitly opted in
+    const mRes = await fetch('./vendor/MANIFEST.json', { cache: 'no-store' });
+    if (mRes.ok) {
+      const m = await mRes.json();
+      hasLocalMediaPipe = Boolean(m?.mediapipe_bundled || (m?.libraries || []).some(l => String(l.package || '').includes('mediapipe')));
+    }
+  } catch { /* ignore manifest probe failure */ }
+  if (hasLocalMediaPipe) {
+    try {
+      const mod = await Promise.race([
+        import('./vendor/mediapipe/vision_bundle.mjs'),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('local-timeout')), 2500)),
+      ]);
+      const vision = await mod.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
+      SPATIAL_CAM.handLandmarker = await mod.HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: './vendor/mediapipe/hand_landmarker.task',
+          delegate: 'GPU',
+        },
+        runningMode: 'VIDEO',
+        numHands: 2,
+      });
+      return true;
+    } catch {
+      // Local MediaPipe failed to initialize; fall back cleanly to Optical Local
+    }
   }
   if (!SPATIAL_CAM.allowExternalMediaPipe && window.PANTHERA_ALLOW_EXTERNAL_MEDIAPIPE !== true) {
     return false;
@@ -404,7 +414,7 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
         const i = (y * w + x) * 4;
         const d = Math.abs(frame[i] - SPATIAL_CAM.prevFrame[i])
           + Math.abs(frame[i + 1] - SPATIAL_CAM.prevFrame[i + 1]);
-        if (d > 48) {
+        if (d > 34) {
           const mx = SPATIAL_CAM.mirror ? (w - 1 - x) : x;
           sumX += mx;
           sumY += y;
@@ -419,13 +429,44 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
       }
     }
 
-    const sens = Math.round(35 + (spatialState.noiseThreshold - 50) * 2.1);
-    if (count > Math.max(12, sens * 0.45)) {
+    const sens = Math.round(32 + ((spatialState.noiseThreshold ?? 70) - 50) * 1.9);
+    const bar = document.getElementById('sp-cam-motion-bar');
+    if (bar) bar.style.width = `${Math.min(100, Math.round((count / Math.max(1, sens * 1.6)) * 100))}%`;
+    const fpsEl = document.getElementById('sp-cam-fps');
+    if (fpsEl) {
+      if (SPATIAL_CAM._lastFpsAt) {
+        const dt = nowMs - SPATIAL_CAM._lastFpsAt;
+        if (dt > 0 && dt < 2000) fpsEl.textContent = `🔒 ${Math.round(1000 / dt)} fps`;
+      }
+      SPATIAL_CAM._lastFpsAt = nowMs;
+    }
+    if (count > Math.max(10, sens * 0.4)) {
       const cx = (sumX / count) / w;
       const cy = (sumY / count) / h;
-      SPATIAL_CAM.smoothCursor.x += (cx - SPATIAL_CAM.smoothCursor.x) * 0.35;
-      SPATIAL_CAM.smoothCursor.y += (cy - SPATIAL_CAM.smoothCursor.y) * 0.35;
-      _positionAirCursor(SPATIAL_CAM.smoothCursor.x, SPATIAL_CAM.smoothCursor.y, count > sens ? 'swipe' : '', 'Mov.');
+      SPATIAL_CAM.smoothCursor.x += (cx - SPATIAL_CAM.smoothCursor.x) * 0.28;
+      SPATIAL_CAM.smoothCursor.y += (cy - SPATIAL_CAM.smoothCursor.y) * 0.28;
+      const pos = _positionAirCursor(SPATIAL_CAM.smoothCursor.x, SPATIAL_CAM.smoothCursor.y, count > sens ? 'swipe' : '', '');
+
+      // Dwell-to-select (1.1s steady hold over any spatial card item outside the camera HUD)
+      if (pos && document.elementFromPoint) {
+        const hitEl = document.elementFromPoint(pos.clientX, pos.clientY);
+        const targetItem = (hitEl && !hitEl.closest('#sp-cam-panel')) ? hitEl.closest('.spatial-item') : null;
+        if (targetItem) {
+          const tid = targetItem.getAttribute('data-item-key') || targetItem.textContent?.slice(0, 24) || 'item';
+          if (SPATIAL_CAM.dwellTargetId === tid) {
+            if (nowMs - SPATIAL_CAM.dwellStartAt > 1100) {
+              SPATIAL_CAM.dwellStartAt = nowMs + 99999; // prevent repeat bounce
+              targetItem.click();
+              _spSetGesture('Selecionado (Dwell)!', true);
+            }
+          } else {
+            SPATIAL_CAM.dwellTargetId = tid;
+            SPATIAL_CAM.dwellStartAt = nowMs;
+          }
+        } else {
+          SPATIAL_CAM.dwellTargetId = null;
+        }
+      }
 
       if (SPATIAL_CAM.showSkeleton) {
         const ox = SPATIAL_CAM.smoothCursor.x * ow;
@@ -474,6 +515,67 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
   SPATIAL_CAM.prevFrame = new Uint8ClampedArray(frame);
 }
 
+async function _populateCameraDevices(activeDeviceId = '') {
+  const sel = document.getElementById('sp-cam-device-select');
+  if (!sel || !navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    if (devs.length <= 1) {
+      sel.classList.add('hidden');
+      return;
+    }
+    sel.innerHTML = devs.map((d, i) => `<option value="${escapeHtml(d.deviceId)}" ${d.deviceId === activeDeviceId ? 'selected' : ''}>${escapeHtml(d.label || `Câmera ${i + 1}`)}</option>`).join('');
+    sel.classList.remove('hidden');
+  } catch { /* ignore */ }
+}
+
+function _setCamLegend(engine) {
+  const leg = document.getElementById('sp-cam-legend');
+  if (!leg) return;
+  if (engine === 'mediapipe') {
+    leg.innerHTML = '<b class="text-cyan-300">MediaPipe 21-Pontos:</b> Indicador = Cursor • Pinça = Arrastar • 2 Mãos = Escalar • Punho (1s) = Play/Pause • Deslizar ↓ = Descartar';
+  } else if (engine === 'simulator') {
+    leg.innerHTML = '<b class="text-amber-300">Modo Simulador:</b> Libere a câmera no navegador/macOS ou clique em ↻ Reconectar. Use ← ⏯ ↕ → para testar a linha do tempo.';
+  } else {
+    leg.innerHTML = '<b class="text-emerald-300">Óptico Local (Zero CDN):</b> Aceno ←/→ = Timeline • Aceno ↑/↓ = Layout • Manter parado (1s) = Selecionar item. <span class="text-gray-500">Para pinça 21-pontos offline, adicione o pacote em <code>frontend/vendor/mediapipe/</code>.</span>';
+  }
+}
+
+async function _acquireCameraStream(deviceId = '') {
+  const constraints = deviceId
+    ? { video: { deviceId: { exact: deviceId }, width: { ideal: 640 }, height: { ideal: 360 } }, audio: false }
+    : { video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' }, audio: false };
+  try {
+    return await navigator.mediaDevices.getUserMedia(constraints);
+  } catch (e) {
+    // Relaxed fallback for webcams rejecting ideal constraints or facingMode
+    if (!deviceId && e?.name !== 'NotAllowedError') {
+      return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    throw e;
+  }
+}
+
+async function switchSpatialCameraDevice(deviceId) {
+  if (!deviceId) return;
+  SPATIAL_CAM.selectedDeviceId = deviceId;
+  await retrySpatialCamera();
+}
+
+async function retrySpatialCamera() {
+  if (SPATIAL_CAM.stream) {
+    SPATIAL_CAM.stream.getTracks().forEach(t => t.stop());
+    SPATIAL_CAM.stream = null;
+  }
+  if (SPATIAL_CAM.rafId) {
+    cancelAnimationFrame(SPATIAL_CAM.rafId);
+    SPATIAL_CAM.rafId = null;
+  }
+  const panel = document.getElementById('sp-cam-panel');
+  if (panel) panel.classList.add('hidden');
+  await toggleSpatialCamera();
+}
+
 async function toggleSpatialCamera() {
   const panel = document.getElementById('sp-cam-panel');
   const btn = document.getElementById('sp-cam-btn');
@@ -510,33 +612,37 @@ async function toggleSpatialCamera() {
   }
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' },
-      audio: false,
-    });
+    const stream = await _acquireCameraStream(SPATIAL_CAM.selectedDeviceId || '');
     SPATIAL_CAM.stream = stream;
     spatialState.camStream = stream;
+    const activeTrackId = stream.getVideoTracks?.()[0]?.getSettings?.().deviceId || '';
     if (video) {
+      video.muted = true;
+      video.playsInline = true;
+      video.autoplay = true;
       video.srcObject = stream;
       video.style.transform = SPATIAL_CAM.mirror ? 'scaleX(-1)' : 'none';
       await video.play();
     }
+    await _populateCameraDevices(activeTrackId);
     panel?.classList.remove('hidden');
     if (btn) btn.textContent = '⏹ Parar Webcam';
     _spSetCamBadge('Carregando rastreamento...', 'text-amber-300');
     _spSetGesture('Inicializando...', false);
 
-    // Try MediaPipe 21-landmark engine first, smoothly fall back to local Optical engine
+    // Try MediaPipe 21-landmark engine ONLY if bundled locally (zero 404s)
     const mpOk = await _tryLoadMediaPipe();
     if (!SPATIAL_CAM.stream) return; // user closed during load
     if (mpOk) {
       SPATIAL_CAM.engine = 'mediapipe';
       _spSetCamBadge('✨ MediaPipe 21-Pontos (Local)', 'text-cyan-300');
+      _setCamLegend('mediapipe');
       showToast('Webcam ativa com rastreamento de mão (21 pontos, 100% local)! Aponte e pince para arrastar.', 'success');
     } else {
       SPATIAL_CAM.engine = 'optical';
       _spSetCamBadge('⚡ Óptico Local (Zero CDN)', 'text-emerald-300');
-      showToast('Webcam ativa no modo Óptico Local! Acene ←/→ para scrubbing ou ↑/↓ para reorganizar.', 'success');
+      _setCamLegend('optical');
+      showToast('Webcam ativa no modo Óptico Local! Acene ←/→, ↑/↓ ou segure sobre um item.', 'success');
     }
 
     const workCtx = workCanvas?.getContext('2d', { willReadFrequently: true });
@@ -568,6 +674,7 @@ async function toggleSpatialCamera() {
   } catch (err) {
     panel?.classList.remove('hidden');
     _spSetCamBadge('🧪 Simulador (Sem Permissão)', 'text-amber-300');
+    _setCamLegend('simulator');
     _spSetGesture(err?.name === 'NotAllowedError' ? 'Permissão negada — libere a câmera' : 'Sem câmera detectada', true);
     const msg = (err && err.name === 'NotAllowedError')
       ? 'Permissão de câmera bloqueada. Clique no ícone de câmera/cadeado na barra do navegador ou libere em Ajustes do Sistema → Privacidade → Câmera.'
@@ -588,3 +695,69 @@ function simulateAirGesture(kind) {
     _spSetGesture(`Simulado: Layout ${next}`, true);
   }
 }
+
+/* ---------- Spatial Room Fullscreen Toggle (Native API + Viewport Fallback) ---------- */
+function _syncSpatialFullscreenBtn(isFs) {
+  const btn = document.getElementById('sp-fullscreen-btn');
+  if (btn) {
+    btn.textContent = isFs ? '🗗 Sair Tela Cheia' : '⛶ Tela Cheia';
+    btn.classList.toggle('bg-amber-500', isFs);
+    btn.classList.toggle('text-black', isFs);
+    btn.classList.toggle('text-amber-200', !isFs);
+    btn.classList.toggle('bg-gray-800', !isFs);
+  }
+  if (typeof arrangeSpatialCards === 'function') {
+    setTimeout(() => arrangeSpatialCards(SPATIAL_CAM._optPreset || 'grid', true), 120);
+  }
+}
+
+async function toggleSpatialFullscreen() {
+  const host = document.getElementById('view-spatial');
+  if (!host) return;
+  const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+  const cssActive = host.classList.contains('is-spatial-fullscreen');
+
+  if (nativeFsEl === host || cssActive) {
+    host.classList.remove('is-spatial-fullscreen');
+    if (nativeFsEl) {
+      try {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch { /* ignore */ }
+    }
+    _syncSpatialFullscreenBtn(false);
+    return;
+  }
+
+  // Always apply viewport fullscreen fallback immediately so embedded webviews work seamlessly too
+  host.classList.add('is-spatial-fullscreen');
+  _syncSpatialFullscreenBtn(true);
+  try {
+    if (host.requestFullscreen) await host.requestFullscreen();
+    else if (host.webkitRequestFullscreen) host.webkitRequestFullscreen();
+  } catch {
+    // Embedded preview/webview may disallow native fullscreen; CSS viewport mode stays active
+  }
+}
+
+document.addEventListener('fullscreenchange', () => {
+  const host = document.getElementById('view-spatial');
+  if (!host) return;
+  if (!document.fullscreenElement && !document.webkitFullscreenElement && !host.classList.contains('is-spatial-fullscreen')) {
+    _syncSpatialFullscreenBtn(false);
+  } else if (!document.fullscreenElement && host.classList.contains('is-spatial-fullscreen')) {
+    // User pressed ESC in native fullscreen -> exit CSS mode too
+    host.classList.remove('is-spatial-fullscreen');
+    _syncSpatialFullscreenBtn(false);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    const host = document.getElementById('view-spatial');
+    if (host?.classList.contains('is-spatial-fullscreen') && !document.fullscreenElement) {
+      host.classList.remove('is-spatial-fullscreen');
+      _syncSpatialFullscreenBtn(false);
+    }
+  }
+});

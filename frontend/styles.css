@@ -863,3 +863,26 @@ button:active:not(:disabled) {
   border: 2px solid #f59e0b;
   animation: airClickPulse 320ms var(--ease-out) forwards;
 }
+
+/* Spatial Room Fullscreen Mode (Native Fullscreen API + CSS Viewport Fallback) */
+#view-spatial:fullscreen,
+#view-spatial:-webkit-full-screen,
+#view-spatial.is-spatial-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 90 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 18px 22px !important;
+  overflow-y: auto !important;
+  background: radial-gradient(circle at top right, rgba(14, 116, 144, 0.16), transparent 40%),
+              radial-gradient(circle at bottom left, rgba(245, 158, 11, 0.12), transparent 40%),
+              #050912 !important;
+}
+#view-spatial:fullscreen .spatial-stage,
+#view-spatial:-webkit-full-screen .spatial-stage,
+#view-spatial.is-spatial-fullscreen .spatial-stage {
+  min-height: calc(100vh - 250px) !important;
+}

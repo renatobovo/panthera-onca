@@ -5,6 +5,19 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.49] - 2027-01-01
+
+### Added
+- **Spatial Room Fullscreen Mode (`#sp-fullscreen-btn`):** added **`⛶ Tela Cheia` / `🗗 Sair Tela Cheia`** button in **Sala Espacial (XR)** ([index.html](frontend/index.html), [styles.css](frontend/styles.css), [spatial_webcam.js](frontend/spatial_webcam.js), [i18n.js](frontend/i18n.js)) supporting native Fullscreen API + seamless CSS viewport fallback (ideal for embedded webviews) with `ESC` exit and auto card reflow.
+
+## [2027.48] - 2027-01-01
+
+### Fixed
+- **Spatial Room Webcam & Air-Gapped Tracking ([spatial_webcam.js](frontend/spatial_webcam.js), [index.html](frontend/index.html), [main.py](backend/app/main.py)):**
+  - Eliminated the `HTTP 404` on `/vendor/mediapipe/vision_bundle.mjs` by checking `./vendor/MANIFEST.json` before attempting dynamic import (air-gapped clean boot with zero failed requests).
+  - Added `worker-src 'self' blob:;` to backend CSP headers (matching `nginx-mtls.conf`), `autoplay` attribute + relaxed `getUserMedia` constraint fallback, camera device selector (`#sp-cam-device-select`), live reconnect (`↻ Reconectar`), live motion-level meter (`#sp-cam-motion-bar`), and FPS telemetry badge (`#sp-cam-fps`).
+  - Upgraded the zero-CDN **Óptico Local** tracker with improved sensitivity (`d > 34`), **real Dwell-to-Select (`1.1s`)** over spatial items, and honest dynamic gesture legend matching the active engine (`Óptico Local` vs `MediaPipe 21-Pontos` vs `Simulador`).
+
 ## [2027.47] - 2027-01-01
 
 ### Fixed

@@ -164,6 +164,7 @@ async def security_and_observability_middleware(request: Request, call_next):
         "font-src 'self' data:; "
         "media-src 'self' blob: mediastream:; "
         "connect-src 'self'; "
+        "worker-src 'self' blob:; "
         "object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
     )
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"

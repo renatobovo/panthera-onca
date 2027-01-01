@@ -1243,6 +1243,8 @@ const PANTHERA_PHRASES = {
   'Tech, IA & Telecom': ['Tech, AI & Telecom', 'Tech, IA y Telecom'],
   'Serviços & Público': ['Services & Public', 'Servicios y Público'],
   'Agro, Terceiro Setor & Global': ['Agro, Nonprofit & Global', 'Agro, Tercer Sector y Global'],
+  '⛶ Tela Cheia': ['⛶ Fullscreen', '⛶ Pantalla Completa'],
+  '🗗 Sair Tela Cheia': ['🗗 Exit Fullscreen', '🗗 Salir Pantalla Completa'],
 };
 
 const PANTHERA_REGEX_RULES = [
