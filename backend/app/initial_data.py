@@ -2317,3 +2317,7 @@ def init_db(db: Session) -> None:
     # 28. Executive demo showcase enrichment (operation profiles, AI bindings, signed ingestions, academy, flagship incidents)
     from app.services.demo_showcase_seed import seed_demo_showcase
     seed_demo_showcase(db)
+
+    # 29. Enterprise IAM lifecycle seed (SSO/SCIM IdPs, granular overrides, async jobs, session records)
+    from app.services.iam_lifecycle_service import seed_iam_lifecycle
+    seed_iam_lifecycle(db)

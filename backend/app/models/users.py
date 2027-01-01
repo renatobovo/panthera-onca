@@ -21,6 +21,20 @@ class User(BaseModel):
     failed_login_attempts = Column(Integer, default=0)
     locked_until = Column(DateTime, nullable=True)
     last_login = Column(DateTime, default=utc_now_naive)
+    # Lifecycle, Provisioning & Account Security (v2027.44)
+    account_status = Column(String(30), default="active", index=True)  # active | suspended | locked | deprovisioned
+    suspended_reason = Column(String(255), nullable=True)
+    must_change_password = Column(Boolean, default=False)
+    password_changed_at = Column(DateTime, nullable=True)
+    external_idp_id = Column(String(160), nullable=True, index=True)
+    provisioned_via = Column(String(30), default="local")  # local | sso_oidc | sso_saml | scim_v2
+    # Object Storage / CDN Avatar Metadata only (no binary blobs in DB or main API)
+    avatar_url = Column(String(400), nullable=True)
+    avatar_object_key = Column(String(240), nullable=True)
+    avatar_content_type = Column(String(60), nullable=True)
+    avatar_updated_at = Column(DateTime, nullable=True)
+    # Progressive Onboarding State
+    onboarding_step = Column(String(40), default="complete")  # signup | verify | role | complete
 
 
 class AuditLog(BaseModel):

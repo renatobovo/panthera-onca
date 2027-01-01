@@ -19,11 +19,18 @@ from app.models.users import AuditLog, User
 from app.schemas.auth import (
     LoginRequest,
     PasskeyAuthRequest,
+    PasswordChangeRequest,
     TokenResponse,
     UserCreateRequest,
     UserPreferencesUpdate,
     UserResponse,
 )
+from app.services.iam_lifecycle_service import (
+    register_user_session,
+    resolve_effective_permissions,
+    revoke_all_user_sessions,
+)
+from app.services.profile_cache_service import profile_cache
 from app.services.sod_service import append_chained_audit_log
 
 router = APIRouter(prefix="/auth", tags=["Authentication & Identity"])
@@ -60,15 +67,14 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
             detail="Invalid credentials. Verify your username/email and password."
         )
 
-    if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="User account is deactivated.")
+    if not user.is_active or (user.account_status or "active") in ("suspended", "locked", "deprovisioned"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"User account is {user.account_status or 'deactivated'}.",
+        )
 
-    try:
-        role_enum = UserRole(user.role)
-    except ValueError:
-        role_enum = UserRole.VIEWER
-
-    role_perms = ROLE_PERMISSIONS.get(role_enum, ["dashboard:read"])
+    eff = resolve_effective_permissions(db, user)
+    role_perms = eff["effective_permissions"]
     user.failed_login_attempts = 0
     user.locked_until = None
     user.last_login = utc_now_naive()
@@ -78,6 +84,10 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
         permissions=role_perms,
         username=user.username,
     )
+    from jose import jwt as jose_jwt
+    claims = jose_jwt.get_unverified_claims(access_token)
+    if claims.get("jti"):
+        register_user_session(db, user, claims["jti"], auth_method="password")
 
     append_chained_audit_log(
         db=db,
@@ -86,7 +96,7 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
         action="AUTH_LOGIN_SUCCESS",
         resource_type="USER_SESSION",
         resource_id=str(user.id),
-        details=f"User logged in with role [{user.role}] lang=[{user.preferred_language}] tz=[{user.timezone}]."
+        details=f"User logged in with role [{user.role}] lang=[{user.preferred_language}] tz=[{user.timezone}] must_change_pwd={bool(user.must_change_password)}."
     )
     db.commit()
 
@@ -99,7 +109,44 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
         department=user.department,
         preferred_language=user.preferred_language,
         timezone=user.timezone,
+        must_change_password=bool(user.must_change_password),
+        account_status=user.account_status or "active",
+        onboarding_step=user.onboarding_step or "complete",
+        avatar_url=user.avatar_url,
     )
+
+
+@router.post("/change-password")
+def change_password(
+    payload: PasswordChangeRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user_token),
+):
+    """First-access or voluntary password rotation with automatic session revocation & audit trail."""
+    uname = current_user.get("username") or current_user.get("sub")
+    user = db.query(User).filter((User.username == uname) | (User.email == uname)).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(status_code=400, detail="New password must differ from current password.")
+    user.hashed_password = get_password_hash(payload.new_password)
+    user.must_change_password = False
+    user.password_changed_at = utc_now_naive()
+    revoked = revoke_all_user_sessions(db, user.id, reason="password_rotated")
+    append_chained_audit_log(
+        db=db,
+        actor_username=user.username,
+        actor_role=user.role,
+        action="AUTH_PASSWORD_CHANGED",
+        resource_type="USER",
+        resource_id=user.username,
+        details=f"Password changed successfully; {revoked} prior session(s) revoked.",
+    )
+    db.commit()
+    profile_cache.invalidate_user(user.id)
+    return {"success": True, "must_change_password": False, "sessions_revoked": revoked}
 
 
 @router.post("/passkey-login", response_model=TokenResponse)

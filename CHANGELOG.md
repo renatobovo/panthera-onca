@@ -5,6 +5,21 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.44] - 2027-01-01
+
+### Added
+- **Enterprise IAM Lifecycle, Granular RBAC & Profile Architecture:**
+  - **Granular RBAC + Allow/Deny Overrides:** `UserPermissionOverride` model ([iam_lifecycle.py](backend/app/models/iam_lifecycle.py)) + `resolve_effective_permissions()` (explicit `deny` always wins over `allow` and base RBAC role).
+  - **Centralized Provisioning (SSO OIDC/SAML + SCIM 2.0):** `SSOIdentityProvider` configs (`IDP-OKTA-OIDC`, `IDP-ENTRA-SAML`), RFC 7643/7644 SCIM 2.0 endpoints (`/api/v1/iam/scim/v2/ServiceProviderConfig`, `/Users` `GET`/`POST`/`PATCH`), and orphan-account (`>90d`) monitoring.
+  - **Account Lifecycle Security:** `must_change_password` first-access flag + `POST /api/v1/auth/change-password`, reversible `active`/`suspended`/`locked`/`deprovisioned` transitions with automatic session revocation, and SHA-256 hash-chained audit logs.
+  - **Stateless Profile Cache, Externalized Sessions & CDN Avatars:** [profile_cache_service.py](backend/app/services/profile_cache_service.py) reusing `distributed_store` (Redis when configured, honest memory fallback) with TTL `300s`, O(1) versioned invalidation, hit/miss/fallback metrics, and direct-to-object-storage presigned avatar flow (`POST /api/v1/iam/profiles/{id}/avatar/presign` + `/commit`, metadata & CDN URL only).
+  - **Async Worker Queue & Segment Analytics:** persistent `ProfileAsyncJob` queue (`scim_directory_sync`, `security_email`, `permission_reindex`) via `BackgroundTasks`, progressive signup (`POST /api/v1/iam/progressive-signup`), capability-unlocking completion %, and `GET /api/v1/iam/analytics/segments` (`DAU`/`MAU`, stickiness, `7d`/`30d` retention, latency, and role friction bottlenecks).
+  - **Cockpit UI (`#view-iam`) & Tests:** full enterprise panel in [index.html](frontend/index.html) / [app.js](frontend/app.js), `9` new PT/EN/ES phrases (**`963` unique keys**), and [test_iam_lifecycle_v2027_44.py](backend/tests/test_iam_lifecycle_v2027_44.py).
+
+### Changed
+- Verified inventory updated: **`280` endpoints**, **`37` routers**, **`152/152` HTML handlers**, **`963` unique PT/EN/ES phrases**, **`125` tests** across **`39` files**.
+- Fixed stale agent count label in `#view-agents` header (`26/12` → `27/13`).
+
 ## [2027.42] - 2026-12-31
 
 ### Added

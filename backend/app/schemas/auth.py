@@ -14,6 +14,10 @@ class TokenResponse(BaseModel):
     department: Optional[str] = "Information Security"
     preferred_language: Optional[str] = "pt-BR"
     timezone: Optional[str] = "America/Sao_Paulo"
+    must_change_password: Optional[bool] = False
+    account_status: Optional[str] = "active"
+    onboarding_step: Optional[str] = "complete"
+    avatar_url: Optional[str] = None
 
 
 class LoginRequest(BaseModel):
@@ -36,6 +40,8 @@ class UserCreateRequest(BaseModel):
     password: str = Field(..., min_length=8)
     role: str = "viewer"
     passkey_registered: bool = False
+    must_change_password: bool = False
+    department: Optional[str] = "Information Security"
 
 
 class UserResponse(BaseModel):
@@ -47,12 +53,36 @@ class UserResponse(BaseModel):
     department: Optional[str] = "Information Security"
     preferred_language: Optional[str] = "pt-BR"
     timezone: Optional[str] = "America/Sao_Paulo"
+    must_change_password: Optional[bool] = False
+    account_status: Optional[str] = "active"
+    onboarding_step: Optional[str] = "complete"
+    avatar_url: Optional[str] = None
     is_active: bool
     mfa_enabled: Optional[bool] = True
     passkey_registered: bool
     last_login: Optional[datetime] = None
+    account_status: Optional[str] = "active"
+    suspended_reason: Optional[str] = None
+    must_change_password: Optional[bool] = False
+    password_changed_at: Optional[datetime] = None
+    external_idp_id: Optional[str] = None
+    provisioned_via: Optional[str] = "local"
+    avatar_url: Optional[str] = None
+    avatar_object_key: Optional[str] = None
+    onboarding_step: Optional[str] = "complete"
 
     model_config = {"from_attributes": True}
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=8)
+
+
+class ProgressiveSignupRequest(BaseModel):
+    email: EmailStr
+    full_name: str = Field(..., min_length=2, max_length=150)
+    password: str = Field(..., min_length=8)
 
 
 class UserPreferencesUpdate(BaseModel):
@@ -70,6 +100,9 @@ class UserAdminUpdate(BaseModel):
     mfa_enabled: Optional[bool] = None
     passkey_registered: Optional[bool] = None
     unlock_account: Optional[bool] = None
+    must_change_password: Optional[bool] = None
+    account_status: Optional[str] = None
+    suspended_reason: Optional[str] = None
     new_password: Optional[str] = Field(default=None, min_length=8)
 
 

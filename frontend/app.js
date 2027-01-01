@@ -302,7 +302,7 @@ function switchTab(tabId) {
   if (tabId === 'academy') loadAcademyTab();
   if (tabId === 'ingest') loadIngestTab();
   if (tabId === 'itsm') loadItsmAndDispatchTab();
-  if (tabId === 'iam') { loadIamTab(); loadApprovalsQueue(); }
+  if (tabId === 'iam') { loadIamTab(); loadApprovalsQueue(); loadIamLifecyclePanel(); }
   if (tabId === 'agents') loadAgentsTab();
   if (tabId === 'connectors') loadConnectors();
   if (tabId === 'audit') { loadAuditLogs(); loadReadinessScorecard(); }
@@ -7869,6 +7869,225 @@ async function runRemoteResourceAction(assetUid, dryRun) {
   }
   showToast(d.message || 'Comando processado!', d.status === 'queued_for_dual_control' ? 'info' : 'success');
   if (!dryRun && d.improvement) openAssetDossier(assetUid);
+}
+
+// ==================== IAM LIFECYCLE, CACHE, SCIM 2.0, CDN AVATAR & ANALYTICS (v2027.44) ====================
+
+async function loadIamLifecyclePanel() {
+  const [analyticsRes, ssoRes, jobsRes, sessRes, usersRes] = await Promise.all([
+    apiFetch('/iam/analytics/segments'),
+    apiFetch('/iam/sso-providers'),
+    apiFetch('/iam/jobs'),
+    apiFetch('/iam/sessions'),
+    apiFetch('/admin/users'),
+  ]);
+  const analytics = analyticsRes.ok ? await analyticsRes.json() : null;
+  const ssoList = ssoRes.ok ? await ssoRes.json() : [];
+  const jobs = jobsRes.ok ? await jobsRes.json() : [];
+  const sess = sessRes.ok ? await sessRes.json() : { active_count: 0, sessions: [] };
+  const users = usersRes.ok ? await usersRes.json() : [];
+
+  const kpiEl = document.getElementById('iam-arch-kpis');
+  if (kpiEl && analytics) {
+    const c = analytics.cache || {};
+    const modeLabel = c.backend_mode === 'redis_distributed' ? 'Redis Distribuído' : 'Memória (Fallback)';
+    kpiEl.innerHTML = `
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800"><div class="text-[9.5px] text-gray-500 uppercase font-bold">Store de Sessão/Cache</div><div class="text-xs font-bold text-amber-300 mt-0.5">${escapeHtml(modeLabel)}</div><div class="text-[10px] text-gray-500">TTL ${c.ttl_seconds || 300}s</div></div>
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800"><div class="text-[9.5px] text-gray-500 uppercase font-bold">Cache Hit Rate</div><div class="text-sm font-black text-emerald-300 mt-0.5">${c.hit_rate_pct ?? 0}%</div><div class="text-[10px] text-gray-500">${c.hits || 0} hits / ${c.misses || 0} miss</div></div>
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800"><div class="text-[9.5px] text-gray-500 uppercase font-bold">Invalidações</div><div class="text-sm font-black text-cyan-300 mt-0.5">${c.invalidations || 0}</div><div class="text-[10px] text-gray-500">Fallbacks: ${c.fallbacks || 0}</div></div>
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800"><div class="text-[9.5px] text-gray-500 uppercase font-bold">DAU / MAU Global</div><div class="text-sm font-black text-white mt-0.5">${analytics.total_dau} / ${analytics.total_mau}</div><div class="text-[10px] text-gray-500">Stickiness ${analytics.global_stickiness_pct}%</div></div>
+      <div class="p-3 rounded-xl bg-gray-950 border border-gray-800"><div class="text-[9.5px] text-gray-500 uppercase font-bold">Contas Órfãs (&gt;90d)</div><div class="text-sm font-black ${analytics.orphan_accounts_90d > 0 ? 'text-red-300' : 'text-emerald-300'} mt-0.5">${analytics.orphan_accounts_90d}</div><div class="text-[10px] text-gray-500">SCIM monitorado</div></div>
+    `;
+  }
+
+  const ssoEl = document.getElementById('iam-sso-list');
+  if (ssoEl) {
+    ssoEl.innerHTML = ssoList.map(idp => `
+      <div class="p-2.5 rounded-lg bg-gray-900/80 border border-gray-800 flex items-center justify-between gap-2">
+        <div>
+          <div class="font-bold text-white">${escapeHtml(idp.name)}</div>
+          <div class="text-[10px] text-gray-400 font-mono">${escapeHtml(idp.protocol.toUpperCase())} • ${escapeHtml(idp.issuer_url)}</div>
+        </div>
+        <div class="text-right">
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9.5px] font-bold">${idp.scim_enabled ? 'SCIM 2.0 ON' : 'SSO ONLY'}</span>
+          <div class="text-[10px] text-gray-500 mt-0.5">${idp.synced_users_count} synced</div>
+        </div>
+      </div>
+    `).join('') || '<div class="text-gray-500">Nenhum IdP configurado.</div>';
+  }
+
+  const sessBadge = document.getElementById('iam-sessions-badge');
+  if (sessBadge) sessBadge.textContent = `${sess.active_count || 0} sessões ativas`;
+
+  const jobsEl = document.getElementById('iam-jobs-list');
+  if (jobsEl) {
+    jobsEl.innerHTML = jobs.slice(0, 4).map(j => {
+      const cls = j.status === 'completed' ? 'text-emerald-300' : (j.status === 'failed' ? 'text-red-300' : 'text-amber-300');
+      return `<div class="p-2 rounded-lg bg-gray-900/80 border border-gray-800 flex items-start justify-between gap-2">
+        <div><span class="font-mono font-bold text-white">${escapeHtml(j.job_code)}</span> <span class="text-gray-400">(${escapeHtml(j.job_type)})</span><div class="text-[10px] text-gray-400">${escapeHtml(j.result_summary || 'Na fila...')}</div></div>
+        <span class="font-bold uppercase text-[9.5px] ${cls} whitespace-nowrap">${escapeHtml(j.status)} ${j.duration_ms != null ? `${j.duration_ms}ms` : ''}</span>
+      </div>`;
+    }).join('') || '<div class="text-gray-500">Sem jobs recentes.</div>';
+  }
+
+  const segTbody = document.getElementById('iam-segments-tbody');
+  const sumEl = document.getElementById('iam-analytics-summary');
+  if (sumEl && analytics) sumEl.textContent = `${analytics.total_users} perfis • ${analytics.segments.length} segmentos`;
+  if (segTbody && analytics) {
+    segTbody.innerHTML = (analytics.segments || []).map(s => `
+      <tr class="hover:bg-gray-900/60">
+        <td class="px-3 py-2 font-mono font-bold text-cyan-200">${escapeHtml(s.role)}</td>
+        <td class="px-2 py-2 text-center text-white">${s.active_users}/${s.total_users}</td>
+        <td class="px-2 py-2 text-center text-amber-300 font-bold">${s.dau} / ${s.mau} <span class="text-gray-500 font-normal">(${s.stickiness_pct}%)</span></td>
+        <td class="px-2 py-2 text-center text-emerald-300">${s.retention_7d_pct}% / ${s.retention_30d_pct}%</td>
+        <td class="px-2 py-2 text-center"><span class="px-1.5 py-0.5 rounded bg-gray-800 text-white font-bold">${s.avg_completion_pct}%</span></td>
+        <td class="px-2 py-2 text-center font-mono text-gray-300">${s.avg_profile_latency_ms}ms</td>
+        <td class="px-3 py-2 text-gray-300">${escapeHtml(s.bottleneck)}</td>
+      </tr>
+    `).join('');
+  }
+
+  const sel = document.getElementById('iam-lifecycle-user-select');
+  if (sel && users.length > 0) {
+    const prev = sel.value || String(users[0].id);
+    sel.innerHTML = users.map(u => `<option value="${u.id}">${escapeHtml(u.username)} — ${escapeHtml(u.role)} (${escapeHtml(u.account_status || (u.is_active ? 'active' : 'suspended'))})</option>`).join('');
+    sel.value = users.some(u => String(u.id) === prev) ? prev : String(users[0].id);
+    await inspectIamUserLifecycle(sel.value);
+  }
+}
+
+async function inspectIamUserLifecycle(userId) {
+  const box = document.getElementById('iam-lifecycle-inspector');
+  if (!box || !userId) return;
+  const res = await apiFetch(`/iam/profiles/${encodeURIComponent(userId)}/effective`);
+  if (!res.ok) return;
+  const d = await res.json();
+  const comp = d.completion || { completion_pct: 0, checklist: [] };
+  const perms = d.permissions || { base_permissions: [], allow_overrides: [], deny_overrides: [], effective_permissions: [] };
+  const isSuspended = d.account_status && d.account_status !== 'active';
+
+  box.innerHTML = `
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div class="p-3 rounded-lg bg-gray-900 border border-gray-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-white">${escapeHtml(d.full_name)}</span>
+          <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${d.cache_status === 'hit' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">CACHE ${escapeHtml(d.cache_status.toUpperCase())} • ${d.lookup_latency_ms}ms</span>
+        </div>
+        <div class="text-[10.5px] text-gray-400">Status: <strong class="${isSuspended ? 'text-red-300' : 'text-emerald-300'}">${escapeHtml(d.account_status)}</strong> • Via: <span class="font-mono">${escapeHtml(d.provisioned_via)}</span> • Sessões: <strong>${d.active_sessions_count}</strong></div>
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button type="button" onclick="toggleIamAccountStatus(${d.id}, '${isSuspended ? 'active' : 'suspended'}')" class="px-2 py-1 rounded text-[10px] font-bold ${isSuspended ? 'bg-emerald-600 text-white' : 'bg-red-600/30 text-red-200 border border-red-500/40 hover:bg-red-600 hover:text-white'}">${isSuspended ? 'Reativar Conta' : 'Suspender Conta'}</button>
+          <button type="button" onclick="toggleMustChangePwd(${d.id}, ${!d.must_change_password})" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-amber-200 text-[10px] font-bold">${d.must_change_password ? 'Liberar Senha Inicial' : 'Exigir Troca Senha'}</button>
+          <button type="button" onclick="requestAvatarPresign(${d.id})" class="px-2 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[10px] font-bold">Presign Avatar CDN</button>
+        </div>
+      </div>
+      <div class="p-3 rounded-lg bg-gray-900 border border-gray-800 space-y-1.5">
+        <div class="flex items-center justify-between text-[11px]">
+          <span class="font-bold text-cyan-300">Conclusão Guiada (Recursos Reais)</span>
+          <span class="font-black text-white">${comp.completion_pct}%</span>
+        </div>
+        <div class="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-500 to-emerald-400" style="width:${comp.completion_pct}%"></div></div>
+        <div class="space-y-0.5 text-[10px]">
+          ${(comp.checklist || []).map(c => `<div class="${c.done ? 'text-emerald-300' : 'text-gray-400'}">${c.done ? '✓' : '○'} <strong>${escapeHtml(c.label)}</strong> — ${escapeHtml(c.unlocks)}</div>`).join('')}
+        </div>
+      </div>
+      <div class="p-3 rounded-lg bg-gray-900 border border-gray-800 space-y-1.5">
+        <div class="font-bold text-purple-300 text-[11px]">Permissões Efetivas (${perms.effective_permissions.length}) &amp; Exceções</div>
+        <div class="flex flex-wrap gap-1 max-h-16 overflow-y-auto">
+          ${perms.effective_permissions.slice(0, 14).map(p => `<span class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-200 font-mono text-[9.5px]">${escapeHtml(p)}</span>`).join('')}
+        </div>
+        <div class="space-y-1 pt-1 text-[10px]">
+          ${[...perms.allow_overrides, ...perms.deny_overrides].map(ov => `
+            <div class="flex items-center justify-between gap-1 px-1.5 py-0.5 rounded ${ov.effect === 'deny' ? 'bg-red-500/15 text-red-200' : 'bg-emerald-500/15 text-emerald-200'}">
+              <span><strong>${ov.effect.toUpperCase()}</strong> ${escapeHtml(ov.permission_key)} (${escapeHtml(ov.resource_scope)})</span>
+              <button type="button" onclick="revokeIamOverride(${ov.id}, ${d.id})" class="hover:text-white">✕</button>
+            </div>
+          `).join('') || '<span class="text-gray-500">Sem exceções individuais (RBAC base).</span>'}
+        </div>
+      </div>
+    </div>
+    <pre id="iam-avatar-presign-out" class="hidden p-2.5 rounded-lg bg-black/60 border border-cyan-500/30 text-[10px] font-mono text-cyan-200 overflow-x-auto"></pre>
+  `;
+}
+
+async function submitIamOverrideForm(e) {
+  e.preventDefault();
+  const uid = document.getElementById('iam-lifecycle-user-select')?.value;
+  if (!uid) return;
+  const body = {
+    permission_key: document.getElementById('iam-ov-perm').value.trim(),
+    resource_scope: document.getElementById('iam-ov-scope').value.trim() || '*',
+    effect: document.getElementById('iam-ov-effect').value,
+    reason: document.getElementById('iam-ov-reason').value.trim(),
+  };
+  const res = await apiFetch(`/iam/profiles/${encodeURIComponent(uid)}/overrides`, { method: 'POST', body: JSON.stringify(body) });
+  if (res.ok) {
+    showToast('Exceção granular aplicada e cache invalidado.', 'success');
+    e.target.reset();
+    document.getElementById('iam-ov-scope').value = '*';
+    inspectIamUserLifecycle(uid);
+  }
+}
+
+async function revokeIamOverride(overrideId, userId) {
+  const res = await apiFetch(`/iam/overrides/${overrideId}`, { method: 'DELETE' });
+  if (res.ok) {
+    showToast('Exceção revogada e cache invalidado.', 'info');
+    inspectIamUserLifecycle(userId);
+  }
+}
+
+async function toggleIamAccountStatus(userId, nextStatus) {
+  const res = await apiFetch(`/iam/profiles/${userId}/status`, {
+    method: 'POST',
+    body: JSON.stringify({ status: nextStatus, reason: nextStatus === 'active' ? 'Restauração manual IAM' : 'Suspensão reversível IAM' }),
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`Status alterado para ${d.account_status} (${d.sessions_revoked} sessões revogadas).`, nextStatus === 'active' ? 'success' : 'warning');
+    loadIamLifecyclePanel();
+  }
+}
+
+async function toggleMustChangePwd(userId, required) {
+  const res = await apiFetch(`/iam/profiles/${userId}/require-password-change?required=${required}`, { method: 'POST' });
+  if (res.ok) {
+    showToast(required ? 'Troca de senha exigida no próximo acesso.' : 'Restrição de senha inicial removida.', 'info');
+    inspectIamUserLifecycle(userId);
+  }
+}
+
+async function requestAvatarPresign(userId) {
+  const res = await apiFetch(`/iam/profiles/${userId}/avatar/presign`, {
+    method: 'POST',
+    body: JSON.stringify({ content_type: 'image/png', size_bytes: 120000 }),
+  });
+  const d = await res.json();
+  const out = document.getElementById('iam-avatar-presign-out');
+  if (out) {
+    out.classList.remove('hidden');
+    out.textContent = JSON.stringify(d, null, 2);
+  }
+  showToast('URL presign gerada (upload direto para Object Storage/CDN fora da API).', 'info');
+}
+
+async function invalidateIamProfileCache() {
+  const res = await apiFetch('/iam/cache/invalidate', { method: 'POST' });
+  if (res.ok) {
+    showToast('Cache de perfis invalidado com sucesso.', 'success');
+    loadIamLifecyclePanel();
+  }
+}
+
+async function triggerIamAsyncJob(jobType) {
+  const res = await apiFetch('/iam/jobs', {
+    method: 'POST',
+    body: JSON.stringify({ job_type: jobType, target_ref: jobType === 'scim_directory_sync' ? 'IDP-OKTA-OIDC' : 'global', run_inline: true }),
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`Worker ${d.job_code}: ${d.result_summary || d.status}`, 'success');
+    loadIamLifecyclePanel();
+  }
 }
 
 /* ---------- Boot ---------- */

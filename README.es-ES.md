@@ -25,7 +25,7 @@
 
 Diseñada para **corporaciones, gobiernos, defensa y aeroespacial, ONGs, universidades y escuelas (K-12)**, integra gobernanza ejecutiva, **26 agentes autónomos agnósticos a IA** (**8 proveedores**: OpenAI, Anthropic, Gemini, Azure, Bedrock, Ollama, vLLM y `AI-LOCAL`), **23 líneas base regulatorias globales segregadas**, **verificación criptográfica de SBOM**, **compartición STIX 2.1 / MISP / TAXII 2.1**, **backups inmutables con Break-the-Glass** y **Sala de Operación Espacial (XR)**.
 
-> **Air-Gapped (SRI SHA-384) · Demo Ejecutiva Curada · Notificaciones por Rol · Conectores Remotos · 257 Endpoints · 122 Pruebas**
+> **Air-Gapped (SRI SHA-384) · IAM/SCIM 2.0 Corporativo · Caché Stateless · Avatares CDN · 280 Endpoints · 125 Pruebas**
 
 > **Especificación Técnica Completa:** [SPECIFICATION.md](SPECIFICATION.md) · [CAPABILITIES.md](CAPABILITIES.md) · [EDITIONS.md](EDITIONS.md) · [SECURITY.md](SECURITY.md)
 

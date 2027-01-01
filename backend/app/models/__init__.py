@@ -20,6 +20,12 @@ from app.models.governance_ops import (
     RoleDefinition,
 )
 from app.models.grc import ControlStatus, FrameworkType, GRCControl, GRCRisk
+from app.models.iam_lifecycle import (
+    ProfileAsyncJob,
+    SSOIdentityProvider,
+    UserPermissionOverride,
+    UserSessionRecord,
+)
 from app.models.offensive import AdversaryEmulationRun, ExposureVulnerability, PentestFinding
 from app.models.organizations import Organization
 from app.models.platform_pillars import (

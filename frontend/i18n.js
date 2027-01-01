@@ -1229,6 +1229,15 @@ const PANTHERA_PHRASES = {
   '⚡ Executar / Enfileirar': ['⚡ Execute / Queue', '⚡ Ejecutar / Encolar'],
   'Acionar': ['Trigger', 'Activar'],
   'Nenhuma notificação pendente para esta função.': ['No pending notifications for this role.', 'No hay notificaciones pendientes para este rol.'],
+  'Gestão Avançada de Perfis, Cache Stateless, SSO/SCIM 2.0 & Métricas': ['Advanced Profile Management, Stateless Cache, SSO/SCIM 2.0 & Metrics', 'Gestión Avanzada de Perfiles, Caché Stateless, SSO/SCIM 2.0 y Métricas'],
+  'Invalidar Cache': ['Invalidate Cache', 'Invalidar Caché'],
+  'Sync SCIM': ['Sync SCIM', 'Sincronizar SCIM'],
+  'Reindexar Permissões': ['Reindex Permissions', 'Reindexar Permisos'],
+  'Provisionamento SSO & SCIM 2.0': ['SSO & SCIM 2.0 Provisioning', 'Aprovisionamiento SSO y SCIM 2.0'],
+  'Fila Assíncrona (Workers) & Sessões Ativas': ['Async Queue (Workers) & Active Sessions', 'Cola Asíncrona (Workers) y Sesiones Activas'],
+  'Suspender Conta': ['Suspend Account', 'Suspender Cuenta'],
+  'Reativar Conta': ['Restore Account', 'Reactivar Cuenta'],
+  'Presign Avatar CDN': ['Presign CDN Avatar', 'Presign Avatar CDN'],
 };
 
 const PANTHERA_REGEX_RULES = [

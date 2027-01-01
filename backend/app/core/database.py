@@ -59,6 +59,20 @@ def ensure_performance_indexes() -> None:
         "CREATE INDEX IF NOT EXISTS ix_ingest_classification ON ingestion_records (data_classification)",
         "CREATE INDEX IF NOT EXISTS ix_dso_classification ON devsecops_pipeline_runs (data_classification)",
         "CREATE INDEX IF NOT EXISTS ix_ctem_classification ON ctem_assets (data_classification)",
+        # Additive IAM Lifecycle, SCIM/SSO & CDN Avatar metadata columns on users (v2027.44)
+        "ALTER TABLE users ADD COLUMN account_status VARCHAR(30) DEFAULT 'active'",
+        "ALTER TABLE users ADD COLUMN suspended_reason VARCHAR(255)",
+        "ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT 0",
+        "ALTER TABLE users ADD COLUMN password_changed_at DATETIME",
+        "ALTER TABLE users ADD COLUMN external_idp_id VARCHAR(160)",
+        "ALTER TABLE users ADD COLUMN provisioned_via VARCHAR(30) DEFAULT 'local'",
+        "ALTER TABLE users ADD COLUMN avatar_url VARCHAR(400)",
+        "ALTER TABLE users ADD COLUMN avatar_object_key VARCHAR(240)",
+        "ALTER TABLE users ADD COLUMN avatar_content_type VARCHAR(60)",
+        "ALTER TABLE users ADD COLUMN avatar_updated_at DATETIME",
+        "ALTER TABLE users ADD COLUMN onboarding_step VARCHAR(40) DEFAULT 'complete'",
+        "CREATE INDEX IF NOT EXISTS ix_users_account_status ON users (account_status)",
+        "CREATE INDEX IF NOT EXISTS ix_users_external_idp ON users (external_idp_id)",
     ]
     from sqlalchemy import text
     for stmt in statements:
