@@ -1,4 +1,4 @@
-# Panthera onca — Especificação Técnica, Arquitetura & Robustez Operacional (`v2027.52`)
+# Panthera onca — Especificação Técnica, Arquitetura & Robustez Operacional (`v2027.53`)
 
 > **Missão:** Fornecer uma plataforma unificada, transparente, auditável e soberana (*zero vendor lock-in*, **100% air-gapped no frontend**) capaz de ingerir telemetria de qualquer instituição, segregar operações por criticidade regulatória global, identificar falhas com precisão, conter ameaças com segurança (Humano ↔ IA) e rastrear cada decisão em cadeia imutável **SHA-256**.
 
@@ -10,7 +10,7 @@
 | :--- | :--- | :--- |
 | **Interface Web Principal (`frontend/`)** | **22 views** em **5 Pilares Operacionais**, **144** handlers validados (`0` ausentes), **0** CDNs externos (**SRI SHA-384**) | [index.html](frontend/index.html), [MANIFEST.json](frontend/vendor/MANIFEST.json) |
 | **Interface Paralela (`frontend-ts/`)** | React 18 + TypeScript 5 + Vite 5 (**21/21 TabIds**, auditoria estática limpa, CSP `'self'`) | [frontend-ts/](frontend-ts/) |
-| **API REST (FastAPI)** | **280 endpoints** em **37 módulos** versionados sob `/api/v1` | [router.py](backend/app/api/v1/router.py) |
+| **API REST (FastAPI)** | **285 endpoints** em **38 módulos** versionados sob `/api/v1` | [router.py](backend/app/api/v1/router.py) |
 | **Agentes Autônomos & Co-Pilot** | **27 operadores** (`13` Segurança incl. `AGT-ASSET-TEST-01` · `6` ITSM/TI · `4` Dev Auto-Fix · `4` Cloud/Infra Ops) | [autonomous_agents_service.py](backend/app/services/autonomous_agents_service.py) |
 | **Runtime Universal de IA** | **8 provedores** agnósticos (BYOK Fernet, teto `CUI/Restricted`, redação PII, fallback `AI-LOCAL`) | [ai_provider_service.py](backend/app/services/ai_provider_service.py) |
 | **Operação Segregada & Setores** | **3 níveis** (`standard` · `regulated_critical` · `sovereign_defense`), **6 categorias / 12 setores / 12 entidades** + **Matriz Global UN ISIC Rev. 4 (A–U) / Seção C (10–33) / GICS / Equivalências** | [sector_specialization_service.py](backend/app/services/sector_specialization_service.py), [isic_gics_taxonomy_service.py](backend/app/services/isic_gics_taxonomy_service.py) |
@@ -19,10 +19,10 @@
 | **Threat Intelligence Hub** | Coleta interna (5 fontes), **TLP 2.0**, exportação **STIX 2.1 / MISP / CSV / TAXII 2.1** | [threat_intel_hub_service.py](backend/app/services/threat_intel_hub_service.py) |
 | **Cadeia de Suprimentos & Dados** | Classificação **`Public`/`Internal`/`CUI`/`Restricted`** + verificação **Ed25519 / ECDSA-Cosign / RSA-PSS / HMAC** | [classification.py](backend/app/core/classification.py), [artifact_signature_service.py](backend/app/services/artifact_signature_service.py) |
 | **Governança, Formação & Relatórios** | **8 papéis SoD (`0` conflitos)**, **10 cursos Academy (PDF)**, **33 relatórios** (`CWE-1236` sanitizado) | [sod_service.py](backend/app/services/sod_service.py), [export_service.py](backend/app/services/export_service.py) |
-| **Internacionalização** | **1.014 frases únicas** em **`PT-BR` · `EN-US` · `ES-ES`** (`0` duplicatas) + fuso horário `Intl` | [i18n.js](frontend/i18n.js) |
+| **Internacionalização** | **1.019 frases únicas** em **`PT-BR` · `EN-US` · `ES-ES`** (`0` duplicatas) + fuso horário `Intl` | [i18n.js](frontend/i18n.js) |
 | **Dados Operacionais & Referência** | **12 CVEs CISA KEV reais**, **12 IoCs seguros (`RFC 5737/2606`)**, **24 controles GRC**, **10 regras Sigma/KQL/YARA**, **14/14 táticas MITRE ATT&CK v16.1**, **5 modelos STRIDE**, **6 achados Pentest** e **4 alertas regulatórios de referência** | [data_refresh_service.py](backend/app/services/data_refresh_service.py) |
 | **War-Room, Mapa Global & Assurance** | **War-Room Contenção em Massa (5 playbooks + Lockdown IA + Alertas Owners)**, **Mapa Global SVG Offline + Hover Rico + Modo Grade**, **Asset Reconciliation + Hardening P0–P3**, **Attack Paths**, **4-Olhos**, **Evidence Pack `Ed25519`**, **TLS 1.3/mTLS** | [HYPERSCALER_AI_READINESS.md](docs/HYPERSCALER_AI_READINESS.md) |
-| **Qualidade & Regressão** | **125 testes** automatizados em **39 arquivos** (`100%` passando) | [backend/tests/](backend/tests/) |
+| **Qualidade & Regressão** | **126 testes** automatizados em **40 arquivos** (`100%` passando) | [backend/tests/](backend/tests/) |
 
 ---
 

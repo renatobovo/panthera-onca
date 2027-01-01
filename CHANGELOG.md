@@ -5,6 +5,17 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.53] - 2027-01-01
+
+### Added
+- **Hybrid OCSF Data Plane (`Hot Real-Time` + `Federated Zero-Copy`) in `#view-ingest`:**
+  - [hybrid_ocsf_service.py](backend/app/services/hybrid_ocsf_service.py) + [hybrid_ocsf.py](backend/app/api/v1/hybrid_ocsf.py) (mounted as router #38 in [router.py](backend/app/api/v1/router.py)):
+    - **Architecture Comparison Matrix:** *Ingestão Centralizada (SIEM)* vs *Federated OCSF (Zero-Copy)* vs *Abordagem Híbrida Panthera onca*.
+    - **`5` Federated Zero-Copy Origins:** AWS S3/Athena, Azure ADLS/Sentinel KQL, GCP BigQuery, Snowflake SaaS, and On-Prem Apache Iceberg (`AIR-GAP`, `2,095 GB/day` total).
+    - **Hybrid OCSF Routing Policy** (`RT-HOT-01/02` vs `RT-FED-01/02`) + **Unified Query Runner** executing live SQL on `ocsf_security_events` alongside pushdown SQL/KQL plans for each federated origin.
+    - **Interactive FinOps Cost Simulator** (`GB/dia` × `% Hot Crítico`, clearly labeled as illustrative benchmark).
+  - Added [test_hybrid_ocsf_v2027_53.py](backend/tests/test_hybrid_ocsf_v2027_53.py) (`126` tests across `40` files, `285` API endpoints, `38` routers, `1,019` unique i18n keys).
+
 ## [2027.52] - 2027-01-01
 
 ### Fixed

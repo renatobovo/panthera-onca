@@ -1289,6 +1289,11 @@ const PANTHERA_PHRASES = {
   '+ Ativar': ['+ Enable', '+ Activar'],
   'Exigir Troca Senha': ['Require Password Change', 'Exigir Cambio de Contraseña'],
   'Liberar Senha Inicial': ['Clear Initial Password Flag', 'Liberar Contraseña Inicial'],
+  'Arquitetura Híbrida OCSF: Hot Real-Time + Federated Zero-Copy': ['Hybrid OCSF Architecture: Hot Real-Time + Federated Zero-Copy', 'Arquitectura Híbrida OCSF: Hot Real-Time + Federated Zero-Copy'],
+  '● Abordagem Híbrida Ativa (OCSF v1.3)': ['● Hybrid Approach Active (OCSF v1.3)', '● Enfoque Híbrido Activo (OCSF v1.3)'],
+  'Origens Federadas Zero-Copy (OCSF v1.3)': ['Federated Zero-Copy Sources (OCSF v1.3)', 'Orígenes Federados Zero-Copy (OCSF v1.3)'],
+  'Simulador FinOps (Híbrido vs SIEM)': ['FinOps Simulator (Hybrid vs SIEM)', 'Simulador FinOps (Híbrido vs SIEM)'],
+  'Executar Busca': ['Run Query', 'Ejecutar Búsqueda'],
 };
 
 const PANTHERA_REGEX_RULES = [

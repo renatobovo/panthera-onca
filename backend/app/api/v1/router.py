@@ -21,6 +21,7 @@ from app.api.v1.discovery import router as discovery_router
 from app.api.v1.dispatch import router as dispatch_router
 from app.api.v1.grc import router as grc_router
 from app.api.v1.guided_lifecycle import router as guided_lifecycle_router
+from app.api.v1.hybrid_ocsf import router as hybrid_ocsf_router
 from app.api.v1.iam_lifecycle import router as iam_lifecycle_router
 from app.api.v1.ingest import router as ingest_router
 from app.api.v1.itsm import router as itsm_router
@@ -77,3 +78,4 @@ api_v1_router.include_router(asset_command_router)
 api_v1_router.include_router(war_room_router)
 api_v1_router.include_router(resource_ops_router)
 api_v1_router.include_router(iam_lifecycle_router)
+api_v1_router.include_router(hybrid_ocsf_router)

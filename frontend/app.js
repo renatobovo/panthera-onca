@@ -4220,6 +4220,7 @@ function _signatureBadgeHtml(status) {
 state.ingestSamples = {};
 async function loadIngestTab() {
   if (typeof loadGuidedChecklist === 'function') loadGuidedChecklist();
+  if (typeof loadHybridOcsfPanel === 'function') loadHybridOcsfPanel();
   const [fmtRes, histRes] = await Promise.all([
     apiFetch('/ingest/formats'),
     apiFetch('/ingest/history')
@@ -8202,6 +8203,106 @@ async function triggerIamAsyncJob(jobType) {
     showToast(`Worker ${d.job_code}: ${d.result_summary || d.status}`, 'success');
     loadIamLifecyclePanel();
   }
+}
+
+// ==================== HYBRID OCSF DATA PLANE (v2027.53) ====================
+
+async function loadHybridOcsfPanel() {
+  const res = await apiFetch('/hybrid-ocsf/overview');
+  if (!res.ok) return;
+  const d = await res.json();
+
+  const tbody = document.getElementById('hybrid-ocsf-matrix-tbody');
+  if (tbody) {
+    tbody.innerHTML = (d.matrix || []).map(r => `
+      <tr class="hover:bg-gray-900/50">
+        <td class="px-3 py-2 font-bold text-white">${escapeHtml(r.aspect)}</td>
+        <td class="px-3 py-2 text-gray-400">${escapeHtml(r.centralized)}</td>
+        <td class="px-3 py-2 text-cyan-200">${escapeHtml(r.federated)}</td>
+        <td class="px-3 py-2 text-emerald-300 font-semibold">${escapeHtml(r.hybrid)}</td>
+      </tr>
+    `).join('');
+  }
+
+  const srcEl = document.getElementById('hybrid-ocsf-sources');
+  if (srcEl) {
+    srcEl.innerHTML = (d.federated_sources || []).map(s => `
+      <div class="p-2 rounded-lg bg-gray-900 border border-gray-800 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-bold text-white truncate">${escapeHtml(s.name)} ${s.air_gapped ? '<span class="ml-1 px-1 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px]">AIR-GAP</span>' : ''}</div>
+          <div class="text-[9.5px] font-mono text-gray-400 truncate">${escapeHtml(s.ocsf_class)} • ${escapeHtml(s.vendor)}</div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="font-mono font-bold text-cyan-300">${s.daily_gb} GB/d</div>
+          <div class="text-[9px] text-gray-500">~${s.avg_query_latency_ms}ms</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (d.cost_simulation) _renderHybridCostSim(d.cost_simulation);
+  executeHybridOcsfQuery();
+}
+
+function _renderHybridCostSim(cs) {
+  const box = document.getElementById('hybrid-ocsf-cost-box');
+  if (box) {
+    box.innerHTML = `
+      <div class="p-2 rounded-lg bg-gray-900 border border-gray-800"><div class="text-[9px] text-gray-500 uppercase">SIEM 100% Hot</div><div class="font-bold text-red-300">$${Number(cs.centralized_monthly_usd).toLocaleString()}</div><div class="text-[9px] text-gray-500">/mês</div></div>
+      <div class="p-2 rounded-lg bg-gray-900 border border-gray-800"><div class="text-[9px] text-gray-500 uppercase">100% Federado</div><div class="font-bold text-cyan-300">$${Number(cs.federated_monthly_usd).toLocaleString()}</div><div class="text-[9px] text-gray-500">/mês</div></div>
+      <div class="p-2 rounded-lg bg-emerald-950/50 border border-emerald-500/40"><div class="text-[9px] text-emerald-300 uppercase font-bold">Híbrido (${cs.hot_pct}% Hot)</div><div class="font-extrabold text-emerald-300">$${Number(cs.hybrid_monthly_usd).toLocaleString()}</div><div class="text-[9px] text-gray-400">/mês</div></div>
+    `;
+  }
+  const sav = document.getElementById('hybrid-ocsf-savings-line');
+  if (sav) {
+    sav.textContent = `Economia estimada vs SIEM tradicional: ${cs.savings_vs_centralized_pct}% ($${Number(cs.savings_vs_centralized_usd).toLocaleString()}/mês para ${cs.monthly_tb} TB/mês).`;
+  }
+}
+
+async function runHybridCostSim() {
+  const daily_gb = Number(document.getElementById('hocsf-gb-slider')?.value || 2095);
+  const hot_pct = Number(document.getElementById('hocsf-hot-slider')?.value || 15);
+  const gbLbl = document.getElementById('hocsf-gb-val');
+  const hotLbl = document.getElementById('hocsf-hot-val');
+  if (gbLbl) gbLbl.textContent = String(daily_gb);
+  if (hotLbl) hotLbl.textContent = `${hot_pct}%`;
+  const res = await apiFetch('/hybrid-ocsf/cost-simulator', {
+    method: 'POST',
+    body: JSON.stringify({ daily_gb, hot_pct }),
+  });
+  if (res.ok) _renderHybridCostSim(await res.json());
+}
+
+async function executeHybridOcsfQuery() {
+  const q = document.getElementById('hocsf-query-input')?.value || '';
+  const mode = document.getElementById('hocsf-mode')?.value || 'hybrid';
+  const res = await apiFetch('/hybrid-ocsf/query', {
+    method: 'POST',
+    body: JSON.stringify({ q, mode, severity_min: 1 }),
+  });
+  const out = document.getElementById('hybrid-ocsf-query-results');
+  if (!out || !res.ok) return;
+  const d = await res.json();
+
+  const hotHtml = (d.hot_results || []).slice(0, 5).map(h => `
+    <div class="p-2 rounded-lg bg-gray-900 border border-amber-500/25 space-y-0.5">
+      <div class="flex justify-between gap-2"><span class="font-bold text-amber-300 font-mono">${escapeHtml(h.event_uid)}</span><span class="text-[9px] px-1 rounded bg-emerald-500/20 text-emerald-300">LIVE SQL</span></div>
+      <div class="text-white font-semibold">${escapeHtml(h.class_name)} • ${escapeHtml(h.source_vendor)}</div>
+      <div class="text-[9.5px] text-gray-400 font-mono truncate">${escapeHtml(h.preview)}</div>
+    </div>
+  `).join('') || '<div class="text-gray-500 p-2">Sem eventos Hot para este filtro.</div>';
+
+  const fedHtml = (d.federated_plans || []).slice(0, 4).map(f => `
+    <div class="p-2 rounded-lg bg-gray-900 border border-cyan-500/25 space-y-1">
+      <div class="flex justify-between gap-2"><span class="font-bold text-cyan-300">${escapeHtml(f.name)}</span><span class="text-[9px] text-gray-400">${f.daily_gb} GB/d</span></div>
+      <pre class="text-[9.5px] font-mono text-emerald-300 bg-black/60 p-1.5 rounded overflow-x-auto" data-no-i18n>${escapeHtml(f.pushdown_query)}</pre>
+    </div>
+  `).join('') || '<div class="text-gray-500 p-2">Modo Hot selecionado (sem pushdown federado).</div>';
+
+  out.innerHTML = `
+    <div class="space-y-1.5"><div class="text-[10px] font-bold text-amber-300 uppercase">Hot Tier Tempo Real (${d.hot_matches_count} matches)</div>${hotHtml}</div>
+    <div class="space-y-1.5"><div class="text-[10px] font-bold text-cyan-300 uppercase">Pushdown Federado Zero-Copy (${d.federated_sources_queried} origens)</div>${fedHtml}</div>
+  `;
 }
 
 /* ---------- Boot ---------- */
