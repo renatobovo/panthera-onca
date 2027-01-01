@@ -1322,6 +1322,14 @@ const PANTHERA_PHRASES = {
   'Ação de Resposta Automatizada': ['Automated Response Action', 'Acción de Respuesta Automatizada'],
   'No Ambiente': ['In Environment', 'En el Entorno'],
   'Testar Restauração (RTO)': ['Test Restore (RTO)', 'Probar Restauración (RTO)'],
+  'Operação Real: Cofre de Credenciais, Adaptadores Produtivos & Go-Live': ['Production Operations: Credential Vault, Live Adapters & Go-Live', 'Operación Real: Bóveda de Credenciales, Adaptadores Productivos y Go-Live'],
+  'Cofre de Credenciais Criptografadas (Zero Plaintext em API/Logs)': ['Encrypted Credential Vault (Zero Plaintext in API/Logs)', 'Bóveda de Credenciales Cifradas (Cero Texto Plano en API/Logs)'],
+  '🔐 Salvar no Cofre': ['🔐 Save to Vault', '🔐 Guardar en Bóveda'],
+  'Rotacionar': ['Rotate', 'Rotar'],
+  'Executar Webhook': ['Run Webhook', 'Ejecutar Webhook'],
+  'Sincronizar Ticket ITSM': ['Sync ITSM Ticket', 'Sincronizar Ticket ITSM'],
+  'Executar Pull HTTP Real': ['Run Live HTTP Pull', 'Ejecutar Pull HTTP Real'],
+  'Recibos de Entrega & Probes Produtivos': ['Live Delivery Receipts & Production Probes', 'Recibos de Entrega y Probes Productivos'],
 };
 
 const PANTHERA_REGEX_RULES = [
@@ -1331,6 +1339,8 @@ const PANTHERA_REGEX_RULES = [
   { re: /^(\d+)\s+Ativos$/, en: '$1 Active', es: '$1 Activos' },
   { re: /^(\d+)\s+nós\s*\/\s*(\d+)\s+arestas$/, en: '$1 nodes / $2 edges', es: '$1 nodos / $2 aristas' },
   { re: /^(\d+)\s+relatórios$/, en: '$1 reports', es: '$1 informes' },
+  { re: /^(\d+)\s+registros$/, en: '$1 records', es: '$1 registros' },
+  { re: /^(\d+)\s+credenciais$/, en: '$1 credentials', es: '$1 credenciales' },
   { re: /^(\d+)\s+eventos$/, en: '$1 events', es: '$1 eventos' },
   { re: /^(\d+)\s+achados$/, en: '$1 findings', es: '$1 hallazgos' },
   { re: /^(\d+)\s+tickets$/, en: '$1 tickets', es: '$1 tickets' },

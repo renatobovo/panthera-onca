@@ -31,6 +31,7 @@ from app.api.v1.offensive import router as offensive_router
 from app.api.v1.organizations import router as organizations_router
 from app.api.v1.pillars import router as pillars_router
 from app.api.v1.policy_hub import router as policy_hub_router
+from app.api.v1.prod_ops import router as prod_ops_router
 from app.api.v1.readiness import router as readiness_router
 from app.api.v1.regulatory import router as regulatory_router
 from app.api.v1.reports import router as reports_router
@@ -83,3 +84,4 @@ api_v1_router.include_router(iam_lifecycle_router)
 api_v1_router.include_router(hybrid_ocsf_router)
 api_v1_router.include_router(policy_hub_router)
 api_v1_router.include_router(identity_itdr_router)
+api_v1_router.include_router(prod_ops_router)

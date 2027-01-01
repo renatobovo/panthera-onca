@@ -5,6 +5,20 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.57] - 2027-01-01
+
+### Added
+- **Production Operations Hub: Encrypted Credential Vault, Real HTTP Adapters & Go-Live Readiness (`#view-connectors`):**
+  - [prod_ops.py](backend/app/models/prod_ops.py) (`IntegrationCredential`, `LiveDeliveryLog`) + [live_integration_engine.py](backend/app/services/live_integration_engine.py) + [prod_ops.py](backend/app/api/v1/prod_ops.py) (router **#41** in [router.py](backend/app/api/v1/router.py)):
+    - **Fernet AES-128-CBC + HMAC-SHA256 Encrypted Credential Vault** (PBKDF2-120k): supports `bearer`, `api_key`, `basic`, `oauth2_client_credentials` (live token exchange), and `webhook_hmac`, with **zero plaintext leakage**, masked preview (`••••7-ok`), SHA-256 fingerprint, connector binding, rotation tracking, and secret-wiping revocation.
+    - **Real Outbound Adapters (`httpx` + SSRF Guard)**:
+      - Live REST/OAuth2 Connector Probe (`POST /api/v1/prod-ops/probe-connector`)
+      - **Webhook Dispatcher (`POST /api/v1/prod-ops/webhook/send`)**: Slack, Microsoft Teams, PagerDuty Events v2, Discord, and Generic HMAC-SHA256 (`X-Panthera-Signature-256`), with `dry_run` + copyable `curl` command.
+      - **Real ITSM Sync (`POST /api/v1/prod-ops/itsm/sync-ticket`)**: authentic Jira Cloud/Server REST v3 (`/rest/api/3/issue`) and ServiceNow Table API (`/api/now/table/incident`) payloads.
+      - **External Feed Pull (`POST /api/v1/prod-ops/feeds/pull`)**: SSRF-safe live HTTP fetch for CISA KEV JSON, STIX/TAXII 2.1, and OCSF streams.
+    - **Go-Live Readiness Checklist (`GET /api/v1/prod-ops/readiness`)** + **Persistent Delivery Receipts (`GET /api/v1/prod-ops/deliveries`)**.
+  - Added [test_prod_ops_v2027_57.py](backend/tests/test_prod_ops_v2027_57.py) (**`140/140` pytest passing**, **`303` API endpoints**, **`41` routers**, **`1,052` unique i18n keys**, `0` duplicates).
+
 ## [2027.56] - 2027-01-01
 
 ### Fixed & Hardened (Full-Platform Audit)

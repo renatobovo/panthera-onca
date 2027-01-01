@@ -2738,8 +2738,276 @@ async function loadConnectors() {
     state.connectors = await res.json();
     document.getElementById('header-connectors-badge').textContent = `${state.connectors.length} ${t('connectorsActiveSuffix')}`;
     renderFilteredConnectors();
-    if (state.activeTab === 'connectors') loadDiscoveryCatalog();
-  } catch {}
+    if (state.activeTab === 'connectors') {
+      loadDiscoveryCatalog();
+      loadProdOpsHub();
+    }
+  } catch (err) {
+    console.warn('loadConnectors error:', err);
+  }
+}
+
+/* ---------- Production Operations Hub: Encrypted Credential Vault & Live Adapters (v2027.57) ---------- */
+function onCredSchemeChange() {
+  const s = document.getElementById('cred-scheme')?.value || 'bearer';
+  const tu = document.getElementById('cred-token-url');
+  if (tu) tu.classList.toggle('hidden', s !== 'oauth2_client_credentials');
+}
+
+async function loadProdOpsHub() {
+  try {
+    const [rRes, cRes, dRes] = await Promise.all([
+      apiFetch('/prod-ops/readiness'),
+      apiFetch('/prod-ops/credentials'),
+      apiFetch('/prod-ops/deliveries?limit=25'),
+    ]);
+
+    if (rRes.ok) {
+      const r = await rRes.json();
+      const badge = document.getElementById('prod-readiness-badge');
+      if (badge) badge.textContent = `${r.readiness_score_pct}% Go-Live`;
+      const grid = document.getElementById('prod-readiness-grid');
+      if (grid) {
+        grid.innerHTML = (r.checks || []).map(ch => {
+          const cls = ch.status === 'pass'
+            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+            : ch.status === 'warn'
+              ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+              : 'border-cyan-500/30 bg-cyan-500/5 text-cyan-300';
+          const icon = ch.status === 'pass' ? '✓' : ch.status === 'warn' ? '⚠' : 'ℹ';
+          return `
+            <div class="p-2.5 rounded-xl border ${cls.split(' ').slice(0, 2).join(' ')} space-y-1">
+              <div class="font-bold text-[11px] ${cls.split(' ')[2]}">${icon} ${escapeHtml(ch.label)}</div>
+              <div class="text-[10px] text-gray-300 leading-snug">${escapeHtml(ch.action)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    if (cRes.ok) {
+      const d = await cRes.json();
+      const creds = d.credentials || [];
+      const countEl = document.getElementById('prod-creds-count');
+      if (countEl) countEl.textContent = `${creds.length} credenciais`;
+      const dl = document.getElementById('prod-creds-datalist');
+      if (dl) {
+        dl.innerHTML = creds.filter(c => c.status === 'active').map(c => `<option value="${escapeHtml(c.credential_key)}">${escapeHtml(c.label)}</option>`).join('');
+      }
+      const tbody = document.getElementById('prod-creds-tbody');
+      if (tbody) {
+        tbody.innerHTML = creds.map(c => {
+          const hCls = c.health === 'active'
+            ? 'bg-emerald-500/20 text-emerald-300'
+            : c.health === 'expiring_soon'
+              ? 'bg-amber-500/20 text-amber-300'
+              : 'bg-red-500/20 text-red-300';
+          return `
+            <tr class="hover:bg-gray-900/70">
+              <td class="p-2.5">
+                <div class="font-mono font-bold text-white">${escapeHtml(c.credential_key)}</div>
+                <div class="text-[10px] text-gray-400">${escapeHtml(c.label)}</div>
+              </td>
+              <td class="p-2.5 text-gray-300">
+                <span class="font-mono text-cyan-300">${escapeHtml(c.auth_scheme)}</span>
+                <div class="text-[10px] text-gray-400">${escapeHtml(c.bound_connector_key || c.provider_key)}</div>
+              </td>
+              <td class="p-2.5 font-mono text-[10.5px]">
+                <span class="text-emerald-300">${escapeHtml(c.masked_preview)}</span>
+                <div class="text-gray-500">fp:${escapeHtml(c.secret_fingerprint)}</div>
+              </td>
+              <td class="p-2.5">
+                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold ${hCls}">${escapeHtml(c.health)}</span>
+                <div class="text-[10px] text-gray-400">${c.days_until_expiry !== null ? `${escapeHtml(c.days_until_expiry)}d restantes` : '-'}</div>
+              </td>
+              <td class="p-2.5 text-right whitespace-nowrap space-x-1">
+                ${c.bound_connector_key && c.status === 'active' ? `<button type="button" onclick="runBoundConnectorLiveProbe('${escapeJsAttr(c.bound_connector_key)}','${escapeJsAttr(c.credential_key)}')" class="px-2 py-0.5 bg-cyan-700 hover:bg-cyan-600 text-white rounded text-[10px] font-bold">Probe HTTP</button>` : ''}
+                ${c.status === 'active' ? `<button type="button" onclick="promptRotateProdCred('${escapeJsAttr(c.credential_key)}')" class="px-2 py-0.5 bg-gray-800 hover:bg-amber-600 text-amber-200 hover:text-black rounded text-[10px] font-bold">Rotacionar</button>` : ''}
+                ${c.status === 'active' ? `<button type="button" onclick="revokeProdCred('${escapeJsAttr(c.credential_key)}')" class="px-2 py-0.5 bg-red-900/60 hover:bg-red-600 text-red-200 hover:text-white rounded text-[10px] font-bold">Revogar</button>` : ''}
+              </td>
+            </tr>
+          `;
+        }).join('') || '<tr><td colspan="5" class="p-4 text-center text-gray-500">Nenhuma credencial cadastrada ainda. Use o formulário acima para cifrar sua primeira chave real (Fernet AES+HMAC).</td></tr>';
+      }
+    }
+
+    if (dRes.ok) {
+      const dd = await dRes.json();
+      const rows = dd.deliveries || [];
+      const countEl = document.getElementById('prod-deliveries-count');
+      if (countEl) countEl.textContent = `${rows.length} registros`;
+      const listEl = document.getElementById('prod-deliveries-list');
+      if (listEl) {
+        listEl.innerHTML = rows.map(r => {
+          const stCls = r.success ? 'text-emerald-300 border-emerald-500/25' : 'text-amber-300 border-amber-500/25';
+          return `
+            <div class="p-2 rounded-lg bg-gray-950 border ${stCls.split(' ')[1]} flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <span class="font-mono font-bold ${stCls.split(' ')[0]}">${escapeHtml(r.delivery_id)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 font-mono text-[9.5px] ml-1">${escapeHtml(r.delivery_mode)}</span>
+                <span class="text-white font-semibold ml-1">${escapeHtml(r.channel_type)}/${escapeHtml(r.provider_format)}</span>
+                ${r.http_status ? `<span class="font-mono text-cyan-300 ml-1">HTTP ${escapeHtml(r.http_status)}</span>` : ''}
+                ${r.hmac_signature_prefix ? `<span class="font-mono text-purple-300 ml-1">${escapeHtml(r.hmac_signature_prefix)}</span>` : ''}
+                <div class="text-[10px] text-gray-400 truncate max-w-2xl">${escapeHtml(r.response_snippet)}</div>
+              </div>
+              <span class="text-[9.5px] font-mono text-gray-500 whitespace-nowrap">${escapeHtml(r.latency_ms)}ms • ${escapeHtml(formatDateTimeTz(r.executed_at))}</span>
+            </div>
+          `;
+        }).join('') || '<div class="text-gray-500 text-center py-3">Nenhuma entrega ou probe registrado ainda.</div>';
+      }
+    }
+    lucide.createIcons();
+  } catch (err) {
+    console.warn('loadProdOpsHub error:', err);
+  }
+}
+
+async function submitProdCredential(e) {
+  e.preventDefault();
+  const payload = {
+    credential_key: document.getElementById('cred-key').value.trim(),
+    label: document.getElementById('cred-label').value.trim(),
+    provider_key: document.getElementById('cred-provider').value.trim(),
+    auth_scheme: document.getElementById('cred-scheme').value,
+    secret: document.getElementById('cred-secret').value,
+    username_or_client_id: document.getElementById('cred-user').value.trim() || undefined,
+    bound_connector_key: document.getElementById('cred-bound').value.trim() || undefined,
+    token_url: document.getElementById('cred-token-url').value.trim() || undefined,
+    rotation_days: Number(document.getElementById('cred-rotation').value || 90),
+  };
+  const res = await apiFetch('/prod-ops/credentials', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`Credencial '${d.credential_key}' cifrada (Fernet) • fp:${d.secret_fingerprint}`, 'success');
+    e.target.reset();
+    onCredSchemeChange();
+    loadProdOpsHub();
+    loadConnectors();
+  } else {
+    await showApiError(res, 'Erro ao salvar credencial no cofre');
+  }
+}
+
+async function promptRotateProdCred(credKey) {
+  const newSecret = window.prompt(`Novo segredo para rotacionar '${credKey}' (mín. 4 chars):`);
+  if (!newSecret || newSecret.length < 4) return;
+  const res = await apiFetch(`/prod-ops/credentials/${encodeURIComponent(credKey)}/rotate`, {
+    method: 'POST',
+    body: JSON.stringify({ new_secret: newSecret }),
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`Credencial '${credKey}' rotacionada! Novo fp:${d.secret_fingerprint}`, 'success');
+    loadProdOpsHub();
+  } else {
+    await showApiError(res, `Erro ao rotacionar '${credKey}'`);
+  }
+}
+
+async function revokeProdCred(credKey) {
+  const res = await apiFetch(`/prod-ops/credentials/${encodeURIComponent(credKey)}/revoke`, { method: 'POST' });
+  if (res.ok) {
+    showToast(`Credencial '${credKey}' revogada e segredo apagado do cofre.`, 'info');
+    loadProdOpsHub();
+    loadConnectors();
+  } else {
+    await showApiError(res, `Erro ao revogar '${credKey}'`);
+  }
+}
+
+async function runBoundConnectorLiveProbe(connectorKey, credentialKey) {
+  showToast(`Executando probe HTTP real em ${connectorKey}...`, 'info');
+  const res = await apiFetch('/prod-ops/probe-connector', {
+    method: 'POST',
+    body: JSON.stringify({ connector_key: connectorKey, credential_key: credentialKey, allow_private_network: false }),
+  });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`[${d.delivery_mode}] ${d.message}`, d.success ? 'success' : 'info');
+    loadProdOpsHub();
+  } else {
+    await showApiError(res, `Erro no probe de ${connectorKey}`);
+  }
+}
+
+function renderProdAdapterOutput(title, data) {
+  const box = document.getElementById('prod-adapter-output');
+  if (!box) return;
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="font-bold ${data.success ? 'text-emerald-300' : 'text-amber-300'}">${escapeHtml(title)} — ${escapeHtml(data.message)}</div>
+      <span class="font-mono text-[10px] text-gray-400">${escapeHtml(data.delivery_id || '')} • ${escapeHtml(data.delivery_mode || '')}</span>
+    </div>
+    ${data.hmac_signature_prefix ? `<div class="text-[10px] font-mono text-purple-300">X-Panthera-Signature-256: ${escapeHtml(data.hmac_signature_prefix)}</div>` : ''}
+    ${data.curl_command ? `<pre class="p-2.5 rounded-lg bg-black border border-gray-800 text-[9.5px] font-mono text-cyan-200 overflow-x-auto" data-no-i18n>${escapeHtml(data.curl_command)}</pre>` : ''}
+  `;
+}
+
+async function sendLiveWebhookTest(e) {
+  e.preventDefault();
+  const payload = {
+    provider_format: document.getElementById('wh-format').value,
+    target_url: document.getElementById('wh-url').value.trim(),
+    title: document.getElementById('wh-title').value.trim(),
+    message: 'Disparo de verificação operacional emitido pelo Cofre Produtivo Panthera onca.',
+    severity: 'High',
+    credential_key: document.getElementById('wh-cred').value.trim() || undefined,
+    dry_run: document.getElementById('wh-dryrun').checked,
+    allow_private_network: false,
+  };
+  const res = await apiFetch('/prod-ops/webhook/send', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const d = await res.json();
+    renderProdAdapterOutput(`Webhook (${payload.provider_format})`, d);
+    showToast(d.message, d.success ? 'success' : 'info');
+    loadProdOpsHub();
+  } else {
+    await showApiError(res, 'Erro ao executar webhook');
+  }
+}
+
+async function sendLiveItsmSync(e) {
+  e.preventDefault();
+  const payload = {
+    provider: document.getElementById('litsm-provider').value,
+    instance_url: document.getElementById('litsm-url').value.trim(),
+    project_key: document.getElementById('litsm-project').value.trim() || 'SEC',
+    summary: document.getElementById('litsm-summary').value.trim(),
+    description: 'Sincronização produtiva originada pela plataforma CSMA Panthera onca.',
+    priority: 'High',
+    credential_key: document.getElementById('litsm-cred').value.trim() || undefined,
+    dry_run: document.getElementById('litsm-dryrun').checked,
+    allow_private_network: false,
+  };
+  const res = await apiFetch('/prod-ops/itsm/sync-ticket', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const d = await res.json();
+    renderProdAdapterOutput(`ITSM (${payload.provider})`, d);
+    showToast(d.message, d.success ? 'success' : 'info');
+    loadProdOpsHub();
+  } else {
+    await showApiError(res, 'Erro ao sincronizar ITSM');
+  }
+}
+
+async function runLiveFeedPull(e) {
+  e.preventDefault();
+  const payload = {
+    feed_key: document.getElementById('lfeed-key').value,
+    feed_url: document.getElementById('lfeed-url').value.trim(),
+    credential_key: document.getElementById('lfeed-cred').value.trim() || undefined,
+  };
+  showToast(`Consultando feed '${payload.feed_key}'...`, 'info');
+  const res = await apiFetch('/prod-ops/feeds/pull', { method: 'POST', body: JSON.stringify(payload) });
+  if (res.ok) {
+    const d = await res.json();
+    renderProdAdapterOutput(`Feed (${payload.feed_key})`, d);
+    showToast(d.message, d.success ? 'success' : 'info');
+    loadProdOpsHub();
+  } else {
+    await showApiError(res, 'Erro no pull do feed externo');
+  }
 }
 
 /* ---------- Universal Hyperscaler & Infrastructure Discovery ---------- */

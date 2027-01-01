@@ -28,6 +28,7 @@ from app.models.iam_lifecycle import (
 )
 from app.models.offensive import AdversaryEmulationRun, ExposureVulnerability, PentestFinding
 from app.models.organizations import Organization
+from app.models.prod_ops import IntegrationCredential, LiveDeliveryLog
 from app.models.platform_pillars import (
     AwarenessCampaign,
     CTEMAsset,
@@ -101,4 +102,6 @@ __all__ = [
     "RegulatoryBaseline",
     "RegulatorySyncRun",
     "RegulatoryWatchlistSource",
+    "IntegrationCredential",
+    "LiveDeliveryLog",
 ]
