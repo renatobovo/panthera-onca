@@ -1,5 +1,7 @@
-from typing import Dict, List, Any, Optional
+from typing import Any, Dict, List, Optional
+
 from pydantic import BaseModel
+
 
 class PillarScore(BaseModel):
     pillar: str
@@ -22,6 +24,7 @@ class ExecutiveCockpitSummary(BaseModel):
     connected_tools_count: int
     open_source_tools_count: Optional[int] = 0
     enterprise_tools_count: Optional[int] = 0
+    federal_feeds_count: Optional[int] = 0
     events_per_second: Optional[float] = 1250.0
     total_ocsf_events_synced: Optional[int] = 148200
     csma_layers: Optional[Dict[str, Any]] = None

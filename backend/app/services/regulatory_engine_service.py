@@ -1,12 +1,12 @@
 """Global Segregated Regulatory Baselines, Evolution Feed & CISO Operation Customizer."""
 
-import datetime
 import json
 import uuid
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.models.grc import ControlStatus, GRCControl, GRCRisk
 from app.models.regulatory import OperationProfile, RegulatoryBaseline, RegulatorySyncRun
 from app.services.artifact_signature_service import verify_artifact_signature
@@ -680,7 +680,7 @@ def _upsert_baseline(db: Session, item: Dict[str, Any], sig_status: str = "curat
     existing = db.query(RegulatoryBaseline).filter(RegulatoryBaseline.baseline_code == code).first()
     controls_json = json.dumps(item.get("mandatory_controls", []), ensure_ascii=False)
     history_json = json.dumps(item.get("evolution_history", []), ensure_ascii=False)
-    now = datetime.datetime.utcnow()
+    now = utc_now_naive()
 
     if not existing:
         db.add(RegulatoryBaseline(

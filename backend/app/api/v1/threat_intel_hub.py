@@ -6,7 +6,7 @@ import json
 import urllib.request
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -193,14 +193,15 @@ def publish_threat_intel_bundle(
         headers = {"Content-Type": "application/json", "X-Panthera-Bundle-SHA256": sha256}
         if payload.auth_bearer_token:
             headers["Authorization"] = f"Bearer {payload.auth_bearer_token}"
-        req = urllib.request.Request(
+        req = urllib.request.Request(  # noqa: S310
             payload.target_webhook_url,
             data=json.dumps(package, ensure_ascii=False).encode("utf-8"),
             headers=headers,
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            # URL already validated by validate_http_url(..., allow_private=False) above
+            with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310  # nosec B310
                 dispatch_status = f"dispatched_http_{resp.status}"
                 dispatch_note = f"Feed enviado para o banco externo (HTTP {resp.status})."
         except Exception as exc:

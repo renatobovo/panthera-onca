@@ -76,7 +76,6 @@ def compute_production_scorecard(db: Session) -> Dict[str, Any]:
     has_cert_script = _file_exists("infra/tls/generate-dev-certs.sh")
     has_env_prod = _file_exists(".env.production.example")
     has_compose_ent = _file_exists("docker-compose.enterprise.yml")
-    has_assurance_doc = _file_exists("docs/ASSURANCE_AND_CERTIFICATION.md")
     has_ci_script = _file_exists("scripts/security_assurance_check.py")
 
     checks: List[Dict[str, Any]] = [

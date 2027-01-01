@@ -1,11 +1,11 @@
 """Dual-Control / 4-Eyes Approval Service with Anti-Self-Approval & SHA-256 Audit Chain."""
 
-import datetime
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.models.approvals import ApprovalRequest
 from app.services.sod_service import append_chained_audit_log
 
@@ -45,7 +45,7 @@ SEED_APPROVALS: List[Dict[str, Any]] = [
         "approved_by": "ciso_lead",
         "approved_role": "ciso_grc",
         "decision_notes": "Aprovado com janela de manutenção e rollback documentado.",
-        "decided_at": datetime.datetime.utcnow(),
+        "decided_at": utc_now_naive(),
     },
     {
         "request_code": "APR-2027-004",
@@ -61,8 +61,8 @@ SEED_APPROVALS: List[Dict[str, Any]] = [
         "approved_role": "admin",
         "decision_notes": "Validação dual-control concluída.",
         "execution_result": "Checklist de rotação registrado e auditado via SHA-256 (execução de chave real requer KMS/env).",
-        "decided_at": datetime.datetime.utcnow(),
-        "executed_at": datetime.datetime.utcnow(),
+        "decided_at": utc_now_naive(),
+        "executed_at": utc_now_naive(),
     },
 ]
 
@@ -109,7 +109,7 @@ def create_approval_request(
     requested_role: str,
     risk_tier: str = "High",
 ) -> ApprovalRequest:
-    code = f"APR-{datetime.datetime.utcnow().strftime('%Y%m')}-{uuid.uuid4().hex[:5].upper()}"
+    code = f"APR-{utc_now_naive().strftime('%Y%m')}-{uuid.uuid4().hex[:5].upper()}"
     req = ApprovalRequest(
         request_code=code,
         action_type=action_type,
@@ -158,7 +158,7 @@ def decide_approval_request(
     req.approved_by = approver_username
     req.approved_role = approver_role
     req.decision_notes = notes or ("Aprovado via controle dual (4-olhos)." if decision == "approve" else "Rejeitado via revisão 4-olhos.")
-    req.decided_at = datetime.datetime.utcnow()
+    req.decided_at = utc_now_naive()
     db.commit()
     db.refresh(req)
     append_chained_audit_log(
@@ -185,7 +185,7 @@ def execute_approval_request(
     if req.status != "approved":
         raise PermissionError(f"Apenas solicitações aprovadas podem ser executadas (status atual: '{req.status}').")
     req.status = "executed"
-    req.executed_at = datetime.datetime.utcnow()
+    req.executed_at = utc_now_naive()
     req.execution_result = (
         f"Ação '{req.action_type}' em '{req.target_resource}' executada por {executor_username} "
         f"(maker={req.requested_by}, checker={req.approved_by}) com trilha imutável SHA-256."

@@ -1,6 +1,7 @@
-import json
-from typing import Dict, Any, List
+from typing import Any, Dict
+
 from app.core.time_utils import utc_iso
+
 
 class CSMAService:
     """

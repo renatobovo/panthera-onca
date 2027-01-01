@@ -80,4 +80,4 @@ def run_remote_resource_action(
             role=current_user.get("role", "security_architect"),
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

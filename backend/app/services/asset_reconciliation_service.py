@@ -1,6 +1,5 @@
 """Asset Reconciliation, Multi-Cloud Service Discovery, Universal Tester Agent & Hardening Guide Engine (v2027.37)."""
 
-import datetime
 import json
 import re
 import uuid
@@ -8,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.models.architecture import PQCMigrationAsset
 from app.models.asset_inventory import AssetTestRun, ReconciledAsset
 from app.models.defensive import IdentityDevice, SecurityIncident
@@ -177,7 +177,7 @@ def _status_from_scores(hardening: float, risk: float, open_cves: int, open_inc:
 
 def reconcile_all_assets(db: Session, actor: str = "system", role: str = "admin") -> Dict[str, Any]:
     """Reconcile, normalize, deduplicate & discover services across every ingested cloud & local asset."""
-    now = datetime.datetime.utcnow()
+    now = utc_now_naive()
     merged: Dict[str, Dict[str, Any]] = {}
 
     def upsert(uid: str, name: str, source_name: str, raw_type: str = "", env: str = "Production",
@@ -509,7 +509,7 @@ def run_asset_tester_agent(
     failed = sum(1 for c in checks if c["status"] == "fail")
     new_hardening = round(((passed + 0.55 * warned) / len(checks)) * 100.0, 1)
 
-    now = datetime.datetime.utcnow()
+    now = utc_now_naive()
     run_code = f"ATR-{now.strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
     summary = f"AGT-ASSET-TEST-01 testou {asset.asset_uid} ({PROVIDER_LABELS.get(asset.provider, asset.provider)}): {passed} PASS, {warned} WARN, {failed} FAIL | Hardening {score_before}% → {new_hardening}%."
 
@@ -807,7 +807,7 @@ def apply_asset_improvement(
     after = round(min(ceiling, max(before, before + uplift)), 1)
     asset.hardening_score = after
     asset.security_status = _status_from_scores(after, asset.risk_score, asset.open_cves_count, asset.open_incidents_count)
-    now = datetime.datetime.utcnow()
+    now = utc_now_naive()
     asset.last_tested_at = now
     if asset.reconciliation_status == "needs_review" and asset.owner not in ("Unassigned", ""):
         asset.reconciliation_status = "verified"

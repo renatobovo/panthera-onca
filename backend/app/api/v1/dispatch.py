@@ -1,7 +1,8 @@
 import uuid
 from typing import List, Optional
-from pydantic import BaseModel
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -157,7 +158,7 @@ def send_stakeholder_dispatch(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission("dispatch:send")),
 ):
-    query = db.query(NotificationChannel).filter(NotificationChannel.is_active == True)
+    query = db.query(NotificationChannel).filter(NotificationChannel.is_active.is_(True))
     if payload.channel_keys:
         channels = query.filter(NotificationChannel.channel_key.in_(payload.channel_keys)).all()
     else:

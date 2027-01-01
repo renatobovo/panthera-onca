@@ -23,8 +23,8 @@ from app.models.organizations import Organization
 from app.models.platform_pillars import (
     CTEMAsset,
     DevSecOpsPipelineRun,
-    ITDRThreatEvent,
     IngestionRecord,
+    ITDRThreatEvent,
 )
 from app.models.regulatory import OperationProfile, RegulatoryBaseline
 from app.models.resilience_btg import EncryptedBackupRecord

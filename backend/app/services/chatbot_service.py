@@ -1,5 +1,6 @@
 import re
 from typing import Any, Dict, List
+
 from sqlalchemy.orm import Session
 
 from app.models.agents import AutonomousSecurityAgent
@@ -196,7 +197,7 @@ class SecurityCopilotService:
         if any(k in q for k in ("integridade", "integrity", "sha-256", "sha256", "hash", "auditoria", "audit", "sod", "segrega")):
             chain = verify_audit_chain(db)
             sod = evaluate_sod_matrix(db)
-            users_count = db.query(User).filter(User.is_active == True).count()
+            users_count = db.query(User).filter(User.is_active.is_(True)).count()
             status_txt = "✅ OK" if chain["valid"] else "⚠️ BROKEN"
             sod_txt = "✅ OK" if sod["sod_enforced"] else f"⚠️ {sod['total_role_conflicts']}"
             return {
@@ -221,7 +222,7 @@ class SecurityCopilotService:
         if any(k in q for k in ("incidente", "incident", "alerta", "alert", "xdr", "soar", "blue team", "soc")):
             active = db.query(SecurityIncident).filter(SecurityIncident.status != "Closed").all()
             crit = [i for i in active if i.severity == "Critical"]
-            iocs_blocked = db.query(ThreatIntelIndicator).filter(ThreatIntelIndicator.is_blocked == True).count()
+            iocs_blocked = db.query(ThreatIntelIndicator).filter(ThreatIntelIndicator.is_blocked.is_(True)).count()
             top_line = "; ".join(f"{i.incident_number} [{i.severity}]: {i.status}" for i in active[:3]) or "—"
             return {
                 "reply": _tr(

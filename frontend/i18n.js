@@ -1113,7 +1113,7 @@ const PANTHERA_PHRASES = {
   '🔐 Verificar Assinatura / SHA-256': ['🔐 Verify Signature / SHA-256', '🔐 Verificar Firma / SHA-256'],
   'Para validar assinatura de SBOM/artefato, inclua': ['To verify an SBOM/artifact signature, include', 'Para validar la firma de un SBOM/artefacto, incluya'],
   ') + chave pública/certificado no JSON. Artefatos sem chave nunca são marcados como verificados.': [') + public key/certificate in JSON. Keyless artifacts are never marked verified.', ') + clave pública/certificado en JSON. Los artefactos sin clave nunca se marcan como verificados.'],
-  'Auditoria ao vivo de índices compostos, pooling PostgreSQL, proteção DoS (413), revogação JWT (`jti`), CSP e política de retenção': ['Live audit of composite indexes, PostgreSQL pooling, DoS guard (413), JWT revocation (jti), CSP, and retention policy', 'Auditoría en vivo de índices compuestos, pooling PostgreSQL, protección DoS (413), revocación JWT (jti), CSP y política de retención'],
+  'Auditoria ao vivo de índices compostos, pooling PostgreSQL, proteção DoS (413), revogação JWT (jti), CSP e política de retenção': ['Live audit of composite indexes, PostgreSQL pooling, DoS guard (413), JWT revocation (jti), CSP, and retention policy', 'Auditoría en vivo de índices compuestos, pooling PostgreSQL, protección DoS (413), revocación JWT (jti), CSP y política de retención'],
   'Preview Retenção (90d)': ['Preview Retention (90d)', 'Previsualizar Retención (90d)'],
 
   // Agents, Active Defense & Universal AI Runtime

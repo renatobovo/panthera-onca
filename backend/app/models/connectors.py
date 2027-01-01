@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Text, Boolean, Float, DateTime
-import datetime
+from sqlalchemy import Column, DateTime, Float, Integer, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
+
 
 class SecurityConnector(BaseModel):
     __tablename__ = "security_connectors"
@@ -18,7 +20,7 @@ class SecurityConnector(BaseModel):
     latency_ms = Column(Float, default=14.5)
     version = Column(String(50), default="2027.1-live")
     sync_frequency_minutes = Column(Integer, default=15)
-    last_sync_time = Column(DateTime, default=datetime.datetime.utcnow)
+    last_sync_time = Column(DateTime, default=utc_now_naive)
     records_synced_count = Column(Integer, default=1250)
     health_details = Column(Text, default="Operational - Live Telemetry Stream Verified")
     last_payload_summary = Column(Text, default='{"status": 200, "message": "Telemetry heartbeat OK", "schema": "OCSF v1.2"}')

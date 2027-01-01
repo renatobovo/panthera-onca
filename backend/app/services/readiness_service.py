@@ -1,7 +1,8 @@
 from typing import Any, Dict, List
+
 from sqlalchemy.orm import Session
 
-from app.models.architecture import AIAgentControl, PQCMigrationAsset, ZeroTrustPolicy
+from app.models.architecture import ZeroTrustPolicy
 from app.models.connectors import SecurityConnector
 from app.models.csma import IdentityFabricNode, OCSFSecurityEvent, PolicyAsCodeRule
 from app.models.defensive import IdentityDevice, SecurityIncident
@@ -11,8 +12,8 @@ from app.models.platform_pillars import (
     AwarenessCampaign,
     CTEMAsset,
     DevSecOpsPipelineRun,
-    ITDRThreatEvent,
     IngestionRecord,
+    ITDRThreatEvent,
     ResilienceTest,
     SaseEdgePolicy,
 )

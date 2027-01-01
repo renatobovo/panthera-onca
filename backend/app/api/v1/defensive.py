@@ -1,24 +1,25 @@
-import datetime
 from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.core.time_utils import utc_now_naive
-from app.models.defensive import IdentityDevice, SecurityIncident, DetectionRule, ThreatIntelIndicator
+from app.models.defensive import DetectionRule, IdentityDevice, SecurityIncident, ThreatIntelIndicator
 from app.models.users import AuditLog
 from app.schemas.defensive import (
+    DetectionRuleCreate,
+    DetectionRuleResponse,
+    DetectionRuleUpdate,
     DeviceCreate,
     DeviceResponse,
     DeviceTrustUpdate,
-    IncidentResponse,
-    IncidentCreate,
     IncidentActionRequest,
-    DetectionRuleCreate,
-    DetectionRuleUpdate,
-    DetectionRuleResponse,
+    IncidentCreate,
+    IncidentResponse,
     ThreatIntelCreate,
-    ThreatIntelResponse
+    ThreatIntelResponse,
 )
 from app.services.ir_playbook_service import IncidentResponsePlaybookService
 
@@ -285,7 +286,7 @@ def list_threat_intel_iocs(
     if ioc_type:
         query = query.filter(ThreatIntelIndicator.ioc_type == ioc_type)
     if blocked_only:
-        query = query.filter(ThreatIntelIndicator.is_blocked == True)
+        query = query.filter(ThreatIntelIndicator.is_blocked.is_(True))
     return query.order_by(ThreatIntelIndicator.confidence_score.desc()).all()
 
 

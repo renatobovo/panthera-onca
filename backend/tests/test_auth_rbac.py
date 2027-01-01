@@ -1,8 +1,10 @@
 import pytest
 from fastapi.testclient import TestClient
-from app.main import app
+
 from app.core.database import SessionLocal
 from app.initial_data import init_db
+from app.main import app
+
 
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_db():

@@ -7,8 +7,7 @@ produces safe auto-fixed code, and generates a unified diff patch.
 
 import difflib
 import re
-from typing import Any, Callable, Dict, List, Optional, Tuple
-
+from typing import Any, Dict, List, Optional
 
 SEVERITY_PENALTY = {
     "Critical": 22,

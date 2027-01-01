@@ -1,5 +1,5 @@
-from typing import Optional, Dict, Any, List
-from datetime import datetime
+from typing import Any, Dict, Optional
+
 from pydantic import BaseModel, Field
 
 

@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Text, Boolean, Float, DateTime
-import datetime
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
+
 
 class ZeroTrustPolicy(BaseModel):
     __tablename__ = "zero_trust_policies"
@@ -26,7 +28,7 @@ class AIAgentControl(BaseModel):
     max_action_budget = Column(Integer, default=25) # Max tool calls per session
     risk_level = Column(String(20), default="Low") # High, Medium, Low
     total_blocked_prompts = Column(Integer, default=14)
-    last_audit_date = Column(DateTime, default=datetime.datetime.utcnow)
+    last_audit_date = Column(DateTime, default=utc_now_naive)
 
 class PQCMigrationAsset(BaseModel):
     __tablename__ = "pqc_migration_assets"

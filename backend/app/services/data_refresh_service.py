@@ -14,6 +14,7 @@ from typing import Any, Dict, List
 
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.models.defensive import DetectionRule, ThreatIntelIndicator
 from app.models.grc import ControlStatus, GRCControl
 from app.models.offensive import AdversaryEmulationRun, ExposureVulnerability, PentestFinding
@@ -481,7 +482,7 @@ def refresh_and_upgrade_platform_data(db: Session) -> Dict[str, Any]:
             stats["iocs_added"] += 1
 
     # 3. Enrich real documented CISA KEV CVEs
-    now = datetime.datetime.utcnow()
+    now = utc_now_naive()
     for item in CURATED_CISA_KEV_CVES:
         if not db.query(ExposureVulnerability).filter(ExposureVulnerability.cve_id == item["cve_id"]).first():
             data = {k: v for k, v in item.items() if k != "sla_days"}

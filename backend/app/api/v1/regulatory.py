@@ -15,12 +15,6 @@ from app.models.regulatory import (
     RegulatorySyncRun,
     RegulatoryWatchlistSource,
 )
-from app.services.regulatory_monitor_service import (
-    adopt_alert_as_baseline,
-    ingest_xml_regulatory_feed,
-    poll_watchlist_source,
-    seed_watchlist_sources,
-)
 from app.services.regulatory_engine_service import (
     OPERATIONAL_TIERS,
     REGIONS,
@@ -30,6 +24,12 @@ from app.services.regulatory_engine_service import (
     serialize_baseline,
     serialize_profile,
     sync_curated_baselines,
+)
+from app.services.regulatory_monitor_service import (
+    adopt_alert_as_baseline,
+    ingest_xml_regulatory_feed,
+    poll_watchlist_source,
+    seed_watchlist_sources,
 )
 
 router = APIRouter(prefix="/regulatory", tags=["Global Regulatory Engine & Operation Segregation"])
@@ -174,7 +174,7 @@ def ingest_regulatory_feed_pack(
             actor_role=role,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.get("/profiles")
@@ -353,7 +353,7 @@ def ingest_xml_endpoint(
             actor_role=role,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.get("/alerts")

@@ -9,8 +9,10 @@ BACEN 4.893, DORA, HIPAA, CMMC 2.0, CISA KEV, CycloneDX, STIX 2.1).
 import datetime
 import hashlib
 import json
+
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.models.academy import TrainingEnrollment
 from app.models.ai_providers import AgentAIBinding
 from app.models.defensive import SecurityIncident
@@ -24,7 +26,7 @@ def _sha256(seed_text: str) -> str:
 
 def seed_demo_showcase(db: Session) -> dict:
     """Idempotently populate high-signal demo data across showcase tables."""
-    now = datetime.datetime.utcnow()
+    now = utc_now_naive()
     added = {
         "operation_profiles": 0,
         "agent_ai_bindings": 0,

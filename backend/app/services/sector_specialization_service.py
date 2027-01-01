@@ -27,7 +27,6 @@ from app.models.platform_pillars import (
 from app.models.resilience_btg import BreakGlassSession, EncryptedBackupRecord
 from app.services.sod_service import append_chained_audit_log, evaluate_sod_matrix, verify_audit_chain
 
-
 ENTITY_CATEGORIES: Dict[str, Dict[str, Any]] = {
     "corporate": {
         "key": "corporate",

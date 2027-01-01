@@ -33,7 +33,7 @@ from app.core.time_utils import utc_now_naive
 from app.core.validators import validate_http_url
 from app.core.vault import _get_fernet
 from app.models.agents import AutonomousSecurityAgent
-from app.models.ai_providers import AIProviderConfig, AgentAIBinding
+from app.models.ai_providers import AgentAIBinding, AIProviderConfig
 from app.models.defensive import SecurityIncident
 from app.models.grc import GRCControl
 from app.models.offensive import ExposureVulnerability
@@ -345,8 +345,9 @@ def _call_external_llm(provider: AIProviderConfig, model: str, system_prompt: st
     else:
         raise ValueError(f"Unsupported provider_type: {ptype}")
 
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    # URL scheme validated by validate_http_url above
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310  # nosec B310
         data = json.loads(resp.read().decode("utf-8"))
 
     if ptype in ("openai", "vllm", "azure_openai", "aws_bedrock"):

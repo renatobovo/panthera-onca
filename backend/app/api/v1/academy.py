@@ -1,8 +1,9 @@
 import json
 import uuid
 from typing import List, Optional
-from pydantic import BaseModel
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -149,7 +150,7 @@ def complete_lesson(
     if not course:
         raise HTTPException(status_code=404, detail=f"Course '{course_code}' not found.")
     lessons = json.loads(course.lessons_json or "[]")
-    valid_nums = {l["number"] for l in lessons}
+    valid_nums = {lesson["number"] for lesson in lessons}
     if lesson_number not in valid_nums:
         raise HTTPException(status_code=404, detail=f"Lesson {lesson_number} not found in '{course_code}'.")
 
@@ -214,7 +215,7 @@ def submit_course_quiz(
 
     if passed:
         lessons = json.loads(course.lessons_json or "[]")
-        enr.completed_lessons_json = json.dumps([l["number"] for l in lessons])
+        enr.completed_lessons_json = json.dumps([lesson["number"] for lesson in lessons])
         enr.progress_pct = 100.0
         enr.status = "completed"
         if not enr.certificate_code:
@@ -282,6 +283,7 @@ def download_course_certificate(
 ):
     """Printable HTML/PDF-ready certificate for a completed course."""
     import html as html_lib
+
     from fastapi.responses import HTMLResponse
 
     course = db.query(TrainingCourse).filter(TrainingCourse.course_code == course_code).first()

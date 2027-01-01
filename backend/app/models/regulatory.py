@@ -1,7 +1,8 @@
 """Global Regulatory Baselines, Evolution Feed & Segregated Operation Profiles."""
 
-import datetime
 from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
 
 
@@ -30,7 +31,7 @@ class RegulatoryBaseline(BaseModel):
     impact_level = Column(String(20), default="High")  # Low | Medium | High | Critical
     source_reference = Column(String(300), nullable=True)
     signature_status = Column(String(30), default="curated")  # curated | verified | invalid | unsigned | unverified_missing_key
-    last_synced_at = Column(DateTime, default=datetime.datetime.utcnow)
+    last_synced_at = Column(DateTime, default=utc_now_naive)
 
 
 class RegulatorySyncRun(BaseModel):
@@ -46,7 +47,7 @@ class RegulatorySyncRun(BaseModel):
     signature_status = Column(String(30), default="not_applicable")
     summary = Column(Text, nullable=True)
     triggered_by = Column(String(100), default="system")
-    synced_at = Column(DateTime, default=datetime.datetime.utcnow)
+    synced_at = Column(DateTime, default=utc_now_naive)
 
 
 class OperationProfile(BaseModel):
@@ -111,5 +112,5 @@ class RegulatoryAlert(BaseModel):
     reference_url = Column(String(400), nullable=True)
     summary = Column(Text, nullable=True)
     status = Column(String(20), index=True, default="new")  # new | reviewed | adopted | dismissed
-    detected_at = Column(DateTime, default=datetime.datetime.utcnow)
+    detected_at = Column(DateTime, default=utc_now_naive)
 

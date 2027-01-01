@@ -12,8 +12,7 @@ from app.core.security import create_access_token
 from app.main import app
 from app.models.defensive import SecurityIncident
 from app.models.governance_ops import ITSMTicket
-from app.models.platform_pillars import DevSecOpsPipelineRun, ITDRThreatEvent, IngestionRecord
-from app.services.artifact_signature_service import canonical_artifact_bytes
+from app.models.platform_pillars import DevSecOpsPipelineRun, IngestionRecord, ITDRThreatEvent
 from app.services.guided_lifecycle_service import detect_source_type
 
 

@@ -7,7 +7,7 @@ from app.core.database import SessionLocal
 from app.core.rbac import ROLE_PERMISSIONS, UserRole
 from app.core.security import create_access_token
 from app.main import app
-from app.models.regulatory import RegulatoryAlert, RegulatoryBaseline, RegulatorySyncRun, RegulatoryWatchlistSource
+from app.models.regulatory import RegulatoryAlert, RegulatoryBaseline, RegulatorySyncRun
 
 
 @pytest.fixture

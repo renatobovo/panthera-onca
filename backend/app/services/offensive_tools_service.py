@@ -1,5 +1,7 @@
-from typing import Dict, Any, List
+from typing import Any, Dict
+
 from app.core.time_utils import utc_now_naive
+
 
 class OffensiveToolsService:
     """
@@ -137,7 +139,7 @@ class OffensiveToolsService:
                 "tool": "Wireshark & Zeek NSM",
                 "category": "Packet & Traffic Analysis",
                 "target": target,
-                "summary": f"Inspected 50,000 packets. TLS 1.3 negotiated on 100% of encrypted streams. Zero plaintext cleartext credentials.",
+                "summary": "Inspected 50,000 packets. TLS 1.3 negotiated on 100% of encrypted streams. Zero plaintext cleartext credentials.",
                 "findings_count": 0,
                 "status": "Completed",
                 "telemetry_sent_to_soc": True,

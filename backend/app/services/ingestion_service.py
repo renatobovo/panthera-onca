@@ -1,11 +1,13 @@
 import csv
-import datetime
 import io
 import json
 import uuid
 from typing import Any, Dict, List
+
 from sqlalchemy.orm import Session
 
+from app.core.classification import auto_classify_payload, normalize_classification
+from app.core.time_utils import utc_now_naive
 from app.models.csma import IdentityFabricNode, OCSFSecurityEvent
 from app.models.defensive import SecurityIncident, ThreatIntelIndicator
 from app.models.grc import GRCControl
@@ -14,12 +16,11 @@ from app.models.platform_pillars import (
     AwarenessCampaign,
     CTEMAsset,
     DevSecOpsPipelineRun,
-    ITDRThreatEvent,
     IngestionRecord,
+    ITDRThreatEvent,
     ResilienceTest,
     SaseEdgePolicy,
 )
-from app.core.classification import auto_classify_payload, normalize_classification
 from app.models.users import AuditLog
 from app.services.artifact_signature_service import verify_artifact_signature
 from app.services.cisa_epss_service import CisaEpssService
@@ -455,7 +456,7 @@ class UniversalIngestionService:
                     existing.risk_score = float(item.get("risk_score", existing.risk_score))
                     existing.open_exposures_count = int(item.get("open_exposures_count", existing.open_exposures_count))
                     existing.data_classification = normalize_classification(item.get("data_classification") or classification)
-                    existing.last_discovered_at = datetime.datetime.utcnow()
+                    existing.last_discovered_at = utc_now_naive()
                 else:
                     db.add(CTEMAsset(
                         asset_code=code,

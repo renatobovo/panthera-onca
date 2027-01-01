@@ -1,10 +1,10 @@
 import datetime
 from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
-from app.core.security import verify_password, get_password_hash, create_access_token
-from app.core.time_utils import utc_now_naive
 from app.core.rbac import (
     ROLE_PERMISSIONS,
     SUPPORTED_LANGUAGES,
@@ -13,11 +13,13 @@ from app.core.rbac import (
     get_current_user_token,
     require_permission,
 )
-from app.models.users import User, AuditLog
+from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.time_utils import utc_now_naive
+from app.models.users import AuditLog, User
 from app.schemas.auth import (
     LoginRequest,
-    TokenResponse,
     PasskeyAuthRequest,
+    TokenResponse,
     UserCreateRequest,
     UserPreferencesUpdate,
     UserResponse,
@@ -112,7 +114,7 @@ def passkey_login(request: PasskeyAuthRequest, db: Session = Depends(get_db)):
             (User.username == request.username_or_email) | (User.email == request.username_or_email)
         ).first()
     if not user:
-        user = db.query(User).filter(User.passkey_registered == True).first()
+        user = db.query(User).filter(User.passkey_registered.is_(True)).first()
     if not user:
         user = db.query(User).first()
     if not user:

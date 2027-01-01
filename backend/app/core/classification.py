@@ -123,7 +123,7 @@ def auto_classify_payload(source_type: str, summary: str = "", payload: Any = No
         try:
             blob = json.dumps(payload, ensure_ascii=False)[:8000].lower()
             sample += " " + blob
-        except Exception:
+        except Exception:  # noqa: S110
             pass
     if any(kw in sample for kw in _RESTRICTED_KEYWORDS):
         return "Restricted"

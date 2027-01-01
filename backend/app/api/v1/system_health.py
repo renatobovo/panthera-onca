@@ -1,7 +1,6 @@
 """Security Controls, High-Volume Data Architecture Posture & Telemetry Retention API."""
 
 import datetime
-from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -159,7 +158,7 @@ def prune_telemetry_retention(
     if is_sqlite:
         try:
             db.execute(text("PRAGMA incremental_vacuum"))
-        except Exception:
+        except Exception:  # noqa: S110
             pass
     return {
         "success": True,

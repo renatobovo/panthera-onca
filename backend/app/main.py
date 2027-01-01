@@ -4,21 +4,23 @@ import uuid
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+
+from app.api.v1.router import api_v1_router
+from app.core.cache import response_cache
 from app.core.config import settings
 from app.core.database import SessionLocal, ensure_performance_indexes
-from app.core.cache import response_cache
 from app.core.redis_store import distributed_store
 from app.core.security import decode_token
-from app.initial_data import init_db
-from app.api.v1.router import api_v1_router
-from app.services.sod_service import append_chained_audit_log
 from app.core.tenant_context import set_current_tenant
+from app.initial_data import init_db
+from app.services.sod_service import append_chained_audit_log
 
 logging.basicConfig(
     level=logging.INFO,
@@ -40,9 +42,9 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         init_db(db)
+        from app.services.ai_provider_service import seed_ai_providers
         from app.services.regulatory_engine_service import seed_regulatory_baselines
         from app.services.regulatory_monitor_service import seed_watchlist_sources
-        from app.services.ai_provider_service import seed_ai_providers
         seed_regulatory_baselines(db)
         seed_watchlist_sources(db)
         seed_ai_providers(db)

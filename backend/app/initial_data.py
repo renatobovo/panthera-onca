@@ -1,52 +1,43 @@
 import datetime
-from sqlalchemy.orm import Session
+
 from sqlalchemy import inspect, text
-from app.core.database import SessionLocal, engine, Base
+from sqlalchemy.orm import Session
+
+from app.core.database import Base, engine
 from app.core.rbac import ROLE_PERMISSIONS, UserRole
+from app.core.security import get_password_hash
+from app.core.time_utils import utc_now_naive
+from app.models.agents import AutonomousSecurityAgent
+from app.models.approvals import ApprovalRequest  # noqa: F401
+from app.models.architecture import AIAgentControl, PQCMigrationAsset, ZeroTrustPolicy
+from app.models.asset_inventory import AssetTestRun, ReconciledAsset  # noqa: F401
+from app.models.connectors import SecurityConnector
+from app.models.csma import IdentityFabricNode, OCSFSecurityEvent, PolicyAsCodeRule
+from app.models.defensive import DetectionRule, IdentityDevice, SecurityIncident, ThreatIntelIndicator
 from app.models.governance_ops import (
-    RoleDefinition,
-    NotificationChannel,
     DispatchMessage,
     ITSMIntegration,
     ITSMTicket,
+    NotificationChannel,
+    RoleDefinition,
 )
-from app.models.agents import AutonomousSecurityAgent
-from app.services.academy_seed import seed_academy_courses
-from app.services.sector_specialization_service import seed_organizations
-from app.models.approvals import ApprovalRequest  # noqa: F401
-from app.services.approval_service import seed_approval_requests
-from app.models.asset_inventory import ReconciledAsset, AssetTestRun  # noqa: F401
-from app.services.asset_reconciliation_service import reconcile_all_assets
-from app.core.security import get_password_hash
-from app.models.users import User, AuditLog
-from app.models.grc import GRCControl, GRCRisk, ControlStatus
-from app.models.defensive import (
-    IdentityDevice,
-    SecurityIncident,
-    DetectionRule,
-    ThreatIntelIndicator
-)
-from app.models.offensive import (
-    PentestFinding,
-    AdversaryEmulationRun,
-    ExposureVulnerability
-)
-from app.models.architecture import (
-    ZeroTrustPolicy,
-    AIAgentControl,
-    PQCMigrationAsset
-)
-from app.models.connectors import SecurityConnector
-from app.models.threat_modeling import ThreatModel, OffensiveToolScan
-from app.models.csma import IdentityFabricNode, OCSFSecurityEvent, PolicyAsCodeRule
+from app.models.grc import ControlStatus, GRCControl, GRCRisk
+from app.models.offensive import AdversaryEmulationRun, ExposureVulnerability, PentestFinding
 from app.models.platform_pillars import (
-    SaseEdgePolicy,
-    DevSecOpsPipelineRun,
-    CTEMAsset,
-    ITDRThreatEvent,
     AwarenessCampaign,
+    CTEMAsset,
+    DevSecOpsPipelineRun,
+    ITDRThreatEvent,
     ResilienceTest,
+    SaseEdgePolicy,
 )
+from app.models.threat_modeling import OffensiveToolScan, ThreatModel
+from app.models.users import User
+from app.services.academy_seed import seed_academy_courses
+from app.services.approval_service import seed_approval_requests
+from app.services.asset_reconciliation_service import reconcile_all_assets
+from app.services.sector_specialization_service import seed_organizations
+
 
 def _ensure_sqlite_columns() -> None:
     """Idempotently add new columns to existing SQLite tables without losing data."""
@@ -483,7 +474,7 @@ def init_db(db: Session) -> None:
                 is_in_cisa_kev=True,
                 asset_discovery_source="Amass & ProjectDiscovery Subfinder",
                 fix_verification_status="Fix Verified",
-                remediation_sla_deadline=datetime.datetime.utcnow() + datetime.timedelta(days=1)
+                remediation_sla_deadline=utc_now_naive() + datetime.timedelta(days=1)
             ),
             ExposureVulnerability(
                 cve_id="CVE-2024-21762",
@@ -494,7 +485,7 @@ def init_db(db: Session) -> None:
                 is_in_cisa_kev=True,
                 asset_discovery_source="DefectDojo Vulnerability Scanner",
                 fix_verification_status="Fix Verified",
-                remediation_sla_deadline=datetime.datetime.utcnow() + datetime.timedelta(days=2)
+                remediation_sla_deadline=utc_now_naive() + datetime.timedelta(days=2)
             ),
             ExposureVulnerability(
                 cve_id="CVE-2024-4577",
@@ -505,7 +496,7 @@ def init_db(db: Session) -> None:
                 is_in_cisa_kev=True,
                 asset_discovery_source="CISA KEV Catalog + ProjectDiscovery Subfinder",
                 fix_verification_status="In Progress",
-                remediation_sla_deadline=datetime.datetime.utcnow() + datetime.timedelta(days=5)
+                remediation_sla_deadline=utc_now_naive() + datetime.timedelta(days=5)
             )
         ]
         db.add_all(vulns)
@@ -1872,7 +1863,7 @@ def init_db(db: Session) -> None:
                 instance_url="https://panthera.service-now.com",
                 project_or_queue="SIR-SECOPS",
                 auth_type="OAuth 2.0",
-                token_masked="sn_••••••9f2",
+                token_masked="sn_••••••9f2",  # noqa: S106
                 auto_create_for_critical=True,
                 auto_create_for_kev=True,
                 bidirectional_sync=True,
@@ -1886,7 +1877,7 @@ def init_db(db: Session) -> None:
                 instance_url="https://panthera.atlassian.net",
                 project_or_queue="SECDEV",
                 auth_type="API Token",
-                token_masked="jsm••••••4a1",
+                token_masked="jsm••••••4a1",  # noqa: S106
                 auto_create_for_critical=True,
                 auto_create_for_kev=True,
                 bidirectional_sync=True,
@@ -1900,7 +1891,7 @@ def init_db(db: Session) -> None:
                 instance_url="https://glpi.internal/apirest.php",
                 project_or_queue="INFRA-SEC",
                 auth_type="App-Token / User-Token",
-                token_masked="glp••••••c7e",
+                token_masked="glp••••••c7e",  # noqa: S106
                 auto_create_for_critical=False,
                 auto_create_for_kev=False,
                 bidirectional_sync=True,

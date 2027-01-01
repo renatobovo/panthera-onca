@@ -1,9 +1,11 @@
 import csv
 import io
 from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.core.validators import sanitize_csv_cell
@@ -11,11 +13,11 @@ from app.models.grc import GRCControl, GRCRisk
 from app.models.users import AuditLog
 from app.schemas.grc import (
     GRCControlCreate,
-    GRCControlUpdate,
     GRCControlResponse,
+    GRCControlUpdate,
     GRCRiskCreate,
-    GRCRiskUpdate,
     GRCRiskResponse,
+    GRCRiskUpdate,
 )
 
 router = APIRouter(prefix="/grc", tags=["Governance, Risk & Compliance (GRC)"])

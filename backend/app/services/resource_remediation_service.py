@@ -1,13 +1,12 @@
 """Role-Based Notifications, Remote Resource Remediation Connectors & Specialized Agent Recommender (v2027.41)."""
 
-import datetime
 import hashlib
-import json
 import uuid
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.models.agents import AutonomousSecurityAgent
 from app.models.approvals import ApprovalRequest
 from app.models.asset_inventory import ReconciledAsset
@@ -196,7 +195,7 @@ def execute_remote_resource_action(
             role=role,
         )
 
-    exec_code = f"RACT-{datetime.datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
+    exec_code = f"RACT-{utc_now_naive().strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
     digest = hashlib.sha256(bp["command_blueprint"].encode("utf-8")).hexdigest()
     append_chained_audit_log(
         db=db,

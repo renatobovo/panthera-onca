@@ -568,8 +568,10 @@ async function loadDashboardSummary() {
     document.getElementById('ciso-risk-display').textContent = `CISO Risk Tier: ${data.ciso_risk_index}`;
     animateNumber(document.getElementById('total-tools-display'), data.connected_tools_count, { suffix: ' Ativos' });
     document.getElementById('header-connectors-badge').textContent = `${data.connected_tools_count} ${t('connectorsActiveSuffix')}`;
+    const federalCount = Number(data.federal_feeds_count ?? data.csma_layers?.layer4_operations_soar?.federal_feeds ?? 0);
     document.getElementById('tools-breakdown-display').innerHTML =
-      `<span><b class="text-emerald-400">${data.open_source_tools_count}</b> Open-Source</span><span><b class="text-amber-400">${data.enterprise_tools_count}</b> Enterprise</span>`;
+      `<span><b class="text-emerald-400">${data.open_source_tools_count}</b> Open-Source</span><span><b class="text-amber-400">${data.enterprise_tools_count}</b> Enterprise</span>` +
+      (federalCount > 0 ? `<span><b class="text-cyan-400">${federalCount}</b> Federal</span>` : '');
     animateNumber(document.getElementById('eps-display'), data.events_per_second || 0, { decimals: 1, suffix: ' EPS', formatLocale: true });
     document.getElementById('ocsf-total-display').textContent = `${Number(data.total_ocsf_events_synced || 0).toLocaleString()} eventos normalizados`;
     animateNumber(document.getElementById('mitre-kpi-display'), data.mitre_attack_coverage, { decimals: 1, suffix: '%' });
@@ -663,7 +665,11 @@ function severityBadge(sev) {
 function updateCharts(summary) {
   const radarCtx = document.getElementById('pillarRadarChart')?.getContext('2d');
   if (radarCtx) {
-    const labels = (summary.pillars || []).map(p => p.pillar.split(' (')[0]);
+    const labels = (summary.pillars || []).map(p => {
+      const base = p.pillar.split(' (')[0].trim();
+      const parts = base.split(' ');
+      return (base.length > 13 && parts.length >= 2) ? [parts[0], parts.slice(1).join(' ')] : base;
+    });
     const values = (summary.pillars || []).map(p => p.score);
     if (state.charts.radar) {
       state.charts.radar.data.labels = labels;
@@ -685,12 +691,13 @@ function updateCharts(summary) {
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { left: 16, right: 16, top: 6, bottom: 6 } },
           scales: {
             r: {
               min: 0, max: 100,
               grid: { color: 'rgba(75, 85, 99, 0.35)' },
               angleLines: { color: 'rgba(75, 85, 99, 0.35)' },
-              pointLabels: { color: '#D1D5DB', font: { size: 10 } },
+              pointLabels: { color: '#D1D5DB', font: { size: 10 }, padding: 6 },
               ticks: { display: false }
             }
           },

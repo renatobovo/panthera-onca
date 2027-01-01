@@ -1,7 +1,7 @@
-import datetime
 import json
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
+
 from sqlalchemy.orm import Session
 
 from app.core.time_utils import utc_now_naive
@@ -105,8 +105,8 @@ def _run_grc_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) -
 
     low_controls = db.query(GRCControl).filter(GRCControl.compliance_score < 85.0).all()
     missing_evidence = db.query(GRCControl).filter(
-        GRCControl.is_critical == True,
-        (GRCControl.evidence_url == None) | (GRCControl.evidence_url == ""),
+        GRCControl.is_critical.is_(True),
+        (GRCControl.evidence_url.is_(None)) | (GRCControl.evidence_url == ""),
     ).all()
     high_risks = db.query(GRCRisk).filter(GRCRisk.risk_tier.in_(["High", "Critical"]), GRCRisk.status != "Closed").all()
 
@@ -177,7 +177,7 @@ def _run_blue_team_agent(db: Session, agent: AutonomousSecurityAgent, can_act: b
 
     # Auto-block high-confidence unblocked Threat Intel IoCs
     unblocked_iocs = db.query(ThreatIntelIndicator).filter(
-        ThreatIntelIndicator.is_blocked == False,
+        ThreatIntelIndicator.is_blocked.is_(False),
         ThreatIntelIndicator.confidence_score >= 85,
     ).all()
     for ioc in unblocked_iocs:
@@ -196,7 +196,7 @@ def _run_itdr_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool) 
     budget = agent.max_actions_per_cycle
 
     excessive = db.query(IdentityFabricNode).filter(
-        IdentityFabricNode.excessive_privilege_flag == True,
+        IdentityFabricNode.excessive_privilege_flag.is_(True),
         IdentityFabricNode.caep_session_status == "Active & Verified",
     ).all()
     for node in excessive:
@@ -232,7 +232,7 @@ def _run_red_team_ctem_agent(db: Session, agent: AutonomousSecurityAgent, can_ac
     budget = agent.max_actions_per_cycle
 
     kev_open = db.query(ExposureVulnerability).filter(
-        ExposureVulnerability.is_in_cisa_kev == True,
+        ExposureVulnerability.is_in_cisa_kev.is_(True),
         ExposureVulnerability.fix_verification_status != "Fix Verified",
     ).all()
     for v in kev_open:
@@ -285,7 +285,7 @@ def _run_zero_trust_sase_agent(db: Session, agent: AutonomousSecurityAgent, can_
         recs.append(f"Revisar políticas CASB em {sp.policy_code} para bloquear Shadow IT não aprovado.")
 
     untrusted = db.query(IdentityDevice).filter(
-        IdentityDevice.is_compliant == False,
+        IdentityDevice.is_compliant.is_(False),
         IdentityDevice.conditional_access_status != "Blocked",
     ).all()
     for d in untrusted:
@@ -322,9 +322,9 @@ def _run_ai_pqc_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bool
     budget = agent.max_actions_per_cycle
 
     weak_agents = db.query(AIAgentControl).filter(
-        (AIAgentControl.guardrails_enforced == False)
-        | (AIAgentControl.prompt_injection_shield == False)
-        | (AIAgentControl.tool_execution_sandboxed == False)
+        (AIAgentControl.guardrails_enforced.is_(False))
+        | (AIAgentControl.prompt_injection_shield.is_(False))
+        | (AIAgentControl.tool_execution_sandboxed.is_(False))
     ).all()
     for ag in weak_agents:
         findings.append(f"Agente de IA {ag.agent_id} com guardrail/sandbox desativado.")
@@ -356,7 +356,7 @@ def _run_resilience_audit_agent(db: Session, agent: AutonomousSecurityAgent, can
         findings.append(f"ALERTA DE INTEGRIDADE: {chain['message']}")
         recs.append("Investigar possível adulteração na trilha de auditoria.")
 
-    non_imm = db.query(ResilienceTest).filter(ResilienceTest.backup_immutable == False).all()
+    non_imm = db.query(ResilienceTest).filter(ResilienceTest.backup_immutable.is_(False)).all()
     for t in non_imm:
         findings.append(f"Backup não imutável no teste {t.test_code} ({t.target_system}).")
         recs.append(f"Habilitar Object-Lock/WORM para {t.target_system}.")
@@ -422,7 +422,7 @@ def _run_itsm_iam_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bo
     budget = agent.max_actions_per_cycle
 
     locked_users = db.query(User).filter(
-        (User.failed_login_attempts >= 3) | (User.locked_until != None)
+        (User.failed_login_attempts >= 3) | (User.locked_until.is_not(None))
     ).all()
     for u in locked_users:
         findings.append(f"Conta bloqueada/com falhas: {u.username} ({u.failed_login_attempts} falhas)")
@@ -433,7 +433,7 @@ def _run_itsm_iam_agent(db: Session, agent: AutonomousSecurityAgent, can_act: bo
         else:
             recs.append(f"Desbloquear conta {u.username} após validar identidade.")
 
-    no_mfa = db.query(User).filter(User.is_active == True, User.mfa_enabled == False).all()
+    no_mfa = db.query(User).filter(User.is_active.is_(True), User.mfa_enabled.is_(False)).all()
     for u in no_mfa:
         findings.append(f"Usuário ativo sem MFA: {u.username} ({u.role})")
         recs.append(f"Acionar onboarding de MFA/Passkey FIDO2 para {u.username}.")
@@ -606,7 +606,7 @@ def _run_dev_autofix_agent(db: Session, agent: AutonomousSecurityAgent, can_act:
     findings, actions, recs = [], [], []
     budget = agent.max_actions_per_cycle
 
-    for lang_key, sample in CODE_SAMPLES.items():
+    for _lang_key, sample in CODE_SAMPLES.items():
         if len(actions) >= budget and not can_act:
             break
         res = analyze_and_fix_code(sample["code"], language=sample["language"], filename=sample["filename"], auto_fix=True)

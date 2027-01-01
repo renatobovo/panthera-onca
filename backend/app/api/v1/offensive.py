@@ -1,27 +1,28 @@
 from typing import List, Optional
-from datetime import datetime
-from pydantic import BaseModel
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.core.time_utils import utc_now_naive
-from app.models.offensive import PentestFinding, AdversaryEmulationRun, ExposureVulnerability
-from app.models.threat_modeling import ThreatModel, OffensiveToolScan
+from app.models.offensive import AdversaryEmulationRun, ExposureVulnerability, PentestFinding
+from app.models.threat_modeling import OffensiveToolScan, ThreatModel
 from app.models.users import AuditLog
 from app.schemas.offensive import (
-    PentestFindingResponse,
-    PentestFindingCreate,
-    PentestRetestRequest,
     AdversaryEmulationCreate,
     AdversaryEmulationResponse,
-    ExposureVulnerabilityCreate,
     ExposureStatusUpdate,
+    ExposureVulnerabilityCreate,
     ExposureVulnerabilityResponse,
+    PentestFindingCreate,
+    PentestFindingResponse,
+    PentestRetestRequest,
     ThreatModelCreate,
 )
-from app.services.mitre_service import MitreAttackService
 from app.services.cisa_epss_service import CisaEpssService
+from app.services.mitre_service import MitreAttackService
 from app.services.offensive_tools_service import OffensiveToolsService
 
 
@@ -156,7 +157,7 @@ def list_exposure_vulnerabilities(
 ):
     query = db.query(ExposureVulnerability)
     if kev_only:
-        query = query.filter(ExposureVulnerability.is_in_cisa_kev == True)
+        query = query.filter(ExposureVulnerability.is_in_cisa_kev.is_(True))
     return query.order_by(ExposureVulnerability.epss_score.desc()).all()
 
 

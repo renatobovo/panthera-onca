@@ -47,13 +47,13 @@ def _decode_b64_or_hex(value: str) -> bytes:
     cleaned = value.strip()
     try:
         return base64.b64decode(cleaned, validate=True)
-    except Exception:
+    except Exception:  # noqa: S110
         pass
     # Handle URL-safe base64 without strict padding
     try:
         padded = cleaned + ("=" * ((4 - len(cleaned) % 4) % 4))
         return base64.urlsafe_b64decode(padded)
-    except Exception:
+    except Exception:  # noqa: S110
         pass
     return bytes.fromhex(cleaned)
 

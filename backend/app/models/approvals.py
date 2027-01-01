@@ -1,6 +1,7 @@
 """Dual-Control / 4-Eyes Human-in-the-Loop Approval Queue Model (v2027.36)."""
 
 from sqlalchemy import Column, DateTime, Integer, String, Text
+
 from app.models.base import BaseModel
 
 

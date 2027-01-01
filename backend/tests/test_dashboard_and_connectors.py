@@ -1,6 +1,10 @@
+import time
+
 import pytest
 from fastapi.testclient import TestClient
+
 from app.main import app
+
 
 @pytest.fixture
 def client():
@@ -16,7 +20,6 @@ def test_executive_cockpit_summary(client):
     assert data["overall_security_posture_score"] > 0
     assert "NIST CSF 2.0" in data["framework_compliance"]
 
-import time
 
 def test_connectors_list_and_sync(client):
     res = client.get("/api/v1/connectors/")

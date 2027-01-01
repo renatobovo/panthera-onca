@@ -199,7 +199,7 @@ def execute_single_asset_test(
             role=current_user.get("role", "security_architect"),
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.post("/agent-test-all")
@@ -269,7 +269,7 @@ def apply_single_asset_improvement(
             role=current_user.get("role", "security_architect"),
         )
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.post("/apply-batch-improvements")

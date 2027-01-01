@@ -96,7 +96,7 @@ class DistributedStateStore:
         if self._redis_client is not None:
             try:
                 return sum(1 for _ in self._redis_client.scan_iter(match="panthera:revoked_jti:*", count=200))
-            except Exception:
+            except Exception:  # noqa: S110
                 pass
         now_ts = time.time()
         with self._lock:

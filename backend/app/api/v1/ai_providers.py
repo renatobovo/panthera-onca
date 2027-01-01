@@ -1,6 +1,6 @@
 """Provider-Agnostic AI Runtime & Per-Agent Binding API."""
 
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -10,7 +10,7 @@ from app.core.classification import normalize_classification
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.models.agents import AutonomousSecurityAgent
-from app.models.ai_providers import AIProviderConfig, AgentAIBinding
+from app.models.ai_providers import AgentAIBinding, AIProviderConfig
 from app.services.ai_provider_service import (
     SUPPORTED_PROVIDER_TYPES,
     encrypt_api_key,
@@ -255,4 +255,4 @@ def invoke_agent_endpoint(
             actor_role=current_user.get("role", "admin"),
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

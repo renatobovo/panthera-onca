@@ -1,4 +1,5 @@
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+
 from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
 

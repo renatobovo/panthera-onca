@@ -1,6 +1,7 @@
-from sqlalchemy import Column, String, Integer, Text, Boolean, Float, DateTime, JSON
-import datetime
+from sqlalchemy import Boolean, Column, Float, Integer, String, Text
+
 from app.models.base import BaseModel
+
 
 class IdentityFabricNode(BaseModel):
     __tablename__ = "identity_fabric_nodes"

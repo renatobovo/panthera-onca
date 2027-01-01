@@ -1,9 +1,11 @@
 import json
 import uuid
 from typing import List, Optional
-from pydantic import BaseModel
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
 from app.core.rbac import require_permission
 from app.models.csma import IdentityFabricNode, OCSFSecurityEvent, PolicyAsCodeRule

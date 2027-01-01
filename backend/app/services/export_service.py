@@ -4,7 +4,7 @@ import csv
 import html
 import io
 import json
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response, StreamingResponse
 from sqlalchemy.orm import Session
@@ -246,7 +246,6 @@ def fetch_dataset(
     from app.models.governance_ops import DispatchMessage, ITSMTicket
     from app.models.grc import GRCControl, GRCRisk
     from app.models.offensive import ExposureVulnerability, PentestFinding
-    from app.models.threat_modeling import OffensiveToolScan, ThreatModel
     from app.models.platform_pillars import (
         AwarenessCampaign,
         CTEMAsset,
@@ -256,6 +255,7 @@ def fetch_dataset(
         ResilienceTest,
         SaseEdgePolicy,
     )
+    from app.models.threat_modeling import OffensiveToolScan, ThreatModel
     from app.models.users import AuditLog, User
     from app.services.sod_service import evaluate_sod_matrix
 

@@ -8,7 +8,7 @@ describe('translations', () => {
     expect(translate('es-ES', 'tabOrgs')).toBe('Empresas y Sectores');
   });
 
-  it('maps all 20 views in TAB_LABEL_KEY', () => {
-    expect(Object.keys(TAB_LABEL_KEY)).toHaveLength(20);
+  it('maps all 21 views in TAB_LABEL_KEY', () => {
+    expect(Object.keys(TAB_LABEL_KEY)).toHaveLength(21);
   });
 });

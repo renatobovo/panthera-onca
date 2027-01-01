@@ -2,6 +2,7 @@
 
 import uuid
 from typing import Any, Dict, List, Optional
+
 from sqlalchemy.orm import Session
 
 from app.core.time_utils import utc_now_naive
@@ -122,7 +123,7 @@ def auto_generate_itsm_tickets(
 
     if "cves" in enabled:
         for v in db.query(ExposureVulnerability).filter(
-            ExposureVulnerability.is_in_cisa_kev == True,
+            ExposureVulnerability.is_in_cisa_kev.is_(True),
             ExposureVulnerability.fix_verification_status != "Fix Verified",
         ).all():
             record(_create_if_missing(
@@ -158,7 +159,7 @@ def auto_generate_itsm_tickets(
     if "resilience" in enabled:
         for t in db.query(ResilienceTest).filter(
             (ResilienceTest.result != "Passed")
-            | (ResilienceTest.backup_immutable == False)
+            | (ResilienceTest.backup_immutable.is_(False))
             | (ResilienceTest.rto_actual_minutes > ResilienceTest.rto_target_minutes)
         ).all():
             record(_create_if_missing(
@@ -193,7 +194,7 @@ def auto_generate_itsm_tickets(
 
     if "devices" in enabled:
         for d in db.query(IdentityDevice).filter(
-            IdentityDevice.is_compliant == False,
+            IdentityDevice.is_compliant.is_(False),
             IdentityDevice.conditional_access_status != "Blocked",
         ).all():
             record(_create_if_missing(

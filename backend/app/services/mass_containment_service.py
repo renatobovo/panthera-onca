@@ -4,7 +4,6 @@ Provides 5 coordinated war-room playbooks with dry-run blast-radius preview, hon
 delivery receipts (SSRF-guarded outbound webhooks), clean post-incident restore, and SHA-256 auditing.
 """
 
-import datetime
 import hashlib
 import json
 import uuid
@@ -13,6 +12,7 @@ from urllib import request as urlrequest
 
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.core.validators import validate_http_url
 from app.models.ai_providers import AIProviderConfig
 from app.models.asset_inventory import ReconciledAsset
@@ -42,8 +42,9 @@ def _attempt_ssrf_safe_webhook(endpoint: str, payload: Dict[str, Any]) -> Dict[s
         return {"delivery_mode": "blocked_ssrf_guard", "http_status": None, "detail": f"SSRF guard bloqueou URL: {exc}"}
     try:
         body = json.dumps(payload).encode("utf-8")
-        req = urlrequest.Request(safe_url, data=body, headers={"Content-Type": "application/json", "User-Agent": "Panthera-Onca-WarRoom/2027.39"}, method="POST")
-        with urlrequest.urlopen(req, timeout=4) as resp:  # nosec B310 - SSRF-validated HTTPS URL
+        req = urlrequest.Request(safe_url, data=body, headers={"Content-Type": "application/json", "User-Agent": "Panthera-Onca-WarRoom/2027.39"}, method="POST")  # noqa: S310
+        # SSRF-validated HTTPS URL via validate_http_url above
+        with urlrequest.urlopen(req, timeout=4) as resp:  # noqa: S310  # nosec B310
             return {"delivery_mode": "delivered_live", "http_status": resp.status, "detail": f"HTTP {resp.status}"}
     except Exception as exc:
         return {"delivery_mode": "queued_network_unreachable", "http_status": None, "detail": f"Sem saída externa neste ambiente ({str(exc)[:80]})."}
@@ -136,7 +137,7 @@ def dispatch_owner_alert(
         "body": body,
         "affected_assets": [a.asset_uid for a in selected[:20]],
         "owners": owners,
-        "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
+        "timestamp": utc_now_naive().isoformat() + "Z",
     }
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -153,7 +154,7 @@ def dispatch_owner_alert(
             **r,
         })
 
-    code = f"WAR-{datetime.datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
+    code = f"WAR-{utc_now_naive().strftime('%Y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
     dm = DispatchMessage(
         dispatch_code=code,
         template_key="war_room_owner_alert",
@@ -326,7 +327,7 @@ def execute_mass_containment(
         "total_targeted": sum(r["targeted"] for r in report),
         "total_executed": sum(r["executed"] for r in report),
         "results": report,
-        "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
+        "timestamp": utc_now_naive().isoformat() + "Z",
     }
 
 

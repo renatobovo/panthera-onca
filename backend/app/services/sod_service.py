@@ -1,14 +1,15 @@
 import hashlib
 import hmac
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
-_audit_chain_lock = threading.Lock()
 from sqlalchemy.orm import Session
 
 from app.core.rbac import ROLE_PERMISSIONS, UserRole
 from app.models.governance_ops import RoleDefinition
 from app.models.users import AuditLog, User
+
+_audit_chain_lock = threading.Lock()
 
 # Core Segregation of Duties (SoD) rules for a Security Department
 SOD_CONFLICT_RULES = [

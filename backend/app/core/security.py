@@ -2,8 +2,10 @@ import datetime
 import time
 import uuid
 from typing import Any, Dict, Optional, Union
-from jose import jwt, JWTError
+
+from jose import JWTError, jwt
 from passlib.context import CryptContext
+
 from app.core.config import settings
 from app.core.redis_store import distributed_store
 

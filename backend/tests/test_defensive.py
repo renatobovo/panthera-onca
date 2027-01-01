@@ -1,6 +1,10 @@
+import time
+
 import pytest
 from fastapi.testclient import TestClient
+
 from app.main import app
+
 
 @pytest.fixture
 def client():
@@ -24,7 +28,6 @@ def test_update_device_trust(client):
     data = response.json()
     assert data["conditional_access_status"] == "Granted"
 
-import time
 
 def test_list_and_create_incident(client):
     response = client.get("/api/v1/defensive/incidents")

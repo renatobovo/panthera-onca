@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, DateTime
+from sqlalchemy import Column, DateTime, Integer
+
 from app.core.database import Base
 from app.core.time_utils import utc_now_naive
 

@@ -57,4 +57,4 @@ def request_choke_point_remediation(
             "message": f"Choke point {choke_id} enviado para Fila 4-Olhos ({req.request_code}).",
         }
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

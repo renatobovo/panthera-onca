@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Text, Boolean, Float, DateTime, JSON
-import datetime
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
+
 
 class ThreatModel(BaseModel):
     __tablename__ = "threat_models"
@@ -30,4 +32,4 @@ class OffensiveToolScan(BaseModel):
     findings_count = Column(Integer, default=0)
     raw_output_summary = Column(Text, nullable=False)
     telemetry_pushed_to_soc = Column(Boolean, default=True) # Send logs to SIEM (Wazuh/OpenSearch)
-    executed_at = Column(DateTime, default=datetime.datetime.utcnow)
+    executed_at = Column(DateTime, default=utc_now_naive)

@@ -1,6 +1,7 @@
 """Provider-Agnostic AI Runtime Models (Zero Lock-In, Air-Gap Safe, BYOK Vault)."""
 
 from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text
+
 from app.models.base import BaseModel
 
 

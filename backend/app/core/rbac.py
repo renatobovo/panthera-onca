@@ -1,7 +1,9 @@
 from enum import Enum
 from typing import List, Optional
+
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from app.core.config import settings
 from app.core.security import decode_token
 

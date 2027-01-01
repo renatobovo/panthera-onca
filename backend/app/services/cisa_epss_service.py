@@ -1,6 +1,8 @@
 import datetime
-from typing import Dict, Any, List
-from app.core.time_utils import utc_now_naive, utc_iso
+from typing import Any, Dict
+
+from app.core.time_utils import utc_iso, utc_now_naive
+
 
 class CisaEpssService:
     """

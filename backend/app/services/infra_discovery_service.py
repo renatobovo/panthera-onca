@@ -3,6 +3,7 @@
 import random
 import uuid
 from typing import Any, Dict, List, Optional
+
 from sqlalchemy.orm import Session
 
 from app.core.time_utils import utc_now_naive
@@ -12,7 +13,6 @@ from app.models.connectors import SecurityConnector
 from app.models.csma import IdentityFabricNode, OCSFSecurityEvent
 from app.models.platform_pillars import CTEMAsset
 from app.services.sod_service import append_chained_audit_log
-
 
 INFRA_PROFILES: List[Dict[str, Any]] = [
     # Cloud Hyperscalers

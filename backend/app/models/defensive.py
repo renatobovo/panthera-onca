@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Text, Boolean, DateTime, Float, JSON
-import datetime
+from sqlalchemy import Boolean, Column, DateTime, Float, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
+
 
 class IdentityDevice(BaseModel):
     __tablename__ = "identity_devices"
@@ -13,7 +15,7 @@ class IdentityDevice(BaseModel):
     trust_score = Column(Float, default=100.0) # 0 to 100
     is_compliant = Column(Boolean, default=True)
     conditional_access_status = Column(String(50), default="Granted") # Granted, Blocked, MFA_Required
-    last_verified = Column(DateTime, default=datetime.datetime.utcnow)
+    last_verified = Column(DateTime, default=utc_now_naive)
 
 class SecurityIncident(BaseModel):
     __tablename__ = "security_incidents"

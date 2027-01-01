@@ -1,62 +1,49 @@
-from app.models.base import BaseModel
-from app.models.grc import GRCControl, GRCRisk, FrameworkType, ControlStatus
-from app.models.threat_modeling import ThreatModel, OffensiveToolScan
-from app.models.defensive import (
-    IdentityDevice,
-    SecurityIncident,
-    DetectionRule,
-    ThreatIntelIndicator
-)
-from app.models.offensive import (
-    PentestFinding,
-    AdversaryEmulationRun,
-    ExposureVulnerability
-)
-from app.models.architecture import (
-    ZeroTrustPolicy,
-    AIAgentControl,
-    PQCMigrationAsset
-)
-from app.models.connectors import SecurityConnector
-from app.models.csma import IdentityFabricNode, OCSFSecurityEvent, PolicyAsCodeRule
-from app.models.users import User, AuditLog
-from app.models.platform_pillars import (
-    SaseEdgePolicy,
-    DevSecOpsPipelineRun,
-    CTEMAsset,
-    ITDRThreatEvent,
-    AwarenessCampaign,
-    ResilienceTest,
-    IngestionRecord,
-)
-from app.models.governance_ops import (
-    RoleDefinition,
-    NotificationChannel,
-    DispatchMessage,
-    ITSMIntegration,
-    ITSMTicket,
-)
-from app.models.agents import (
-    AutonomousSecurityAgent,
-    AgentExecutionLog,
-)
 from app.models.academy import (
     TrainingCourse,
     TrainingEnrollment,
 )
-from app.models.resilience_btg import (
-    EncryptedBackupRecord,
-    BreakGlassSession,
+from app.models.agents import (
+    AgentExecutionLog,
+    AutonomousSecurityAgent,
 )
+from app.models.ai_providers import AgentAIBinding, AIProviderConfig
+from app.models.architecture import AIAgentControl, PQCMigrationAsset, ZeroTrustPolicy
+from app.models.base import BaseModel
+from app.models.connectors import SecurityConnector
+from app.models.csma import IdentityFabricNode, OCSFSecurityEvent, PolicyAsCodeRule
+from app.models.defensive import DetectionRule, IdentityDevice, SecurityIncident, ThreatIntelIndicator
+from app.models.governance_ops import (
+    DispatchMessage,
+    ITSMIntegration,
+    ITSMTicket,
+    NotificationChannel,
+    RoleDefinition,
+)
+from app.models.grc import ControlStatus, FrameworkType, GRCControl, GRCRisk
+from app.models.offensive import AdversaryEmulationRun, ExposureVulnerability, PentestFinding
 from app.models.organizations import Organization
+from app.models.platform_pillars import (
+    AwarenessCampaign,
+    CTEMAsset,
+    DevSecOpsPipelineRun,
+    IngestionRecord,
+    ITDRThreatEvent,
+    ResilienceTest,
+    SaseEdgePolicy,
+)
 from app.models.regulatory import (
+    OperationProfile,
+    RegulatoryAlert,
     RegulatoryBaseline,
     RegulatorySyncRun,
-    OperationProfile,
     RegulatoryWatchlistSource,
-    RegulatoryAlert,
 )
-from app.models.ai_providers import AIProviderConfig, AgentAIBinding
+from app.models.resilience_btg import (
+    BreakGlassSession,
+    EncryptedBackupRecord,
+)
+from app.models.threat_modeling import OffensiveToolScan, ThreatModel
+from app.models.users import AuditLog, User
 
 __all__ = [
     "BaseModel",
@@ -101,4 +88,11 @@ __all__ = [
     "EncryptedBackupRecord",
     "BreakGlassSession",
     "Organization",
+    "AIProviderConfig",
+    "AgentAIBinding",
+    "OperationProfile",
+    "RegulatoryAlert",
+    "RegulatoryBaseline",
+    "RegulatorySyncRun",
+    "RegulatoryWatchlistSource",
 ]

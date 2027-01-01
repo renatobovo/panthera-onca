@@ -7,8 +7,9 @@ from app.core.database import SessionLocal
 from app.core.rbac import ROLE_PERMISSIONS, UserRole
 from app.core.security import create_access_token
 from app.main import app
-from app.models.ai_providers import AIProviderConfig, AgentAIBinding
+from app.models.ai_providers import AgentAIBinding, AIProviderConfig
 from app.services.ai_provider_service import redact_sensitive_text
+
 
 @pytest.fixture
 def client():

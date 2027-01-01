@@ -1,15 +1,15 @@
-import datetime
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
+
 from app.core.database import get_db
-from app.core.time_utils import utc_now_naive, utc_iso
-from app.models.grc import GRCControl, GRCRisk
-from app.models.defensive import SecurityIncident, IdentityDevice, DetectionRule, ThreatIntelIndicator
-from app.models.offensive import PentestFinding, AdversaryEmulationRun, ExposureVulnerability
-from app.models.architecture import ZeroTrustPolicy, AIAgentControl, PQCMigrationAsset
+from app.core.time_utils import utc_iso, utc_now_naive
+from app.models.architecture import AIAgentControl, PQCMigrationAsset, ZeroTrustPolicy
 from app.models.connectors import SecurityConnector
 from app.models.csma import IdentityFabricNode, OCSFSecurityEvent, PolicyAsCodeRule
+from app.models.defensive import IdentityDevice, SecurityIncident, ThreatIntelIndicator
+from app.models.grc import GRCControl, GRCRisk
+from app.models.offensive import AdversaryEmulationRun, ExposureVulnerability, PentestFinding
 from app.models.threat_modeling import ThreatModel
 from app.schemas.dashboard import ExecutiveCockpitSummary, PillarScore
 from app.services.readiness_service import compute_nine_criteria_matrix
@@ -237,6 +237,7 @@ def _compute_summary(db: Session) -> ExecutiveCockpitSummary:
         connected_tools_count=connected_count,
         open_source_tools_count=open_source_count,
         enterprise_tools_count=enterprise_count,
+        federal_feeds_count=federal_count,
         events_per_second=eps_estimate,
         total_ocsf_events_synced=total_records_synced,
         csma_layers=csma_layers
@@ -366,7 +367,7 @@ def export_executive_report(
     if format == "csv":
         rows = [
             {"section": "KPI", "metric": "Postura CSMA Unificada", "value": f"{summary.overall_security_posture_score}%", "status": summary.ciso_risk_index},
-            {"section": "KPI", "metric": "Conectores Ativos", "value": summary.connected_tools_count, "status": f"OS={summary.open_source_tools_count} Ent={summary.enterprise_tools_count}"},
+            {"section": "KPI", "metric": "Conectores Ativos", "value": summary.connected_tools_count, "status": f"OS={summary.open_source_tools_count} Ent={summary.enterprise_tools_count} Fed={summary.federal_feeds_count}"},
             {"section": "KPI", "metric": "Cobertura MITRE ATT&CK v16.1", "value": f"{summary.mitre_attack_coverage}%", "status": "Active"},
             {"section": "KPI", "metric": "Prontidão Zero Trust", "value": f"{summary.zero_trust_readiness}%", "status": "Active"},
             {"section": "KPI", "metric": "Progresso PQC (FIPS 203/204)", "value": f"{summary.pqc_migration_progress}%", "status": "Active"},
@@ -458,7 +459,7 @@ def export_executive_report(
         "## Resumo de Postura",
         f"- **Postura CSMA Unificada:** {summary.overall_security_posture_score}%",
         f"- **Índice de Risco CISO:** {summary.ciso_risk_index}",
-        f"- **Conectores Ativos:** {summary.connected_tools_count} ({summary.open_source_tools_count} Open-Source / {summary.enterprise_tools_count} Enterprise)",
+        f"- **Conectores Ativos:** {summary.connected_tools_count} ({summary.open_source_tools_count} Open-Source / {summary.enterprise_tools_count} Enterprise / {summary.federal_feeds_count} Federal)",
         f"- **Cobertura MITRE ATT&CK v16.1:** {summary.mitre_attack_coverage}%",
         f"- **Prontidão Zero Trust:** {summary.zero_trust_readiness}%",
         f"- **Progresso PQC (NIST FIPS 203/204):** {summary.pqc_migration_progress}%",

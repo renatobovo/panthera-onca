@@ -13,6 +13,7 @@ src = ["backend"]
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "S", "B"]
 ignore = [
+    "B008",  # FastAPI Depends()/Query()/File() calls in parameter defaults
     "E501",  # handled by formatter
     "S101",  # assert allowed in tests
     "S104",  # container bind 0.0.0.0 handled by Docker/Compose port mapping

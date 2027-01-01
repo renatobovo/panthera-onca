@@ -1,6 +1,6 @@
 import re
 import unicodedata
-from typing import Dict, Any, List
+from typing import Any, Dict, List
 
 
 class AIAgentGuardrailsService:

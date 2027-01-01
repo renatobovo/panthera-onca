@@ -1,5 +1,6 @@
-import datetime
-from sqlalchemy import Column, String, Integer, Text, Boolean, Float, DateTime
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
 
 
@@ -41,7 +42,7 @@ class DevSecOpsPipelineRun(BaseModel):
     signature_status = Column(String(30), default="unsigned")  # verified, invalid, unsigned, unverified_missing_key, digest_only_unsigned
     signer_fingerprint = Column(String(80), nullable=True)
     raw_summary = Column(Text, nullable=True)
-    executed_at = Column(DateTime, default=datetime.datetime.utcnow)
+    executed_at = Column(DateTime, default=utc_now_naive)
 
 
 class CTEMAsset(BaseModel):
@@ -59,7 +60,7 @@ class CTEMAsset(BaseModel):
     open_exposures_count = Column(Integer, default=0)
     owner = Column(String(100), default="Platform SecOps")
     source_tool = Column(String(100), default="Amass / Wiz / Nuclei")
-    last_discovered_at = Column(DateTime, default=datetime.datetime.utcnow)
+    last_discovered_at = Column(DateTime, default=utc_now_naive)
 
 
 class ITDRThreatEvent(BaseModel):
@@ -77,7 +78,7 @@ class ITDRThreatEvent(BaseModel):
     response_status = Column(String(40), default="Detected")  # Detected, Step-Up Triggered, Session Revoked, Credential Rotated, Resolved
     mitre_technique = Column(String(40), default="T1078")
     details = Column(Text, nullable=True)
-    detected_at = Column(DateTime, default=datetime.datetime.utcnow)
+    detected_at = Column(DateTime, default=utc_now_naive)
 
 
 class AwarenessCampaign(BaseModel):
@@ -93,7 +94,7 @@ class AwarenessCampaign(BaseModel):
     click_rate_pct = Column(Float, default=0.0)
     report_rate_pct = Column(Float, default=0.0)
     status = Column(String(30), default="Active")  # Planned, Active, Completed
-    conducted_at = Column(DateTime, default=datetime.datetime.utcnow)
+    conducted_at = Column(DateTime, default=utc_now_naive)
 
 
 class ResilienceTest(BaseModel):
@@ -112,7 +113,7 @@ class ResilienceTest(BaseModel):
     rpo_actual_minutes = Column(Integer, default=10)
     result = Column(String(40), default="Passed")  # Passed, Passed with Observations, Failed
     findings_notes = Column(Text, nullable=True)
-    tested_at = Column(DateTime, default=datetime.datetime.utcnow)
+    tested_at = Column(DateTime, default=utc_now_naive)
 
 
 class IngestionRecord(BaseModel):
@@ -134,4 +135,4 @@ class IngestionRecord(BaseModel):
     signature_details = Column(Text, nullable=True)
     summary = Column(Text, nullable=True)
     ingested_by = Column(String(100), default="system")
-    ingested_at = Column(DateTime, default=datetime.datetime.utcnow)
+    ingested_at = Column(DateTime, default=utc_now_naive)

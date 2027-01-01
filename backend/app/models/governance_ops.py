@@ -1,5 +1,6 @@
-import datetime
-from sqlalchemy import Column, String, Integer, Text, Boolean, DateTime
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
 
 
@@ -47,7 +48,7 @@ class DispatchMessage(BaseModel):
     language = Column(String(10), default="pt-BR")
     status = Column(String(30), default="Delivered")  # Delivered, Queued, Failed
     sent_by = Column(String(100), default="system")
-    sent_at = Column(DateTime, default=datetime.datetime.utcnow)
+    sent_at = Column(DateTime, default=utc_now_naive)
 
 
 class ITSMIntegration(BaseModel):
@@ -65,7 +66,7 @@ class ITSMIntegration(BaseModel):
     auto_create_for_kev = Column(Boolean, default=True)
     bidirectional_sync = Column(Boolean, default=True)
     status = Column(String(30), default="Connected")  # Connected, Degraded, Disabled
-    last_sync_at = Column(DateTime, default=datetime.datetime.utcnow)
+    last_sync_at = Column(DateTime, default=utc_now_naive)
     tickets_synced_count = Column(Integer, default=0)
 
 
@@ -88,4 +89,4 @@ class ITSMTicket(BaseModel):
     linked_resource_id = Column(String(100), nullable=True)
     sla_target = Column(String(40), default="4h")
     created_by = Column(String(100), default="system")
-    synced_at = Column(DateTime, default=datetime.datetime.utcnow)
+    synced_at = Column(DateTime, default=utc_now_naive)

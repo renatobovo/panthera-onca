@@ -238,26 +238,32 @@ main > div:not(.hidden) {
 /* Floating Copilot Trigger & Drawer */
 .copilot-fab {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  right: 14px;
+  bottom: 14px;
   z-index: 48;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 18px;
+  gap: 6px;
+  padding: 9px 14px;
   border-radius: 999px;
   background: linear-gradient(135deg, #f59e0b 0%, #d97706 60%, #b45309 100%);
   color: #090d16;
   font-weight: 800;
-  font-size: 13px;
+  font-size: 12px;
   border: 1px solid rgba(254, 243, 199, 0.45);
-  box-shadow: 0 10px 32px rgba(245, 158, 11, 0.35), 0 0 0 4px rgba(245, 158, 11, 0.12);
+  box-shadow: 0 8px 24px rgba(245, 158, 11, 0.32), 0 0 0 3px rgba(245, 158, 11, 0.12);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 .copilot-fab:hover {
   transform: translateY(-2px) scale(1.02);
-  box-shadow: 0 14px 38px rgba(245, 158, 11, 0.48), 0 0 0 6px rgba(245, 158, 11, 0.18);
+  box-shadow: 0 12px 30px rgba(245, 158, 11, 0.45), 0 0 0 5px rgba(245, 158, 11, 0.18);
+}
+@media (min-width: 1024px) {
+  /* Desktop sidebar already pins the dedicated Copilot IA button; hide floating FAB to avoid overlapping cards/tables */
+  .copilot-fab {
+    display: none;
+  }
 }
 
 /* Interactive CSMA Mesh Map */

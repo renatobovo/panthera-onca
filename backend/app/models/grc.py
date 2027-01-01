@@ -1,6 +1,9 @@
-from sqlalchemy import Column, String, Float, Integer, Text, Boolean, Enum as SQLEnum
 import enum
+
+from sqlalchemy import Boolean, Column, Float, Integer, String, Text
+
 from app.models.base import BaseModel
+
 
 class FrameworkType(str, enum.Enum):
     NIST_CSF_2 = "NIST CSF 2.0"

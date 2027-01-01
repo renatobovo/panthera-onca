@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Text, Boolean, Float, DateTime
-import datetime
+from sqlalchemy import Boolean, Column, DateTime, Float, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
+
 
 class PentestFinding(BaseModel):
     __tablename__ = "pentest_findings"
@@ -42,4 +44,4 @@ class ExposureVulnerability(BaseModel):
     is_in_cisa_kev = Column(Boolean, default=True) # CISA Known Exploited Vulnerabilities
     asset_discovery_source = Column(String(100), default="Amass / ProjectDiscovery / DefectDojo")
     fix_verification_status = Column(String(30), default="Fix Verified") # Pending Fix, In Progress, Fix Verified
-    remediation_sla_deadline = Column(DateTime, default=datetime.datetime.utcnow)
+    remediation_sla_deadline = Column(DateTime, default=utc_now_naive)

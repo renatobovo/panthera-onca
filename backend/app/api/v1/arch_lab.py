@@ -1,9 +1,7 @@
 """Architecture & Threat Modeling Lab — Security & Privacy by Design + Open/Commercial Editions API."""
 
-import datetime
-import json
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import PlainTextResponse
@@ -12,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.rbac import require_permission
+from app.core.time_utils import utc_now_naive
 from app.models.threat_modeling import ThreatModel
 from app.services.sod_service import append_chained_audit_log
 
@@ -332,7 +331,7 @@ def _analyze_architecture(p: ArchitectureProposal) -> Dict[str, Any]:
         "lgpd_applicability": lgpd_notes,
         "recommended_operators": list(dict.fromkeys(recommended_agents)),
         "iac_guardrail_snippet": _iac_snippet(p.hyperscalers, p),
-        "generated_at": datetime.datetime.utcnow().isoformat() + "Z",
+        "generated_at": utc_now_naive().isoformat() + "Z",
     }
 
 

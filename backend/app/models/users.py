@@ -1,5 +1,6 @@
-from sqlalchemy import Column, String, Boolean, DateTime, Integer, Text
-import datetime
+from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
+
+from app.core.time_utils import utc_now_naive
 from app.models.base import BaseModel
 
 
@@ -19,7 +20,7 @@ class User(BaseModel):
     passkey_registered = Column(Boolean, default=True)
     failed_login_attempts = Column(Integer, default=0)
     locked_until = Column(DateTime, nullable=True)
-    last_login = Column(DateTime, default=datetime.datetime.utcnow)
+    last_login = Column(DateTime, default=utc_now_naive)
 
 
 class AuditLog(BaseModel):

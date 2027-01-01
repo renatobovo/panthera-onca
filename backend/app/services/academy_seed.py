@@ -1,8 +1,9 @@
 """Idempotent catalog seeder for Panthera Academy (10 interactive courses)."""
 import json
-from sqlalchemy.orm import Session
-from app.models.academy import TrainingCourse
 
+from sqlalchemy.orm import Session
+
+from app.models.academy import TrainingCourse
 
 ACADEMY_COURSES = [
     {

@@ -1,6 +1,5 @@
 """Regulatory Monitoring & Multi-Format Collector (Official Feeds, RSS/Atom XML, JSON & Air-Gap Packs)."""
 
-import datetime
 import re
 import urllib.request
 import uuid
@@ -9,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.core.time_utils import utc_now_naive
 from app.core.validators import validate_http_url
 from app.models.regulatory import (
     RegulatoryAlert,
@@ -178,9 +178,10 @@ def parse_regulatory_xml(xml_text: str, source_region: str = "GLOBAL", source_se
     if "<!doctype" in low or "<!entity" in low:
         raise ValueError("XML rejeitado por segurança: declarações DOCTYPE/ENTITY não são permitidas (proteção XXE).")
     try:
-        root = ET.fromstring(xml_text.strip())
+        # DOCTYPE/ENTITY declarations explicitly rejected above against XXE
+        root = ET.fromstring(xml_text.strip())  # noqa: S314  # nosec B314
     except ET.ParseError as exc:
-        raise ValueError(f"XML inválido: {exc}")
+        raise ValueError(f"XML inválido: {exc}") from exc
 
     items: List[Dict[str, Any]] = []
     for elem in root.iter():
@@ -206,7 +207,7 @@ def parse_regulatory_xml(xml_text: str, source_region: str = "GLOBAL", source_se
             "title": title[:250],
             "summary": summary or title,
             "reference_url": link[:380] if link else None,
-            "published_at": pub_date or datetime.datetime.utcnow().strftime("%Y-%m-%d"),
+            "published_at": pub_date or utc_now_naive().strftime("%Y-%m-%d"),
             "region": region,
             "sectors_csv": source_sectors,
             "operational_tier": tier,
@@ -320,7 +321,7 @@ def poll_watchlist_source(
     actor_role: str,
 ) -> Dict[str, Any]:
     """Fetch an official external RSS/Atom/JSON source safely (SSRF guard, offline fallback)."""
-    now = datetime.datetime.utcnow()
+    now = utc_now_naive()
     source.last_checked_at = now
     if source.source_type == "airgap_drop" or not source.feed_url:
         note = "Fonte air-gapped local — utilize upload/ingestão manual de pacote JSON ou RSS/Atom XML."
@@ -330,8 +331,9 @@ def poll_watchlist_source(
 
     try:
         validate_http_url(source.feed_url, "feed_url", allow_private=False)
-        req = urllib.request.Request(source.feed_url, headers={"User-Agent": "PantheraOnca-RegMonitor/2027.29"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        req = urllib.request.Request(source.feed_url, headers={"User-Agent": "PantheraOnca-RegMonitor/2027.29"})  # noqa: S310
+        # URL scheme & SSRF validated by validate_http_url above
+        with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310  # nosec B310
             raw = resp.read(MAX_FEED_BYTES + 1)
             if len(raw) > MAX_FEED_BYTES:
                 raise ValueError("Feed excede o limite de 2 MB.")
@@ -378,7 +380,7 @@ def adopt_alert_as_baseline(db: Session, alert: RegulatoryAlert, actor: str, act
         existing.baseline_version = alert.detected_version or f"{existing.baseline_version}+"
         existing.delta_summary = alert.summary
         existing.status = "Updated"
-        existing.last_synced_at = datetime.datetime.utcnow()
+        existing.last_synced_at = utc_now_naive()
         target = existing
     else:
         target = RegulatoryBaseline(
@@ -390,7 +392,7 @@ def adopt_alert_as_baseline(db: Session, alert: RegulatoryAlert, actor: str, act
             sectors_csv=alert.sectors_csv or "all",
             operational_tier=alert.operational_tier or "regulated_critical",
             baseline_version=alert.detected_version or "2026.1",
-            effective_date=datetime.datetime.utcnow().strftime("%Y-%m-%d"),
+            effective_date=utc_now_naive().strftime("%Y-%m-%d"),
             incident_sla=alert.detected_sla or "A definir conforme norma",
             delta_summary=alert.summary,
             status="Active",
