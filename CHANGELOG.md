@@ -5,6 +5,20 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.42] - 2026-12-31
+
+### Added
+- **Presentation-Ready Executive Showcase Seeder:** [demo_showcase_seed.py](backend/app/services/demo_showcase_seed.py) (invoked idempotently from [initial_data.py](backend/app/initial_data.py)):
+  - **`3` CISO Operation Profiles:** *Banco Digital & Meios de Pagamento Tier-1 (BR)*, *Rede Hospitalar & Diagnóstico Digital*, and *Indústria Aeroespacial & Sistemas de Defesa* (`air-gapped`, `CMMC 2.0` / `ITAR`).
+  - **`10` Agent-to-AI Provider Bindings** spanning all 8 providers with `AGT-CUI-01` & `AGT-SBOM-01` strictly pinned to air-gapped local/Ollama inference.
+  - **`8` Signed & Classified Ingestion Batches** (`CloudTrail OCSF`, `Defender XDR`, `GCP Audit`, `CycloneDX SBOM`, `SARIF`, `STIX 2.1`, `CISA KEV`, `Zeek OT/ICS`) with real SHA-256 digests and `Ed25519`/`Cosign` verification metadata.
+  - **`6` Team Academy Enrollments** (with certificates `CERT-PO-2027-*`), **`3` additional flagship incidents** (`INC-2027-0106..0108`), **`2` canonical 4-Eyes approvals** (`APR-2027-005..006`), and **`3` linked ITSM tickets** (`SN-001046`, `JSM-202711`, `GLPI-00024`).
+- **Hermetic Pytest Isolation:** [conftest.py](backend/tests/conftest.py) isolates every test run on a fresh disposable SQLite sandbox, preventing test artifacts from ever polluting the live demo database and continuously proving clean fresh-boot seeding.
+
+### Fixed
+- **Live Demo DB Hygiene:** scrubbed leaked `INC-TEST-*` incidents (`3`), duplicate `APR-202612-*` / `[WAR-ROOM]` test approvals (`124`), and random-hex ticket leftovers (`6`).
+- **Notification Center Clarity & Toast Layout:** added `#notif-drawer-summary` (`Exibindo X de Y • Z Críticas • W Não Lidas`), raised drawer cap `25 → 40`, moved `#toast-container` from `bottom-24 right-5` → `top-20 right-5` so toasts never obstruct action outputs or the Copilot button, and translated 6 additional remote-connector & agent strings (**`954` unique PT/EN/ES phrases**, `0` duplicates).
+
 ## [2027.41] - 2026-12-31
 
 ### Added

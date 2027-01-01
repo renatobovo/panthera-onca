@@ -1,4 +1,4 @@
-# Panthera onca — Especificação Técnica, Arquitetura & Robustez Operacional (`v2027.41`)
+# Panthera onca — Especificação Técnica, Arquitetura & Robustez Operacional (`v2027.42`)
 
 > **Missão:** Fornecer uma plataforma unificada, transparente, auditável e soberana (*zero vendor lock-in*, **100% air-gapped no frontend**) capaz de ingerir telemetria de qualquer instituição, segregar operações por criticidade regulatória global, identificar falhas com precisão, conter ameaças com segurança (Humano ↔ IA) e rastrear cada decisão em cadeia imutável **SHA-256**.
 
@@ -19,7 +19,7 @@
 | **Threat Intelligence Hub** | Coleta interna (5 fontes), **TLP 2.0**, exportação **STIX 2.1 / MISP / CSV / TAXII 2.1** | [threat_intel_hub_service.py](backend/app/services/threat_intel_hub_service.py) |
 | **Cadeia de Suprimentos & Dados** | Classificação **`Public`/`Internal`/`CUI`/`Restricted`** + verificação **Ed25519 / ECDSA-Cosign / RSA-PSS / HMAC** | [classification.py](backend/app/core/classification.py), [artifact_signature_service.py](backend/app/services/artifact_signature_service.py) |
 | **Governança, Formação & Relatórios** | **8 papéis SoD (`0` conflitos)**, **10 cursos Academy (PDF)**, **33 relatórios** (`CWE-1236` sanitizado) | [sod_service.py](backend/app/services/sod_service.py), [export_service.py](backend/app/services/export_service.py) |
-| **Internacionalização** | **948 frases únicas** em **`PT-BR` · `EN-US` · `ES-ES`** (`0` duplicatas) + fuso horário `Intl` | [i18n.js](frontend/i18n.js) |
+| **Internacionalização** | **954 frases únicas** em **`PT-BR` · `EN-US` · `ES-ES`** (`0` duplicatas) + fuso horário `Intl` | [i18n.js](frontend/i18n.js) |
 | **Dados Operacionais & Referência** | **12 CVEs CISA KEV reais**, **12 IoCs seguros (`RFC 5737/2606`)**, **24 controles GRC**, **10 regras Sigma/KQL/YARA**, **14/14 táticas MITRE ATT&CK v16.1**, **5 modelos STRIDE**, **6 achados Pentest** e **4 alertas regulatórios de referência** | [data_refresh_service.py](backend/app/services/data_refresh_service.py) |
 | **War-Room, Mapa Global & Assurance** | **War-Room Contenção em Massa (5 playbooks + Lockdown IA + Alertas Owners)**, **Mapa Global SVG Offline + Hover Rico + Modo Grade**, **Asset Reconciliation + Hardening P0–P3**, **Attack Paths**, **4-Olhos**, **Evidence Pack `Ed25519`**, **TLS 1.3/mTLS** | [HYPERSCALER_AI_READINESS.md](docs/HYPERSCALER_AI_READINESS.md) |
 | **Qualidade & Regressão** | **122 testes** automatizados em **38 arquivos** (`100%` passando) | [backend/tests/](backend/tests/) |

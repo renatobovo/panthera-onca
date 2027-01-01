@@ -7753,6 +7753,13 @@ async function loadRoleNotifications() {
     badge.textContent = unread > 99 ? '99+' : String(unread);
     badge.classList.toggle('hidden', unread === 0);
   }
+  const summaryEl = document.getElementById('notif-drawer-summary');
+  if (summaryEl) {
+    const shown = state.roleNotifications.length;
+    const totalRole = d.total_for_role ?? shown;
+    const crit = d.critical_count ?? state.roleNotifications.filter(n => n.severity === 'Critical').length;
+    summaryEl.innerHTML = `<span>Exibindo <strong class="text-white">${shown}</strong> de <strong class="text-white">${totalRole}</strong></span><span class="px-1.5 py-0.5 rounded ${crit > 0 ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'} font-bold">${crit} Críticas • ${unread} Não Lidas</span>`;
+  }
   const list = document.getElementById('notif-drawer-list');
   if (!list) return;
   list.innerHTML = state.roleNotifications.map(n => {

@@ -2322,3 +2322,7 @@ def init_db(db: Session) -> None:
     # 27. Reconcile unified cloud/hybrid/on-prem asset inventory on first boot
     if db.query(ReconciledAsset).count() == 0:
         reconcile_all_assets(db, actor="auto_boot", role="system")
+
+    # 28. Executive demo showcase enrichment (operation profiles, AI bindings, signed ingestions, academy, flagship incidents)
+    from app.services.demo_showcase_seed import seed_demo_showcase
+    seed_demo_showcase(db)

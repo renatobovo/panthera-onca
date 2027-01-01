@@ -1223,6 +1223,12 @@ const PANTHERA_PHRASES = {
   'Marcar Lidas': ['Mark Read', 'Marcar Leídas'],
   'Abrir Ativo →': ['Open Asset →', 'Abrir Activo →'],
   'Abrir Painel →': ['Open Panel →', 'Abrir Panel →'],
+  'Agentes Especializados Recomendados': ['Recommended Specialized Agents', 'Agentes Especializados Recomendados'],
+  'Conectar & Remediar Recurso (Cloud / On-Prem)': ['Connect & Remediate Resource (Cloud / On-Prem)', 'Conectar y Remediar Recurso (Cloud / On-Prem)'],
+  '🔎 Preview Comando': ['🔎 Preview Command', '🔎 Vista Previa del Comando'],
+  '⚡ Executar / Enfileirar': ['⚡ Execute / Queue', '⚡ Ejecutar / Encolar'],
+  'Acionar': ['Trigger', 'Activar'],
+  'Nenhuma notificação pendente para esta função.': ['No pending notifications for this role.', 'No hay notificaciones pendientes para este rol.'],
 };
 
 const PANTHERA_REGEX_RULES = [

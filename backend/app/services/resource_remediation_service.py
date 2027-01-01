@@ -315,7 +315,8 @@ def build_role_notifications(db: Session, role_filter: Optional[str] = None) -> 
         "role_filter": role_filter or "all",
         "total_all": len(notifs),
         "total_for_role": len(filtered),
+        "shown_count": len(filtered[:40]),
         "critical_count": sum(1 for n in filtered if n["severity"] == "Critical"),
         "available_roles": ["all", "admin", "ciso_grc", "blue_team_soc", "red_team_offensive", "security_architect", "grc_auditor", "it_ops_peer"],
-        "notifications": filtered[:25],
+        "notifications": filtered[:40],
     }
