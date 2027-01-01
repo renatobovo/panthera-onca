@@ -5,6 +5,16 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.58] - 2027-01-01
+
+### Added
+- **Live Operational Process Flows across all 23 Separated Mesh Capabilities (`#active-mesh-flow-bar` & `#view-mesh`):**
+  - [mesh_flows_service.py](backend/app/services/mesh_flows_service.py) + [mesh_flows.py](backend/app/api/v1/mesh_flows.py) (router **#42** in [router.py](backend/app/api/v1/router.py)):
+    - `GET /api/v1/mesh-flows/` & `GET /api/v1/mesh-flows/{tab_id}`: computes real-time operational health (`healthy` / `attention`) from live SQLite row counts for every single one of the **23** separated capabilities, keeping each module strictly isolated while exposing its **4-stage Mesh flow**, **CSMA layer**, **owner role**, **upstream/downstream links**, and **operational verification checklist**.
+  - Added collapsible **`#active-mesh-flow-bar`** ribbon above `<main>` (updates dynamically in `switchTab()` for all 23 views) and the **23-capability Matrix** inside `#view-mesh`.
+  - Verified **`0` JS console errors** (confirming `pattern="[\w.\-]+"` fixed Chromium `/v` regex warning), **`0` CSP violations**, **`0` `4xx`/`5xx`**, **`0` external origins**, **`23/23 Operacionais`**, and clean **`EN-US`** counter translations (`1 credentials`, `2 records`).
+  - **Tests:** [test_mesh_flows_v2027_58.py](backend/tests/test_mesh_flows_v2027_58.py) (**`142/142` pytest passing**, **`305` API endpoints**, **`42` routers**, **`1,055` unique i18n keys**, `0` duplicates).
+
 ## [2027.57] - 2027-01-01
 
 ### Added

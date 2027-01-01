@@ -261,6 +261,30 @@
       <!-- MAIN CONTENT -->
       <main class="flex-1 p-5 sm:p-6 pb-20 lg:pb-8 space-y-6 max-w-[1440px] w-full mx-auto">
 
+    <!-- LIVE MESH OPERATIONAL FLOW RIBBON (PER SEPARATED CAPABILITY — v2027.58) -->
+    <div id="active-mesh-flow-bar" class="glass-card rounded-2xl px-4 py-3 border border-cyan-500/25 space-y-2.5 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-mono font-bold text-[10px]" id="mf-layer-badge">CSMA Mesh Flow</span>
+          <span class="font-bold text-white truncate" id="mf-title">Fluxo Operacional no Mesh</span>
+          <span class="text-[10.5px] text-gray-400" id="mf-owner"></span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gray-800 text-gray-300" id="mf-status-pill">--</span>
+        </div>
+        <div class="flex items-center gap-1.5 text-[10.5px]">
+          <button type="button" onclick="loadActiveMeshFlow(state.activeTab)" class="px-2 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold">↺ Atualizar Fluxo</button>
+          <button type="button" onclick="toggleMeshFlowDetails()" id="mf-toggle-btn" class="px-2 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/35 text-cyan-200 font-bold">▸ Checklist</button>
+        </div>
+      </div>
+      <div id="mf-stages-row" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
+      <div id="mf-details-drawer" class="hidden pt-2 border-t border-gray-800/80 flex flex-wrap items-center justify-between gap-3 text-[11px]">
+        <div class="space-y-1">
+          <div class="text-gray-300" id="mf-purpose"></div>
+          <div class="text-amber-200" id="mf-verify"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2" id="mf-links"></div>
+      </div>
+    </div>
+
     <!-- ==================== TAB 1: COCKPIT GERAL ==================== -->
     <div id="view-cockpit" class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1028,6 +1052,23 @@
             Selecione um conector na topologia ao lado para ver detalhes de handshake, latência, payload OCSF e ações.
           </div>
         </div>
+      </div>
+
+      <!-- EXECUTIVE MATRIX OF ALL 23 SEPARATED CAPABILITIES & LIVE FLOWS (v2027.58) -->
+      <div class="glass-card rounded-2xl p-5 border border-cyan-500/30 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="git-merge" class="w-4 h-4 text-cyan-400"></i> Matriz de Fluxos Operacionais do Mesh (23 Capacidades Separadas)
+            </h3>
+            <p class="text-[11px] text-gray-400">Cada funcionalidade mantém operação independente e exibe em tempo real suas 4 etapas, dependências e saúde dentro da malha CSMA.</p>
+          </div>
+          <div class="flex items-center gap-2 text-[11px]">
+            <span id="mesh-flows-summary-badge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-bold">--/-- Operacionais</span>
+            <button type="button" onclick="loadMeshFlowsMatrix()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold">Atualizar</button>
+          </div>
+        </div>
+        <div id="mesh-flows-matrix-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
       </div>
     </div>
 
@@ -3923,8 +3964,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.57"></script>
-  <script src="spatial_webcam.js?v=2027.57"></script>
-  <script src="app.js?v=2027.57"></script>
+  <script src="i18n.js?v=2027.58"></script>
+  <script src="spatial_webcam.js?v=2027.58"></script>
+  <script src="app.js?v=2027.58"></script>
 </body>
 </html>

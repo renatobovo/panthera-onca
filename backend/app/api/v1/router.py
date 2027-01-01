@@ -27,6 +27,7 @@ from app.api.v1.identity_itdr import router as identity_itdr_router
 from app.api.v1.ingest import router as ingest_router
 from app.api.v1.itsm import router as itsm_router
 from app.api.v1.mass_containment import router as war_room_router
+from app.api.v1.mesh_flows import router as mesh_flows_router
 from app.api.v1.offensive import router as offensive_router
 from app.api.v1.organizations import router as organizations_router
 from app.api.v1.pillars import router as pillars_router
@@ -85,3 +86,4 @@ api_v1_router.include_router(hybrid_ocsf_router)
 api_v1_router.include_router(policy_hub_router)
 api_v1_router.include_router(identity_itdr_router)
 api_v1_router.include_router(prod_ops_router)
+api_v1_router.include_router(mesh_flows_router)

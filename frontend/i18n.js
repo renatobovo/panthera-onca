@@ -1330,6 +1330,9 @@ const PANTHERA_PHRASES = {
   'Sincronizar Ticket ITSM': ['Sync ITSM Ticket', 'Sincronizar Ticket ITSM'],
   'Executar Pull HTTP Real': ['Run Live HTTP Pull', 'Ejecutar Pull HTTP Real'],
   'Recibos de Entrega & Probes Produtivos': ['Live Delivery Receipts & Production Probes', 'Recibos de Entrega y Probes Productivos'],
+  'Matriz de Fluxos Operacionais do Mesh (23 Capacidades Separadas)': ['Mesh Operational Flow Matrix (23 Separated Capabilities)', 'Matriz de Flujos Operativos del Mesh (23 Capacidades Separadas)'],
+  '↺ Atualizar Fluxo': ['↺ Refresh Flow', '↺ Actualizar Flujo'],
+  'Mapa do Mesh': ['Mesh Map', 'Mapa del Mesh'],
 };
 
 const PANTHERA_REGEX_RULES = [
@@ -1341,6 +1344,9 @@ const PANTHERA_REGEX_RULES = [
   { re: /^(\d+)\s+relatórios$/, en: '$1 reports', es: '$1 informes' },
   { re: /^(\d+)\s+registros$/, en: '$1 records', es: '$1 registros' },
   { re: /^(\d+)\s+credenciais$/, en: '$1 credentials', es: '$1 credenciales' },
+  { re: /^(\d+)\/(\d+)\s+Operacionais$/, en: '$1/$2 Operational', es: '$1/$2 Operativos' },
+  { re: /^✓ Operacional \((\d+)\/(\d+)\)$/, en: '✓ Operational ($1/$2)', es: '✓ Operativo ($1/$2)' },
+  { re: /^⚠ Atenção \((\d+)\/(\d+)\)$/, en: '⚠ Attention ($1/$2)', es: '⚠ Atención ($1/$2)' },
   { re: /^(\d+)\s+eventos$/, en: '$1 events', es: '$1 eventos' },
   { re: /^(\d+)\s+achados$/, en: '$1 findings', es: '$1 hallazgos' },
   { re: /^(\d+)\s+tickets$/, en: '$1 tickets', es: '$1 tickets' },

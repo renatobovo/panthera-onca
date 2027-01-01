@@ -319,8 +319,116 @@ function switchTab(tabId) {
   if (tabId === 'audit') { loadAuditLogs(); loadReadinessScorecard(); }
   if (tabId === 'reports') loadReportsTab();
   if (typeof loadTabActionKpis === 'function') loadTabActionKpis(tabId);
+  if (typeof loadActiveMeshFlow === 'function') loadActiveMeshFlow(tabId);
+  if (tabId === 'mesh' && typeof loadMeshFlowsMatrix === 'function') loadMeshFlowsMatrix();
   applyStaggerToView(tabId);
   lucide.createIcons();
+}
+
+/* ---------- Live Mesh Operational Flow Ribbon & Executive Matrix (v2027.58) ---------- */
+function toggleMeshFlowDetails() {
+  const drawer = document.getElementById('mf-details-drawer');
+  const btn = document.getElementById('mf-toggle-btn');
+  if (!drawer) return;
+  const hidden = drawer.classList.toggle('hidden');
+  if (btn) btn.textContent = hidden ? '▸ Checklist' : '▾ Checklist';
+}
+
+async function loadActiveMeshFlow(tabId) {
+  const bar = document.getElementById('active-mesh-flow-bar');
+  if (!bar || !tabId) return;
+  try {
+    const res = await apiFetch(`/mesh-flows/${encodeURIComponent(tabId)}`);
+    if (!res.ok) return;
+    const fl = await res.json();
+    const layerEl = document.getElementById('mf-layer-badge');
+    const titleEl = document.getElementById('mf-title');
+    const ownerEl = document.getElementById('mf-owner');
+    const statusEl = document.getElementById('mf-status-pill');
+    const stagesEl = document.getElementById('mf-stages-row');
+    const purposeEl = document.getElementById('mf-purpose');
+    const verifyEl = document.getElementById('mf-verify');
+    const linksEl = document.getElementById('mf-links');
+
+    if (layerEl) layerEl.textContent = fl.layer;
+    if (titleEl) titleEl.textContent = fl.title;
+    if (ownerEl) ownerEl.textContent = `• ${fl.owner_role}`;
+    if (statusEl) {
+      const ok = fl.overall_status === 'healthy';
+      statusEl.className = ok
+        ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+        : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      statusEl.textContent = ok
+        ? `✓ Operacional (${fl.healthy_stages}/${fl.total_stages})`
+        : `⚠ Atenção (${fl.healthy_stages}/${fl.total_stages})`;
+    }
+    if (stagesEl) {
+      stagesEl.innerHTML = (fl.stages || []).map((st, idx) => {
+        const ok = st.status === 'healthy';
+        return `
+          <button type="button" onclick="switchTab('${escapeJsAttr(st.target_tab)}')" class="text-left p-2 rounded-xl border ${ok ? 'bg-emerald-500/5 border-emerald-500/25 hover:border-emerald-400' : 'bg-amber-500/10 border-amber-500/35 hover:border-amber-400'} transition flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[9.5px] font-mono ${ok ? 'text-emerald-300' : 'text-amber-300'} font-bold">${escapeHtml(st.stage)}. ${escapeHtml(st.label)}</div>
+              <div class="text-[9.5px] text-gray-400 truncate">${escapeHtml(st.note || st.target_tab)}</div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="font-mono font-extrabold text-xs ${ok ? 'text-white' : 'text-amber-200'}">${escapeHtml(st.live_value)}</span>
+              ${idx < 3 ? '<span class="text-gray-600 text-[10px]">→</span>' : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+    if (purposeEl) purposeEl.innerHTML = `<b class="text-cyan-300">Propósito no Mesh:</b> ${escapeHtml(fl.purpose)}`;
+    if (verifyEl) verifyEl.innerHTML = `<b class="text-amber-300">Verificação Operacional:</b> ${escapeHtml(fl.verify_action)}`;
+    if (linksEl) {
+      const up = (fl.upstream || []).map(t => `<button type="button" onclick="switchTab('${escapeJsAttr(t)}')" class="px-2 py-0.5 rounded bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-300 text-[10px]">← ${escapeHtml(t)}</button>`).join('');
+      const dn = (fl.downstream || []).map(t => `<button type="button" onclick="switchTab('${escapeJsAttr(t)}')" class="px-2 py-0.5 rounded bg-cyan-950/60 hover:bg-cyan-900 border border-cyan-500/35 text-cyan-200 text-[10px]">${escapeHtml(t)} →</button>`).join('');
+      linksEl.innerHTML = `${up}${dn}<button type="button" onclick="switchTab('mesh')" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-[10px] font-bold">Mapa do Mesh</button>`;
+    }
+  } catch (err) {
+    console.warn('loadActiveMeshFlow error:', err);
+  }
+}
+
+async function loadMeshFlowsMatrix() {
+  const grid = document.getElementById('mesh-flows-matrix-grid');
+  if (!grid) return;
+  try {
+    const res = await apiFetch('/mesh-flows/');
+    if (!res.ok) return;
+    const data = await res.json();
+    const badge = document.getElementById('mesh-flows-summary-badge');
+    if (badge) {
+      badge.textContent = `${data.operational_count}/${data.total_capabilities} Operacionais`;
+    }
+    grid.innerHTML = (data.flows || []).map(fl => {
+      const ok = fl.overall_status === 'healthy';
+      return `
+        <div class="p-3.5 rounded-xl bg-gray-900/90 border ${ok ? 'border-emerald-500/25' : 'border-amber-500/40'} flex flex-col justify-between gap-2">
+          <div class="space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="font-bold text-white text-xs truncate">${escapeHtml(fl.title)}</div>
+                <div class="text-[9.5px] text-cyan-300 font-mono">${escapeHtml(fl.layer)}</div>
+              </div>
+              <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold shrink-0 ${ok ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'}">${escapeHtml(fl.healthy_stages)}/${escapeHtml(fl.total_stages)}</span>
+            </div>
+            <div class="text-[10px] text-gray-400 leading-snug">${escapeHtml(fl.purpose)}</div>
+            <div class="flex flex-wrap gap-1 pt-1">
+              ${(fl.stages || []).map(s => `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono ${s.status === 'healthy' ? 'bg-black/50 text-emerald-300 border border-gray-800' : 'bg-amber-500/15 text-amber-200 border border-amber-500/30'}">${escapeHtml(s.label)}: ${escapeHtml(s.live_value)}</span>`).join('')}
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-gray-800">
+            <span class="text-[9.5px] text-gray-500 truncate">${escapeHtml(fl.owner_role)}</span>
+            <button type="button" onclick="switchTab('${escapeJsAttr(fl.tab_id)}')" class="px-2.5 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[10px] font-bold">Abrir Módulo →</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    console.warn('loadMeshFlowsMatrix error:', err);
+  }
 }
 
 async function changeLanguage(lang) {
@@ -9062,7 +9170,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (tzSel) tzSel.value = window.pantheraLocale.tz;
   applyTranslations();
   await checkHealthAndProfile();
-  await Promise.all([loadDashboardSummary(), loadConnectors(), loadOrgContextSelector(), loadRoleNotifications()]);
+  await Promise.all([loadDashboardSummary(), loadConnectors(), loadOrgContextSelector(), loadRoleNotifications(), loadActiveMeshFlow('cockpit')]);
   applyTranslations();
   lucide.createIcons();
 });
