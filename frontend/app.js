@@ -534,7 +534,7 @@ function handleGlobalSearch(query) {
         box.innerHTML = `<div class="p-3 text-xs text-gray-400">Nenhum resultado para "${escapeHtml(query)}"</div>`;
       } else {
         box.innerHTML = data.results.map(r => `
-          <button onclick="document.getElementById('global-search-results').classList.add('hidden'); switchTab('${escapeHtml(r.tab)}')"
+          <button onclick="document.getElementById('global-search-results').classList.add('hidden'); navigateToProducedItem('${escapeJsAttr(r.tab)}', '${escapeJsAttr(r.id)}', '${escapeJsAttr(r.type)}')"
             class="w-full text-left p-2.5 hover:bg-gray-800/80 transition flex items-center justify-between gap-2 text-xs">
             <div class="truncate">
               <div class="font-semibold text-white truncate">${escapeHtml(r.title)}</div>
@@ -3152,7 +3152,7 @@ async function suggestTicketResolution(ticketKey) {
       </ul>
     </div>
     <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-800">
-      <button type="button" onclick="closeModal('modal-ticket-resolution'); switchTab('${escapeJsAttr(r.related_tab || 'itsm')}')" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-cyan-300 rounded-lg font-semibold">Abrir Aba Relacionada →</button>
+      <button type="button" onclick="closeModal('modal-ticket-resolution'); navigateToProducedItem('${escapeJsAttr(r.related_tab || 'itsm')}', '${escapeJsAttr(r.ticket_key)}', 'Ticket')" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-cyan-300 rounded-lg font-semibold">Abrir Aba Relacionada →</button>
       <button type="button" onclick="applyTicketResolution('${escapeJsAttr(r.ticket_key)}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold">Marcar como Resolvido</button>
     </div>
   `;
@@ -4682,12 +4682,12 @@ function renderShowcaseSlide() {
     `
       <div class="space-y-1">
         <span class="text-[11px] font-bold text-amber-400 uppercase">Automação Real</span>
-        <h2 class="text-xl font-extrabold text-white">18 Agentes Autônomos, Auto-Fix de Código & ITSM Inteligente</h2>
+        <h2 class="text-xl font-extrabold text-white">27 Agentes & Operadores Autônomos, Auto-Fix de Código & ITSM Inteligente</h2>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs motion-stagger">
         <div class="p-4 rounded-xl bg-gray-950/90 border border-amber-500/30 space-y-2">
-          <div class="text-sm font-bold text-amber-400">🛡️ 8 Agentes de Segurança</div>
-          <p class="text-gray-300">GRC/LGPD, Blue Team/SOAR, ITDR/CAEP, Red Team/CTEM, Zero Trust/SASE, DevSecOps, AI/PQC e Auditoria/Resiliência (SoD).</p>
+          <div class="text-sm font-bold text-amber-400">🛡️ 13 Agentes de Segurança</div>
+          <p class="text-gray-300">GRC/LGPD, Blue Team/SOAR, ITDR/CAEP, Red Team/CTEM, Zero Trust/SASE, DevSecOps, AI/PQC, Resiliência, Sentinela Regulatório, SBOM Assinado, CUI/ITAR, Threat Hunt e Auditor Universal de Ativos.</p>
           ${jumpBtn('agents', 'Abrir Agentes →')}
         </div>
         <div class="p-4 rounded-xl bg-gray-950/90 border border-pink-500/30 space-y-2">
@@ -5340,7 +5340,7 @@ async function loadSpatialTab() {
           </div>
           <div class="pt-2 border-t border-gray-800 flex items-center justify-between gap-2">
             <span class="text-[10px] text-emerald-300 truncate">${escapeHtml(p.recommended_action)}</span>
-            <button type="button" onclick="switchTab('${escapeJsAttr(p.source_tab || 'cockpit')}')" class="shrink-0 px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-black text-amber-200 text-[10px] font-bold transition">Revisar →</button>
+            <button type="button" onclick="navigateToProducedItem('${escapeJsAttr(p.source_tab || 'cockpit')}', '${escapeJsAttr(p.asset_ref || '')}', 'Pre-Risk')" class="shrink-0 px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-black text-amber-200 text-[10px] font-bold transition">Revisar →</button>
           </div>
         </div>
       `).join('') || '<div class="text-gray-400">Nenhum alerta preditivo pendente no momento.</div>';
@@ -5894,7 +5894,7 @@ function renderActiveSpatialFrame() {
       </div>
       <div class="flex flex-wrap gap-1.5 shrink-0">
         <button type="button" onclick="pinActiveFrameToStage()" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/40 border border-cyan-500/40 text-cyan-200 text-[11px] font-bold">📌 Fixar no Palco</button>
-        <button type="button" onclick="switchTab('${escapeJsAttr(f.source_tab || 'audit')}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 text-[11px] font-bold">Abrir Origem →</button>
+        <button type="button" onclick="navigateToProducedItem('${escapeJsAttr(f.source_tab || 'audit')}', '${escapeJsAttr(f.asset_ref || f.frame_id || '')}', 'Frame')" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 text-[11px] font-bold">Abrir Origem →</button>
       </div>
     </div>
   `;
@@ -7830,7 +7830,7 @@ async function loadRoleNotifications() {
     const shown = state.roleNotifications.length;
     const totalRole = d.total_for_role ?? shown;
     const crit = d.critical_count ?? state.roleNotifications.filter(n => n.severity === 'Critical').length;
-    summaryEl.innerHTML = `<span>Exibindo <strong class="text-white">${shown}</strong> de <strong class="text-white">${totalRole}</strong></span><span class="px-1.5 py-0.5 rounded ${crit > 0 ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'} font-bold">${crit} Críticas • ${unread} Não Lidas</span>`;
+    summaryEl.innerHTML = `<span class="font-semibold text-gray-200">Exibindo ${shown} de ${totalRole}</span><span class="px-1.5 py-0.5 rounded ${crit > 0 ? 'bg-red-500/20 text-red-300' : 'bg-emerald-500/20 text-emerald-300'} font-bold">${crit} Críticas • ${unread} Não Lidas</span>`;
   }
   const list = document.getElementById('notif-drawer-list');
   if (!list) return;
@@ -7846,7 +7846,7 @@ async function loadRoleNotifications() {
         <div class="font-bold text-white leading-snug">${escapeHtml(n.title)}</div>
         <div class="text-[10.5px] text-gray-400">${escapeHtml(n.summary)}</div>
         <div class="flex flex-wrap gap-1.5 pt-1">
-          <button type="button" onclick="openNotifTarget('${escapeJsAttr(n.target_tab)}', '${escapeJsAttr(n.asset_uid || '')}', '${escapeJsAttr(n.id)}')" class="px-2 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[10px] font-bold">${n.asset_uid ? 'Abrir Ativo →' : 'Abrir Painel →'}</button>
+          <button type="button" onclick="openNotifTarget('${escapeJsAttr(n.target_tab)}', '${escapeJsAttr(n.asset_uid || '')}', '${escapeJsAttr(n.id)}', '${escapeJsAttr(n.title || '')}')" class="px-2 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[10px] font-bold">${n.asset_uid ? 'Abrir Ativo →' : 'Abrir Painel →'}</button>
           ${n.recommended_agent ? `<button type="button" onclick="runRecommendedAgent('${escapeJsAttr(n.recommended_agent)}')" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500 hover:text-black border border-amber-500/40 text-amber-200 text-[10px] font-bold">🤖 ${escapeHtml(n.recommended_agent)}</button>` : ''}
         </div>
       </div>
@@ -7861,7 +7861,46 @@ function markAllNotifsRead() {
   showToast('Notificações marcadas como lidas.', 'info');
 }
 
-function openNotifTarget(tabId, assetUid, notifId) {
+/* ---------- Exact-Item Deep Link Navigator (v2027.52) ---------- */
+function navigateToProducedItem(tabId, focusToken = '', itemType = '') {
+  const safeTab = tabId === 'devsecops' ? 'sase' : (tabId || 'cockpit');
+  switchTab(safeTab);
+  const rawToken = String(focusToken || '').trim();
+  if (!rawToken || rawToken === '-' || rawToken === 'N/A') return;
+  // Normalize common notification prefixes (e.g., NTF-INC-INC-2027-0108 -> INC-2027-0108)
+  const idMatch = rawToken.match(/(INC-[A-Z0-9-]+|APR-[A-Z0-9-]+|CVE-\d{4}-\d+|PT-[A-Z0-9-]+|TM-[A-Z0-9-]+|RSK-[A-Z0-9-]+|REG-[A-Z0-9-]+|SN-[A-Z0-9-]+|JSM-[A-Z0-9-]+|GLPI-[A-Z0-9-]+|AGT-[A-Z0-9-]+|JOB-[A-Z0-9-]+)/i);
+  const token = (idMatch ? idMatch[1] : rawToken.split(' ')[0]).trim();
+  if (!token || token.length < 3) return;
+
+  // Poll cleanly until async tab content finishes mounting (max ~1.8s)
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries += 1;
+    const view = document.getElementById(`view-${safeTab}`);
+    if (!view || view.classList.contains('hidden')) {
+      if (tries > 15) clearInterval(timer);
+      return;
+    }
+    const candidates = Array.from(view.querySelectorAll('tr, .glass-card > div > div, .p-3, .p-2\\.5, .p-4, [data-card-id]'))
+      .filter(el => el.offsetParent !== null && el.textContent && el.textContent.toUpperCase().includes(token.toUpperCase()));
+    if (candidates.length) {
+      // Pick the most specific (smallest text length) matching card/row
+      candidates.sort((a, b) => (a.textContent.length) - (b.textContent.length));
+      const target = candidates[0].closest('tr') || candidates[0];
+      target.classList.remove('is-deep-link-target');
+      void target.offsetWidth; // trigger reflow for animation replay
+      target.classList.add('is-deep-link-target');
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => target.classList.remove('is-deep-link-target'), 3600);
+      clearInterval(timer);
+      showToast(`Focado em ${token}${itemType ? ` (${itemType})` : ''}`, 'info');
+      return;
+    }
+    if (tries >= 12) clearInterval(timer);
+  }, 150);
+}
+
+function openNotifTarget(tabId, assetUid, notifId, focusTitle = '') {
   const readIds = _getReadNotifIds();
   if (notifId) {
     readIds.add(notifId);
@@ -7871,9 +7910,18 @@ function openNotifTarget(tabId, assetUid, notifId) {
   if (assetUid) {
     state.selectedAssetUid = assetUid;
     switchTab('assets');
-    setTimeout(() => openAssetDossier(assetUid), 180);
+    setTimeout(() => {
+      openAssetDossier(assetUid);
+      const panel = document.getElementById('asset-dossier-panel');
+      if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        panel.classList.add('is-deep-link-target');
+        setTimeout(() => panel.classList.remove('is-deep-link-target'), 3200);
+      }
+    }, 220);
   } else {
-    switchTab(tabId || 'cockpit');
+    const cleanToken = `${notifId || ''} ${focusTitle || ''}`.replace(/NTF-(?:CVE|INC|APR|PT|REG)-/gi, '').trim();
+    navigateToProducedItem(tabId || 'cockpit', cleanToken, 'Notificação');
   }
 }
 
@@ -7881,7 +7929,8 @@ async function runRecommendedAgent(agentCode) {
   const res = await apiFetch(`/agents/${encodeURIComponent(agentCode)}/run`, { method: 'POST' });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) return showToast(d.detail || `Erro ao acionar ${agentCode}.`, 'error');
-  showToast(d.summary || `Agente ${agentCode} executado!`, 'success');
+  showToast(`${agentCode}: ${d.summary || 'executado com sucesso!'} (Clique em Agentes → para ver log)`, 'success');
+  state.lastExecutedAgent = agentCode;
 }
 
 async function loadAssetRecommendationsAndConnectors(assetUid) {

@@ -5,6 +5,16 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.52] - 2027-01-01
+
+### Fixed
+- **Broken Navigation Link, Exact-Item Deep Linking & Rigorous i18n Audit:**
+  - Fixed invalid backend route `"tab": "devsecops"` → **`"tab": "sase"`** in [readiness_service.py](backend/app/services/readiness_service.py).
+  - Added universal **`navigateToProducedItem()`** + `.is-deep-link-target` pulse animation ([app.js](frontend/app.js), [styles.css](frontend/styles.css)) across **Global Search**, **Notification Drawer** (exact `INC-*`, `APR-*`, `CVE-*`, `PT-*`, `REG-*` ID matching + Asset Dossier scroll/focus), **Spatial Pre-Risk & Active Frame**, and **Ticket Resolution Modal**.
+  - Verified **`159/159` HTML handlers**, **`95/95` dynamic JS handlers**, and **`0` invalid backend tab targets**.
+  - Updated stale Executive Presentation slide copy (`18/8` → **`27/13` agents**).
+  - Added **`41` missing PT/EN/ES phrases** + **`17` dynamic regex rules** (**`1,014` unique keys**, `0` duplicates) and converted `#notif-drawer-summary` left counter to a single clean text node for spotless `PT ↔ EN ↔ ES` switching.
+
 ## [2027.51] - 2027-01-01
 
 ### Added

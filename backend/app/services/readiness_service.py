@@ -153,7 +153,7 @@ def compute_nine_criteria_matrix(db: Session) -> Dict[str, Any]:
             "score": devsecops_score,
             "status": "Attended" if devsecops_score >= 70 else "In Progress",
             "metrics": {"stages_covered": sorted(stages), "pipeline_runs": len(runs)},
-            "tab": "devsecops",
+            "tab": "sase",
         },
         {
             "key": "ctem",
