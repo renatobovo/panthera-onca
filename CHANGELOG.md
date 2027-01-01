@@ -5,6 +5,18 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.55] - 2027-01-01
+
+### Added
+- **Identity Fabric, OpenID CAEP/SSF 4-Stage Closed Loop, ITDR 4-Vector Matrix & Connector Hub in `#view-csma`:**
+  - [identity_fabric_itdr_service.py](backend/app/services/identity_fabric_itdr_service.py) + [identity_itdr.py](backend/app/api/v1/identity_itdr.py) (router #40 in [router.py](backend/app/api/v1/router.py)):
+    - **4-Stage OpenID CAEP/SSF Closed Loop & Live Simulator (`POST /api/v1/identity-itdr/caep/simulate-loop`)**: Stage 1 Signal Emission (`EDR`, `SIEM`, `HR`, `PAM`, `IdP`, `MCP`) → Stage 2 Identity Fabric / SSF Hub (RFC 8417 SET descriptor + SHA-256 control-plane receipt) → Stage 3 Policy Decision (`keep` / `step_up_mfa` / `revoke_session` / `rotate_key` / `quarantine_agent`) → Stage 4 Enforcement (updates `IdentityFabricNode`, revokes matching active `UserSessionRecord` rows, writes `AuditLog`).
+    - **ITDR 4-Vector Matrix & Comparison Table**: covers **Human Identities (AiTM / MFA fatigue)**, **API Keys & NHIs (45:1 market benchmark vs live ratio / zombie identities)**, **Bots & Malicious Automation (credential stuffing / TLS anomaly)**, and **AI Agents & MCP (indirect prompt injection / Confused Deputy)**.
+    - **NHI Governance (`NHI-01..NHI-04`)** & **SIEM / SOAR / OCSF / CAEP Integration Architecture Flow**.
+    - **12 Leading ITDR & Identity Fabric Connectors Catalog** (`Okta ITP`, `Microsoft Entra ID`, `Microsoft Defender for Identity`, `CrowdStrike Falcon Identity`, `Silverfort`, `CyberArk PAM/ITDR`, `SentinelOne Singularity Identity`, `PingOne Protect`, `Teleport ZTNA`, `Astrix Security`, `Veza`, `Cloudflare Bot Mgmt`) with vector filters and idempotent 1-click registration into `security_connectors` (`POST /api/v1/identity-itdr/connectors/{tool_key}/connect`).
+  - Added `17` PT/EN/ES dictionary entries (**`1,043` unique i18n keys**, `0` duplicates).
+  - **Tests:** [test_identity_fabric_itdr_v2027_55.py](backend/tests/test_identity_fabric_itdr_v2027_55.py) (**`132/132` tests passing**, `292` API endpoints, `40` routers).
+
 ## [2027.54] - 2027-01-01
 
 ### Added

@@ -23,6 +23,7 @@ from app.api.v1.grc import router as grc_router
 from app.api.v1.guided_lifecycle import router as guided_lifecycle_router
 from app.api.v1.hybrid_ocsf import router as hybrid_ocsf_router
 from app.api.v1.iam_lifecycle import router as iam_lifecycle_router
+from app.api.v1.identity_itdr import router as identity_itdr_router
 from app.api.v1.ingest import router as ingest_router
 from app.api.v1.itsm import router as itsm_router
 from app.api.v1.mass_containment import router as war_room_router
@@ -81,3 +82,4 @@ api_v1_router.include_router(resource_ops_router)
 api_v1_router.include_router(iam_lifecycle_router)
 api_v1_router.include_router(hybrid_ocsf_router)
 api_v1_router.include_router(policy_hub_router)
+api_v1_router.include_router(identity_itdr_router)

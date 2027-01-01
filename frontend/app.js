@@ -1544,7 +1544,287 @@ async function loadCSMATab() {
         </div>
       `).join('');
     }
+    await loadIdentityItdrPanel();
   } catch {}
+}
+
+/* ---------- Identity Fabric, OpenID CAEP/SSF 4-Stage Loop & ITDR 4-Vector Hub (v2027.55) ---------- */
+let _itdrConnectorsCache = [];
+let _itdrConnectorFilter = 'all';
+
+const _itdrVectorAccent = {
+  human: 'border-cyan-500/35 bg-cyan-500/5 text-cyan-300',
+  nhi: 'border-amber-500/35 bg-amber-500/5 text-amber-300',
+  bot: 'border-purple-500/35 bg-purple-500/5 text-purple-300',
+  ai_agent: 'border-emerald-500/35 bg-emerald-500/5 text-emerald-300',
+};
+
+const _itdrVectorLabel = {
+  human: 'Humana',
+  nhi: 'API / NHI',
+  bot: 'Bots',
+  ai_agent: 'Agentes IA',
+};
+
+async function loadIdentityItdrPanel() {
+  try {
+    const res = await apiFetch('/identity-itdr/overview');
+    if (!res.ok) return;
+    const data = await res.json();
+    const s = data.summary || {};
+
+    const badge = document.getElementById('id-itdr-summary-badge');
+    if (badge) {
+      badge.textContent = `${s.catalog_tools_connected || 0}/${s.catalog_tools_total || 0} ITDR Conectados`;
+    }
+    const ratioBadge = document.getElementById('nhi-ratio-badge');
+    if (ratioBadge) {
+      ratioBadge.textContent = `NHI:Humano ${s.nhi_to_human_ratio_live ?? 0}:1 (ref ${s.nhi_to_human_ratio_benchmark || '45:1'})`;
+    }
+
+    // 4-Stage CAEP/SSF Flow
+    const stagesEl = document.getElementById('caep-four-stages-grid');
+    if (stagesEl) {
+      stagesEl.innerHTML = (data.four_stages || []).map((st, idx) => `
+        <div class="p-3.5 rounded-xl bg-gray-900/90 border border-cyan-500/25 space-y-1.5 relative">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-mono font-bold text-[10px]">Etapa ${escapeHtml(st.stage)}</span>
+            ${idx < 3 ? '<span class="text-cyan-400 text-xs font-bold">→</span>' : '<span class="text-emerald-400 text-[10px] font-bold">✓ Fechado</span>'}
+          </div>
+          <div class="font-bold text-white text-xs">${escapeHtml(st.name)}</div>
+          <div class="text-[10.5px] text-cyan-300 font-semibold">${escapeHtml(st.component)}</div>
+          <div class="text-[10.5px] text-gray-400 leading-snug">${escapeHtml(st.action)}</div>
+        </div>
+      `).join('');
+    }
+
+    // Simulator selects
+    const pSel = document.getElementById('caep-sim-principal');
+    if (pSel) {
+      const prev = pSel.value;
+      pSel.innerHTML = (data.fabric_nodes || []).map(n =>
+        `<option value="${escapeHtml(n.node_id)}">${escapeHtml(n.principal_name)} (${escapeHtml(n.principal_type)})</option>`
+      ).join('');
+      if (prev && [...pSel.options].some(o => o.value === prev)) pSel.value = prev;
+    }
+    const eSel = document.getElementById('caep-sim-event');
+    if (eSel && eSel.options.length === 0) {
+      eSel.innerHTML = (data.caep_event_types || []).map(ev =>
+        `<option value="${escapeHtml(ev.key)}">${escapeHtml(ev.label_pt)}</option>`
+      ).join('');
+    }
+    const sSel = document.getElementById('caep-sim-source');
+    if (sSel && sSel.options.length === 0) {
+      sSel.innerHTML = (data.source_tools || []).map(src =>
+        `<option value="${escapeHtml(src.key)}">${escapeHtml(src.label)}</option>`
+      ).join('');
+    }
+
+    // ITDR 4-Vector Cards
+    const vecGrid = document.getElementById('itdr-4vectors-grid');
+    if (vecGrid) {
+      vecGrid.innerHTML = (data.itdr_vectors || []).map(v => {
+        const ac = _itdrVectorAccent[v.vector_key] || 'border-gray-700 bg-gray-900 text-gray-200';
+        return `
+          <div class="p-3.5 rounded-xl border ${ac.split(' ').slice(0, 2).join(' ')} space-y-2 flex flex-col justify-between">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-white text-xs">${escapeHtml(v.title)}</span>
+                <span class="px-1.5 py-0.5 rounded bg-black/40 font-mono text-[10px] ${ac.split(' ')[2]}">${escapeHtml(v.live_identities_count)} nós / ${escapeHtml(v.live_events_count)} ev.</span>
+              </div>
+              <div class="text-[10px] text-gray-400 italic">${escapeHtml(v.ratio_note)}</div>
+              <ul class="space-y-1 text-[10.5px] text-gray-300 list-disc pl-3.5">
+                ${(v.threats || []).map(t => `<li>${escapeHtml(t)}</li>`).join('')}
+              </ul>
+            </div>
+            <div class="pt-2 border-t border-gray-800/80 text-[10px] text-emerald-300">${escapeHtml(v.itdr_focus)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ITDR Comparison Table
+    const tbody = document.getElementById('itdr-comparison-tbody');
+    if (tbody) {
+      tbody.innerHTML = (data.itdr_vectors || []).map(v => `
+        <tr class="hover:bg-gray-900/70">
+          <td class="p-2.5 font-bold text-white whitespace-nowrap">${escapeHtml(v.title)}</td>
+          <td class="p-2.5 text-amber-200">${escapeHtml(v.common_vector)}</td>
+          <td class="p-2.5 text-cyan-200">${escapeHtml(v.telemetry_signal)}</td>
+          <td class="p-2.5 text-emerald-300 font-semibold">${escapeHtml(v.automated_response)}</td>
+          <td class="p-2.5 text-center font-mono text-gray-300">${escapeHtml(v.live_identities_count)} / ${escapeHtml(v.live_events_count)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // NHI Governance Pillars
+    const nhiEl = document.getElementById('nhi-governance-grid');
+    if (nhiEl) {
+      nhiEl.innerHTML = (data.nhi_governance || []).map(p => `
+        <div class="p-2.5 rounded-xl bg-gray-900 border border-amber-500/20 space-y-1">
+          <div class="font-mono text-[10px] font-bold text-amber-400">${escapeHtml(p.code)}</div>
+          <div class="font-bold text-white text-[11px]">${escapeHtml(p.title)}</div>
+          <div class="text-[10px] text-gray-400 leading-snug">${escapeHtml(p.detail)}</div>
+        </div>
+      `).join('');
+    }
+
+    // SIEM / SOAR / OCSF / CAEP Integration Flow
+    const flowEl = document.getElementById('itdr-integration-flow');
+    if (flowEl) {
+      flowEl.innerHTML = (data.integration_flow || []).map((f, i) => `
+        <div class="p-2.5 rounded-xl bg-gray-900 border border-cyan-500/20 space-y-1">
+          <div class="text-[10px] font-mono font-bold text-cyan-400">${i + 1}. ${escapeHtml(f.standards)}</div>
+          <div class="font-bold text-white text-[11px]">${escapeHtml(f.layer)}</div>
+          <div class="text-[10px] text-gray-400 leading-snug">${escapeHtml(f.role)}</div>
+        </div>
+      `).join('');
+    }
+
+    _itdrConnectorsCache = data.itdr_connectors || [];
+    renderItdrConnectorsGrid();
+  } catch {}
+}
+
+function filterItdrConnectors(vec) {
+  _itdrConnectorFilter = vec;
+  document.querySelectorAll('.itdr-vec-pill').forEach(btn => {
+    const active = btn.getAttribute('data-vec') === vec;
+    btn.className = active
+      ? 'itdr-vec-pill px-2.5 py-1 rounded-full bg-emerald-500 text-black font-bold'
+      : 'itdr-vec-pill px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold';
+  });
+  renderItdrConnectorsGrid();
+}
+
+function renderItdrConnectorsGrid() {
+  const grid = document.getElementById('itdr-connectors-grid');
+  if (!grid) return;
+  const list = _itdrConnectorFilter === 'all'
+    ? _itdrConnectorsCache
+    : _itdrConnectorsCache.filter(c => (c.vectors || []).includes(_itdrConnectorFilter));
+
+  grid.innerHTML = list.map(c => {
+    const isSeeded = c.integration_mode === 'seeded_mesh';
+    const isProfile = c.integration_mode === 'control_plane_profile';
+    const statusBadge = isSeeded
+      ? '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">Conectado ✓</span>'
+      : isProfile
+        ? '<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">Perfil Ativo ✓</span>'
+        : '<span class="px-2 py-0.5 rounded bg-gray-800 text-gray-300 text-[10px] font-bold">Disponível</span>';
+    const btnLabel = c.connected ? 'Atualizar Vínculo' : 'Conectar à Malha';
+    const btnCls = c.connected
+      ? 'px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-emerald-300 text-[10.5px] font-bold border border-emerald-500/30'
+      : 'px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold';
+    return `
+      <div class="p-3.5 rounded-xl bg-gray-900/90 border ${c.connected ? 'border-emerald-500/35' : 'border-gray-800'} flex flex-col justify-between gap-2.5">
+        <div class="space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-bold text-white text-xs">${escapeHtml(c.name)}</div>
+              <div class="text-[10px] text-gray-400 font-mono">${escapeHtml(c.protocol)}</div>
+            </div>
+            ${statusBadge}
+          </div>
+          <div class="text-[10.5px] text-cyan-300 font-semibold">CAEP/SSF: ${escapeHtml(c.caep_support)}</div>
+          <div class="text-[10.5px] text-gray-400 leading-snug">${escapeHtml(c.strength)}</div>
+          <div class="flex flex-wrap gap-1 pt-0.5">
+            ${(c.vectors || []).map(vk => `<span class="px-1.5 py-0.5 rounded bg-black/50 border border-gray-800 text-[9.5px] text-gray-300">${escapeHtml(_itdrVectorLabel[vk] || vk)}</span>`).join('')}
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-gray-800">
+          <span class="text-[9.5px] text-gray-500">${escapeHtml(c.auth_type)}</span>
+          <button type="button" onclick="connectItdrTool('${escapeHtml(c.tool_key)}')" class="${btnCls}">${btnLabel}</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function connectItdrTool(toolKey) {
+  const res = await apiFetch(`/identity-itdr/connectors/${encodeURIComponent(toolKey)}/connect`, { method: 'POST' });
+  if (res.ok) {
+    const d = await res.json();
+    showToast(`${d.name} ${d.created ? 'registrado' : 'atualizado'} na malha CSMA (${d.status}).`, 'success');
+    await loadIdentityItdrPanel();
+  } else {
+    const err = await res.json().catch(() => ({}));
+    showToast(err.detail || 'Erro ao conectar ferramenta ITDR', 'error');
+  }
+}
+
+async function runCaepSsfLoopSimulation() {
+  const principalId = document.getElementById('caep-sim-principal')?.value;
+  const eventType = document.getElementById('caep-sim-event')?.value || 'session-revoked';
+  const sourceTool = document.getElementById('caep-sim-source')?.value || 'EDR';
+  const reason = document.getElementById('caep-sim-reason')?.value.trim() || undefined;
+  const out = document.getElementById('caep-sim-result');
+  if (!principalId || !out) return;
+
+  const btn = document.getElementById('caep-sim-run-btn');
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiFetch('/identity-itdr/caep/simulate-loop', {
+      method: 'POST',
+      body: JSON.stringify({ principal_id: principalId, event_type: eventType, source_tool: sourceTool, reason }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showToast(err.detail || 'Falha ao executar ciclo CAEP/SSF', 'error');
+      return;
+    }
+    const d = await res.json();
+    out.classList.remove('hidden');
+    out.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div class="font-bold text-emerald-300">✓ Ciclo CAEP/SSF concluído em ${escapeHtml(d.enforcement_latency_ms)} ms — Decisão: <span class="text-amber-300">${escapeHtml(d.decision.toUpperCase())}</span></div>
+        <div class="font-mono text-[10px] text-gray-400">SHA-256: ${escapeHtml(d.integrity_sha256.slice(0, 20))}… • JTI: ${escapeHtml(d.jti)}</div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-2 text-[10.5px]">
+        ${(d.stages || []).map(st => `
+          <div class="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 space-y-0.5">
+            <div class="font-bold text-emerald-300">${escapeHtml(st.stage)}. ${escapeHtml(st.title)}</div>
+            <div class="text-gray-300 leading-snug">${escapeHtml(st.detail)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5 text-[10.5px]">
+        <div class="p-2.5 rounded-lg bg-gray-900 border border-gray-800 space-y-1">
+          <div class="font-bold text-cyan-300">Ações &amp; Receptores Notificados (${escapeHtml((d.receivers_notified || []).length)})</div>
+          <ul class="list-disc pl-4 text-gray-300 space-y-0.5">
+            ${(d.actions_executed || []).map(a => `<li>${escapeHtml(a)}</li>`).join('')}
+          </ul>
+          <div class="text-[9.5px] text-gray-400 pt-1">Receptores: ${escapeHtml((d.receivers_notified || []).join(' • '))}</div>
+        </div>
+        <pre class="p-2.5 rounded-lg bg-black border border-gray-800 text-[9.5px] font-mono text-emerald-300 overflow-x-auto max-h-40" data-no-i18n>${escapeHtml(JSON.stringify(d.set_payload, null, 2))}</pre>
+      </div>
+    `;
+    showToast(`Ciclo CAEP/SSF (${d.decision}) aplicado em ${d.enforcement_latency_ms}ms`, 'success');
+    // Refresh identity table without collapsing the simulation output
+    const idRes = await apiFetch('/csma/identity-fabric');
+    if (idRes.ok) {
+      const nodes = await idRes.json();
+      document.getElementById('csma-identity-tbody').innerHTML = nodes.map(n => `
+        <tr class="hover:bg-gray-900/50">
+          <td class="p-2.5">
+            <div class="font-bold text-white">${escapeHtml(n.principal_name)}</div>
+            <div class="text-[10px] text-gray-400 font-mono">${escapeHtml(n.node_id)}</div>
+          </td>
+          <td class="p-2.5 text-gray-300">${escapeHtml(n.principal_type)}<div class="text-[10px] text-gray-400">${escapeHtml(n.source_idp)}</div></td>
+          <td class="p-2.5 font-bold ${n.risk_signal_score >= 50 ? 'text-red-400' : 'text-emerald-400'}">${escapeHtml(n.risk_signal_score)}</td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${n.caep_session_status === 'Token Revoked' || String(n.caep_session_status).includes('Quarantin') ? 'bg-red-500/20 text-red-300' : String(n.caep_session_status).includes('Step-Up') || String(n.caep_session_status).includes('Rotated') ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">${escapeHtml(n.caep_session_status)}</span></td>
+          <td class="p-2.5 text-right whitespace-nowrap">
+            ${n.caep_session_status === 'Token Revoked' || String(n.caep_session_status).includes('Quarantin') || String(n.caep_session_status).includes('Rotated')
+              ? `<button onclick="restoreCaepSession('${escapeHtml(n.node_id)}')" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-bold">Restaurar</button>`
+              : `<button onclick="revokeCaepSession('${escapeHtml(n.node_id)}')" class="px-2 py-1 bg-red-600 hover:bg-red-500 text-white rounded text-[10px] font-bold">Revogar CAEP</button>`
+            }
+          </td>
+        </tr>
+      `).join('');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function revokeCaepSession(nodeId) {

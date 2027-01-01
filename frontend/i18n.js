@@ -1304,6 +1304,23 @@ const PANTHERA_PHRASES = {
   '▶ Avaliar Política': ['▶ Evaluate Policy', '▶ Evaluar Política'],
   'Exemplo Bloqueado': ['Blocked Sample', 'Ejemplo Bloqueado'],
   'Exemplo Permitido': ['Allowed Sample', 'Ejemplo Permitido'],
+  'Identity Fabric & OpenID CAEP/SSF — Ciclo Fechado em 4 Etapas': ['Identity Fabric & OpenID CAEP/SSF — 4-Stage Closed Loop', 'Identity Fabric y OpenID CAEP/SSF — Ciclo Cerrado de 4 Etapas'],
+  'Simulador de Ciclo Fechado CAEP / SSF (Plano de Controle Local)': ['CAEP / SSF Closed-Loop Simulator (Local Control Plane)', 'Simulador de Ciclo Cerrado CAEP / SSF (Plano de Control Local)'],
+  '▶ Disparar Ciclo CAEP/SSF': ['▶ Run CAEP/SSF Loop', '▶ Ejecutar Ciclo CAEP/SSF'],
+  'ITDR — Comparativo de 4 Vetores & Governança NHI': ['ITDR — 4-Vector Matrix & NHI Governance', 'ITDR — Matriz de 4 Vectores y Gobernanza NHI'],
+  'Governança de Identidades Não Humanas (NHI & IA)': ['Non-Human Identity Governance (NHI & AI)', 'Gobernanza de Identidades No Humanas (NHI e IA)'],
+  'Arquitetura de Integração (SIEM, SOAR, OCSF & CAEP)': ['Integration Architecture (SIEM, SOAR, OCSF & CAEP)', 'Arquitectura de Integración (SIEM, SOAR, OCSF y CAEP)'],
+  'Conectores Líderes de ITDR, Identity Fabric & NHI': ['Leading ITDR, Identity Fabric & NHI Connectors', 'Conectores Líderes de ITDR, Identity Fabric y NHI'],
+  'Conectar à Malha': ['Connect to Mesh', 'Conectar a la Malla'],
+  'Atualizar Vínculo': ['Refresh Binding', 'Actualizar Vínculo'],
+  'Conectado ✓': ['Connected ✓', 'Conectado ✓'],
+  'Perfil Ativo ✓': ['Profile Active ✓', 'Perfil Activo ✓'],
+  'Disponível': ['Available', 'Disponible'],
+  'Tipo de Identidade': ['Identity Type', 'Tipo de Identidad'],
+  'Vetor de Ataque Comum': ['Common Attack Vector', 'Vector de Ataque Común'],
+  'Sinal de Detecção (Telemetria)': ['Detection Signal (Telemetry)', 'Señal de Detección (Telemetría)'],
+  'Ação de Resposta Automatizada': ['Automated Response Action', 'Acción de Respuesta Automatizada'],
+  'No Ambiente': ['In Environment', 'En el Entorno'],
 };
 
 const PANTHERA_REGEX_RULES = [

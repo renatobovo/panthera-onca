@@ -1080,9 +1080,103 @@
       <!-- ITDR (Identity Threat Detection & Response) -->
       <div class="glass-card rounded-2xl p-5 space-y-3 border border-emerald-500/20">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <i data-lucide="fingerprint" class="w-4 h-4 text-amber-400"></i> ITDR — Ameaças a Identidades (Humanas, API Keys, Bots & IA)
+          <i data-lucide="fingerprint" class="w-4 h-4 text-amber-400"></i> ITDR — Ameaças a Identidades (Humanas, API Keys, Bots &amp; IA)
         </h3>
         <div id="csma-itdr-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- IDENTITY FABRIC + OPENID CAEP/SSF 4-STAGE LOOP + ITDR 4-VECTOR HUB (v2027.55) -->
+      <div id="csma-identity-itdr-hub" class="space-y-5">
+        <!-- 4-Stage CAEP / SSF Closed Loop & Live Simulator -->
+        <div class="glass-card rounded-2xl p-5 space-y-4 border border-cyan-500/35">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="repeat" class="w-4 h-4 text-cyan-400"></i> Identity Fabric &amp; OpenID CAEP/SSF — Ciclo Fechado em 4 Etapas
+              </h3>
+              <p class="text-[11px] text-gray-400">Fim da janela de exposição: sinais assinados (SETs RFC 8417) revogam sessões, rotacionam chaves NHI ou colocam agentes IA em quarentena em segundos.</p>
+            </div>
+            <span id="id-itdr-summary-badge" class="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 text-[10.5px] font-bold">OpenID SSF / CAEP Ativo</span>
+          </div>
+
+          <div id="caep-four-stages-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+
+          <div class="p-4 rounded-xl bg-gray-950/85 border border-cyan-500/25 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-amber-300 uppercase text-[10.5px]">Simulador de Ciclo Fechado CAEP / SSF (Plano de Controle Local)</span>
+              <span id="caep-honesty-pill" class="text-[10px] text-gray-400">Receipt SHA-256 + enforcement real em banco local</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+              <select id="caep-sim-principal" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-2 text-white text-[11px] font-semibold" data-no-i18n></select>
+              <select id="caep-sim-event" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-2 text-white text-[11px] font-semibold" data-no-i18n></select>
+              <select id="caep-sim-source" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 py-2 text-white text-[11px] font-semibold" data-no-i18n></select>
+              <button type="button" id="caep-sim-run-btn" onclick="runCaepSsfLoopSimulation()" class="px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-black rounded-lg text-[11px] font-bold transition-colors">▶ Disparar Ciclo CAEP/SSF</button>
+            </div>
+            <input id="caep-sim-reason" type="text" placeholder="Motivo opcional (ex.: Mudança brusca de ASN durante sessão ativa / Prompt Injection detectado)" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-[11px] text-gray-100" />
+            <div id="caep-sim-result" class="hidden space-y-2.5 pt-2 border-t border-gray-800"></div>
+          </div>
+        </div>
+
+        <!-- ITDR 4-Vector Matrix & NHI Governance -->
+        <div class="glass-card rounded-2xl p-5 space-y-4 border border-amber-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i> ITDR — Comparativo de 4 Vetores &amp; Governança NHI
+              </h3>
+              <p class="text-[11px] text-gray-400">Identidades Humanas (AiTM), Chaves de API &amp; NHI (até 45:1 na nuvem), Bots maliciosos e Agentes de IA / MCP (Prompt Injection).</p>
+            </div>
+            <span id="nhi-ratio-badge" class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10.5px] font-bold">Benchmark NHI 45:1</span>
+          </div>
+
+          <div id="itdr-4vectors-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+
+          <div class="overflow-x-auto rounded-xl border border-gray-800">
+            <table class="w-full text-left text-[11px]">
+              <thead class="bg-gray-950 text-gray-400 uppercase border-b border-gray-800">
+                <tr>
+                  <th class="p-2.5">Tipo de Identidade</th>
+                  <th class="p-2.5">Vetor de Ataque Comum</th>
+                  <th class="p-2.5">Sinal de Detecção (Telemetria)</th>
+                  <th class="p-2.5">Ação de Resposta Automatizada</th>
+                  <th class="p-2.5 text-center">No Ambiente</th>
+                </tr>
+              </thead>
+              <tbody id="itdr-comparison-tbody" class="divide-y divide-gray-800 bg-gray-900/40"></tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <div class="text-[11px] font-bold uppercase text-amber-300">Governança de Identidades Não Humanas (NHI &amp; IA)</div>
+              <div id="nhi-governance-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-[11px] font-bold uppercase text-cyan-300">Arquitetura de Integração (SIEM, SOAR, OCSF &amp; CAEP)</div>
+              <div id="itdr-integration-flow" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 12 Leading ITDR & Identity Fabric Connectors Catalog -->
+        <div class="glass-card rounded-2xl p-5 space-y-4 border border-emerald-500/30">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="plug-zap" class="w-4 h-4 text-emerald-400"></i> Conectores Líderes de ITDR, Identity Fabric &amp; NHI
+              </h3>
+              <p class="text-[11px] text-gray-400">Comparativo técnico e registro em 1 clique na malha CSMA (persistência real em <code class="text-emerald-300">security_connectors</code>).</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[10.5px]" id="itdr-connector-filters">
+              <button type="button" onclick="filterItdrConnectors('all')" data-vec="all" class="itdr-vec-pill px-2.5 py-1 rounded-full bg-emerald-500 text-black font-bold">Todos</button>
+              <button type="button" onclick="filterItdrConnectors('human')" data-vec="human" class="itdr-vec-pill px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold">Humana</button>
+              <button type="button" onclick="filterItdrConnectors('nhi')" data-vec="nhi" class="itdr-vec-pill px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold">API / NHI</button>
+              <button type="button" onclick="filterItdrConnectors('bot')" data-vec="bot" class="itdr-vec-pill px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold">Bots</button>
+              <button type="button" onclick="filterItdrConnectors('ai_agent')" data-vec="ai_agent" class="itdr-vec-pill px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold">Agentes IA</button>
+            </div>
+          </div>
+          <div id="itdr-connectors-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs"></div>
+        </div>
       </div>
 
       <!-- OCSF Telemetry -->
@@ -3687,8 +3781,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.54"></script>
-  <script src="spatial_webcam.js?v=2027.54"></script>
-  <script src="app.js?v=2027.54b"></script>
+  <script src="i18n.js?v=2027.55"></script>
+  <script src="spatial_webcam.js?v=2027.55"></script>
+  <script src="app.js?v=2027.55"></script>
 </body>
 </html>
