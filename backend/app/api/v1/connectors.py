@@ -1,6 +1,10 @@
+import ipaddress
 import json
 import random
+import socket
+import time
 from typing import List, Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
@@ -266,6 +270,61 @@ def sync_all_connectors(
     }
 
 
+def _probe_connector_endpoint(endpoint_url: str, protocol: str) -> dict:
+    """Honest SSRF-safe TCP/scheme probe; never fabricates a fake TLS 1.3 handshake."""
+    parsed = urlparse(endpoint_url or "")
+    host = (parsed.hostname or "").strip().lower()
+    scheme = (parsed.scheme or "https").lower()
+    port = parsed.port or (443 if scheme == "https" else 80)
+
+    if not host or host.endswith(".local") or host.endswith(".internal") or host.endswith(".example") or host in {"localhost", "127.0.0.1", "::1"}:
+        return {
+            "probe_mode": "control_plane_only",
+            "reachable": False,
+            "http_status": None,
+            "latency_ms": 0.0,
+            "tls_version": "N/A (endpoint interno / não público)",
+            "handshake_verified": False,
+            "note": "Endpoint interno ou de demonstração — verificação TCP externa não executada (bloqueio SSRF/rede interna).",
+        }
+
+    try:
+        ip_str = socket.gethostbyname(host)
+        ip_obj = ipaddress.ip_address(ip_str)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_multicast or ip_obj.is_reserved:
+            return {
+                "probe_mode": "ssrf_blocked",
+                "reachable": False,
+                "http_status": None,
+                "latency_ms": 0.0,
+                "tls_version": "N/A (SSRF guard)",
+                "handshake_verified": False,
+                "note": f"Destino resolvido ({ip_str}) bloqueado pela política anti-SSRF.",
+            }
+        t0 = time.perf_counter()
+        with socket.create_connection((ip_str, port), timeout=1.5):
+            rtt = round((time.perf_counter() - t0) * 1000, 1)
+        return {
+            "probe_mode": "live_tcp_probe",
+            "reachable": True,
+            "http_status": None,
+            "latency_ms": rtt,
+            "tls_version": f"Porta {port}/tcp acessível ({protocol})",
+            "handshake_verified": True,
+            "note": f"Socket TCP {host}:{port} respondeu em {rtt}ms.",
+        }
+    except OSError as exc:
+        return {
+            "probe_mode": "unreachable_or_airgapped",
+            "reachable": False,
+            "http_status": None,
+            "latency_ms": 0.0,
+            "tls_version": "Sem alcance externo",
+            "handshake_verified": False,
+            "note": f"Ambiente air-gapped ou host inacessível ({exc.__class__.__name__}). Perfil mantido no plano de controle.",
+        }
+
+
 @router.post("/{connector_key}/test-connection")
 def test_connector_connection(
     connector_key: str,
@@ -276,17 +335,19 @@ def test_connector_connection(
     if not connector:
         raise HTTPException(status_code=404, detail="Connector not found.")
 
-    simulated_latency = round(random.uniform(10.2, 28.5), 1)
-    connector.latency_ms = simulated_latency
-    connector.status = "Connected"
+    probe = _probe_connector_endpoint(connector.endpoint_url or "", connector.protocol or "REST / HTTPS")
+    if probe["reachable"]:
+        connector.latency_ms = probe["latency_ms"]
+        connector.status = "Connected"
     connector.last_sync_time = utc_now_naive()
-    connector.health_details = f"Operational - Ping probe verified in {simulated_latency}ms via {connector.protocol}"
+    connector.health_details = f"[{probe['probe_mode']}] {probe['note']}"
     connector.last_payload_summary = json.dumps({
-        "status": 200,
-        "probe": "success",
+        "probe_mode": probe["probe_mode"],
+        "reachable": probe["reachable"],
         "endpoint": connector.endpoint_url,
         "schema": "OCSF v1.2",
-        "rtt_ms": simulated_latency,
+        "rtt_ms": probe["latency_ms"],
+        "note": probe["note"],
     })
     db.commit()
 
@@ -296,12 +357,14 @@ def test_connector_connection(
         "name": connector.name,
         "endpoint_url": connector.endpoint_url,
         "protocol": connector.protocol,
-        "http_status": 200,
-        "latency_ms": simulated_latency,
-        "tls_version": "TLS 1.3 (X25519MLKEM768 Hybrid PQC Ready)",
-        "handshake_verified": True,
+        "probe_mode": probe["probe_mode"],
+        "reachable": probe["reachable"],
+        "http_status": probe["http_status"],
+        "latency_ms": probe["latency_ms"],
+        "tls_version": probe["tls_version"],
+        "handshake_verified": probe["handshake_verified"],
         "schema_compatibility": "OCSF v1.2 Canônico",
-        "message": f"Comunicação bidirecional com [{connector.name}] validada com sucesso ({simulated_latency}ms)."
+        "message": f"[{connector.name}] {probe['note']}",
     }
 
 

@@ -17,6 +17,7 @@ from app.core.time_utils import utc_now_naive
 from app.core.vault import (
     check_db_security_pragmas,
     create_encrypted_snapshot,
+    restore_dry_run_encrypted_snapshot,
     verify_encrypted_snapshot,
 )
 from app.models.agents import AutonomousSecurityAgent
@@ -194,6 +195,37 @@ def verify_backup(
     )
     db.commit()
     return {"success": ok, "backup_id": backup_id, "status": rec.last_verified_status, "message": msg}
+
+
+@router.post("/backups/{backup_id}/restore-dry-run")
+def dry_run_restore_backup(
+    backup_id: str,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("audit:read")),
+):
+    rec = db.query(EncryptedBackupRecord).filter(EncryptedBackupRecord.backup_id == backup_id).first()
+    if not rec:
+        raise HTTPException(status_code=404, detail=f"Backup '{backup_id}' not found.")
+    result = restore_dry_run_encrypted_snapshot(
+        rec.file_path,
+        rec.ciphertext_sha256,
+        rec.plaintext_sha256,
+    )
+    if result.get("success"):
+        rec.last_verified_status = "Verified"
+        rec.last_verified_at = utc_now_naive()
+        rec.last_verification_message = result["message"]
+    append_chained_audit_log(
+        db=db,
+        actor_username=current_user.get("username") or current_user.get("sub", "auditor"),
+        actor_role=current_user.get("role", "unknown"),
+        action="ENCRYPTED_BACKUP_RESTORE_DRY_RUN",
+        resource_type="BACKUP_VAULT",
+        resource_id=backup_id,
+        details=result.get("message", "dry-run executed")[:220],
+    )
+    db.commit()
+    return {"backup_id": backup_id, **result}
 
 
 @router.get("/break-glass", response_model=List[dict])

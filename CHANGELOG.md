@@ -5,6 +5,16 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.56] - 2027-01-01
+
+### Fixed & Hardened (Full-Platform Audit)
+- **Vault Dry-Run Restore Proof (`RTO`):** Added `restore_dry_run_encrypted_snapshot()` in [vault.py](backend/app/core/vault.py) + `POST /api/v1/vault/backups/{backup_id}/restore-dry-run` in [security_vault.py](backend/app/api/v1/security_vault.py) + **`Testar Restauração (RTO)`** button in `#view-resilience` (decrypts Fernet snapshot to isolated temp SQLite DB, runs `PRAGMA integrity_check`, measures real `rto_ms`, reports table & row counts, logs chained SHA-256 audit).
+- **Real CISA KEV / EPSS DB Recalculation:** Replaced static canned response in [cisa_epss_service.py](backend/app/services/cisa_epss_service.py) / [offensive.py](backend/app/api/v1/offensive.py) with `recalculate_and_sync_kev_epss(db)` updating `remediation_sla_deadline` across all `ExposureVulnerability` rows idempotently.
+- **Offensive Scan `scan_id` Collision Fix & Honest Telemetry:** Fixed `UNIQUE constraint` collision on back-to-back scans in [offensive_tools_service.py](backend/app/services/offensive_tools_service.py) (UUID suffix, consistent `findings_count`, explicit `execution_mode: "control_plane_simulation"`).
+- **Honest SSRF-Safe Connector Probe:** Replaced fake `random.uniform` / `TLS 1.3` probe in [connectors.py](backend/app/api/v1/connectors.py) with real SSRF-safe TCP reachability checks (`control_plane_only`, `ssrf_blocked`, `live_tcp_probe`, `unreachable_or_airgapped`).
+- **Eliminated Silent UI Failures:** Added `showApiError()` across **27** mutation handlers in [app.js](frontend/app.js), fixed stale `18 agentes` label → `27 agentes`, cleaned orphaned lines in `triggerGlobalSync()`, and removed lingering `Open vs Enterprise` text from [i18n.js](frontend/i18n.js) (`1,044` unique keys, `0` duplicates).
+- **Tests & Audit Verification:** Added [test_platform_audit_fixes_v2027_56.py](backend/tests/test_platform_audit_fixes_v2027_56.py) and updated [test_dashboard_and_connectors.py](backend/tests/test_dashboard_and_connectors.py); verified **`136/136` pytest**, **`33 × 3 = 99` report exports (`200 OK`)**, **`125` static GET endpoints (`200 OK`)**, **`293` API endpoints**, and **`22/22` live UI views** with `0` JS/CSP/4xx-5xx/external errors.
+
 ## [2027.55] - 2027-01-01
 
 ### Added

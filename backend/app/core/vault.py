@@ -6,6 +6,7 @@ import hmac
 import os
 import sqlite3
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, Tuple
@@ -137,6 +138,80 @@ def verify_encrypted_snapshot(
         if not ok:
             return False, f"SQLite integrity_check falhou: {row}"
         return True, "Integridade 100% validada (SHA-256 + HMAC-Fernet + PRAGMA integrity_check = ok)."
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
+
+
+def restore_dry_run_encrypted_snapshot(
+    file_path: str,
+    expected_ciphertext_sha256: str,
+    expected_plaintext_sha256: str,
+) -> Dict[str, Any]:
+    """Decrypt snapshot to an isolated temp DB, validate integrity, measure RTO, and inspect row counts."""
+    t0 = time.perf_counter()
+    path = Path(file_path).resolve()
+    vault_root = VAULT_DIR.resolve()
+    try:
+        path.relative_to(vault_root)
+    except ValueError:
+        return {"success": False, "message": "Caminho de backup fora do diretório seguro do cofre."}
+    if not path.exists():
+        return {"success": False, "message": "Arquivo de backup não encontrado no cofre."}
+
+    encrypted = path.read_bytes()
+    actual_cipher_hash = hashlib.sha256(encrypted).hexdigest()
+    if not hmac.compare_digest(actual_cipher_hash, str(expected_ciphertext_sha256 or "").lower()):
+        return {"success": False, "message": "Hash SHA-256 do snapshot criptografado diverge do manifesto."}
+
+    try:
+        plaintext = _get_fernet().decrypt(encrypted)
+    except InvalidToken:
+        return {"success": False, "message": "Falha ao descriptografar (chave inválida ou snapshot adulterado)."}
+
+    actual_plain_hash = hashlib.sha256(plaintext).hexdigest()
+    if not hmac.compare_digest(actual_plain_hash, str(expected_plaintext_sha256 or "").lower()):
+        return {"success": False, "message": "Hash SHA-256 do banco descriptografado diverge do manifesto."}
+
+    with tempfile.NamedTemporaryFile(suffix=".restore.db", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+        tmp.write(plaintext)
+
+    try:
+        conn = sqlite3.connect(str(tmp_path))
+        try:
+            integrity = conn.execute("PRAGMA integrity_check;").fetchone()[0]
+            tables = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name;"
+                ).fetchall()
+            ]
+            key_counts: Dict[str, int] = {}
+            for t in ("users", "audit_logs", "grc_controls", "security_incidents", "security_connectors", "reconciled_assets"):
+                if t in tables:
+                    key_counts[t] = int(conn.execute(f'SELECT COUNT(*) FROM "{t}";').fetchone()[0])
+        finally:
+            conn.close()
+
+        rto_ms = round((time.perf_counter() - t0) * 1000, 2)
+        ok = integrity == "ok"
+        return {
+            "success": ok,
+            "integrity_check": integrity,
+            "rto_ms": rto_ms,
+            "tables_count": len(tables),
+            "key_table_rows": key_counts,
+            "restored_bytes": len(plaintext),
+            "message": (
+                f"Dry-run de restauração concluído em {rto_ms} ms ({len(tables)} tabelas, integrity={integrity})."
+                if ok
+                else f"Integrity check retornou '{integrity}'."
+            ),
+        }
     finally:
         if tmp_path.exists():
             try:

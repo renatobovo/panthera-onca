@@ -99,6 +99,16 @@ function showToast(message, type = 'info') {
   }, 4000);
 }
 
+async function showApiError(res, fallbackMsg = 'Falha ao executar operação.') {
+  let detail = '';
+  try {
+    const body = await res.json();
+    detail = body?.detail || body?.message || '';
+    if (Array.isArray(detail)) detail = detail.map(d => d.msg || JSON.stringify(d)).join('; ');
+  } catch {}
+  showToast(detail ? `${fallbackMsg} (${detail})` : `${fallbackMsg} (HTTP ${res?.status || 'erro'})`, 'error');
+}
+
 function triggerShake(elOrId) {
   const el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
   if (!el) return;
@@ -1844,6 +1854,8 @@ async function restoreCaepSession(nodeId) {
   if (res.ok) {
     showToast(`Sessão restaurada após re-atestação Passkey para ${nodeId}`, 'success');
     loadCSMATab();
+  } else {
+    await showApiError(res, `Erro ao restaurar sessão ${nodeId}`);
   }
 }
 
@@ -1881,6 +1893,8 @@ async function submitOcsfIngest(e) {
     closeModal('modal-ingest-ocsf');
     showToast(`Evento ${data.event_id} normalizado em OCSF v1.2!`, 'success');
     loadCSMATab();
+  } else {
+    await showApiError(res, 'Erro ao ingerir evento OCSF');
   }
 }
 
@@ -2065,6 +2079,7 @@ async function submitNewControl(e) {
 async function deleteControl(id) {
   const res = await apiFetch(`/grc/controls/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (res.ok) { showToast(`Controle ${id} removido.`, 'info'); loadGRCTab(); }
+  else { await showApiError(res, `Erro ao remover controle ${id}`); }
 }
 
 async function submitNewRisk(e) {
@@ -2092,6 +2107,7 @@ async function submitNewRisk(e) {
 async function deleteRisk(code) {
   const res = await apiFetch(`/grc/risks/${encodeURIComponent(code)}`, { method: 'DELETE' });
   if (res.ok) { showToast(`Risco ${code} removido.`, 'info'); loadGRCTab(); }
+  else { await showApiError(res, `Erro ao remover risco ${code}`); }
 }
 
 async function exportGRCCsv() {
@@ -2245,6 +2261,8 @@ async function submitNewIoc(e) {
     closeModal('modal-add-ioc');
     showToast('IoC adicionado e bloqueado em borda.', 'success');
     loadDefensiveTab();
+  } else {
+    await showApiError(res, 'Erro ao adicionar IoC');
   }
 }
 
@@ -2496,7 +2514,10 @@ async function syncCisaEpss() {
   const res = await apiFetch('/offensive/exposure/sync-cisa-epss-feed', { method: 'POST' });
   if (res.ok) {
     const data = await res.json();
-    showToast(`CISA KEV (${data.total_cisa_kev_tracked} CVEs) + EPSS ${data.epss_model_version} sincronizados!`, 'success');
+    showToast(`Recálculo KEV/EPSS concluído: ${data.total_vulnerabilities_evaluated ?? data.total_cisa_kev_tracked} CVEs avaliados (${data.total_cisa_kev_tracked} em KEV, ${data.vulnerabilities_updated ?? 0} atualizados).`, 'success');
+    loadOffensiveTab();
+  } else {
+    await showApiError(res, 'Erro ao recalcular feed CISA KEV/EPSS');
   }
 }
 
@@ -2506,6 +2527,7 @@ async function updateExposureStatus(cveId, status) {
     body: JSON.stringify({ fix_verification_status: status })
   });
   if (res.ok) showToast(`${cveId} atualizado para "${status}".`, 'success');
+  else await showApiError(res, `Erro ao atualizar status de ${cveId}`);
 }
 
 async function retestFinding(code) {
@@ -2514,6 +2536,7 @@ async function retestFinding(code) {
     body: JSON.stringify({ retesting_status: 'Retested & Verified', fix_notes: 'Verificado via Cockpit' })
   });
   if (res.ok) { showToast(`Achado ${code} retestado e verificado.`, 'success'); loadOffensiveTab(); }
+  else { await showApiError(res, `Erro ao retestar achado ${code}`); }
 }
 
 async function submitNewCve(e) {
@@ -2532,6 +2555,8 @@ async function submitNewCve(e) {
     closeModal('modal-add-cve');
     showToast(`${payload.cve_id} cadastrado! Prioridade: ${data.risk_priority.tier} (SLA ${data.risk_priority.sla_days}d)`, 'success');
     loadOffensiveTab();
+  } else {
+    await showApiError(res, 'Erro ao cadastrar CVE');
   }
 }
 
@@ -2549,12 +2574,15 @@ async function submitNewThreatModel(e) {
     closeModal('modal-add-threat-model');
     showToast(`Threat Model ${payload.model_code} salvo!`, 'success');
     loadOffensiveTab();
+  } else {
+    await showApiError(res, 'Erro ao salvar Threat Model');
   }
 }
 
 async function deleteThreatModel(code) {
   const res = await apiFetch(`/offensive/threat-models/${encodeURIComponent(code)}`, { method: 'DELETE' });
   if (res.ok) { showToast(`Modelo ${code} removido.`, 'info'); loadOffensiveTab(); }
+  else { await showApiError(res, `Erro ao remover Threat Model ${code}`); }
 }
 
 async function updateCtemStage(assetCode, stage) {
@@ -3175,8 +3203,13 @@ async function testConnectorLive(key) {
   const res = await apiFetch(`/connectors/${encodeURIComponent(key)}/test-connection`, { method: 'POST' });
   if (res.ok) {
     const d = await res.json();
-    showToast(`[PING] ${d.name}: ${d.latency_ms}ms | ${d.tls_version}`, 'success');
+    const msg = d.reachable
+      ? `[TCP OK] ${d.name}: ${d.latency_ms}ms | ${d.tls_version}`
+      : `[${d.probe_mode || 'check'}] ${d.message || d.tls_version}`;
+    showToast(msg, d.reachable ? 'success' : 'info');
     loadConnectors();
+  } else {
+    await showApiError(res, `Erro ao testar conector ${key}`);
   }
 }
 
@@ -3186,12 +3219,15 @@ async function syncConnectorLive(key) {
     const d = await res.json();
     showToast(d.message, 'success');
     loadConnectors();
+  } else {
+    await showApiError(res, `Erro ao sincronizar conector ${key}`);
   }
 }
 
 async function deleteConnector(id) {
   const res = await apiFetch(`/connectors/${id}`, { method: 'DELETE' });
   if (res.ok) { showToast('Conector removido.', 'info'); loadConnectors(); }
+  else { await showApiError(res, 'Erro ao remover conector'); }
 }
 
 async function triggerGlobalSync() {
@@ -3201,9 +3237,11 @@ async function triggerGlobalSync() {
     const d = await res.json();
     showToast(d.message, 'success');
     if (state.activeTab === 'cockpit') loadDashboardSummary();
-  if (state.activeTab === 'orgs') loadOrgsTab();
-  if (state.activeTab === 'spatial') loadSpatialTab();
+    if (state.activeTab === 'orgs') loadOrgsTab();
+    if (state.activeTab === 'spatial') loadSpatialTab();
     if (state.activeTab === 'connectors') loadConnectors();
+  } else {
+    await showApiError(res, 'Erro na sincronização global');
   }
 }
 
@@ -3314,17 +3352,21 @@ async function submitStakeholderDispatch(e) {
     const d = await res.json();
     showToast(`Comunicado ${d.dispatch_code} disparado para ${d.target_audience}!`, 'success');
     loadItsmAndDispatchTab();
+  } else {
+    await showApiError(res, 'Erro ao disparar comunicado');
   }
 }
 
 async function testItsmIntegration(key) {
   const res = await apiFetch(`/itsm/integrations/${encodeURIComponent(key)}/test`, { method: 'POST' });
   if (res.ok) { const d = await res.json(); showToast(d.message, 'success'); }
+  else { await showApiError(res, `Erro ao testar ITSM ${key}`); }
 }
 
 async function updateItsmTicketStatus(key, status) {
   const res = await apiFetch(`/itsm/tickets/${encodeURIComponent(key)}`, { method: 'PUT', body: JSON.stringify({ status }) });
   if (res.ok) { showToast(`Ticket ${key} → ${status}`, 'success'); loadItsmAndDispatchTab(); }
+  else { await showApiError(res, `Erro ao atualizar ticket ${key}`); }
 }
 
 async function submitNewItsmIntegration(e) {
@@ -3339,6 +3381,7 @@ async function submitNewItsmIntegration(e) {
   };
   const res = await apiFetch('/itsm/integrations', { method: 'POST', body: JSON.stringify(payload) });
   if (res.ok) { closeModal('modal-add-itsm'); showToast(`ITSM [${name}] conectado!`, 'success'); loadItsmAndDispatchTab(); }
+  else { await showApiError(res, `Erro ao conectar ITSM ${name}`); }
 }
 
 async function submitNewTicket(e) {
@@ -3356,6 +3399,8 @@ async function submitNewTicket(e) {
     closeModal('modal-add-ticket');
     showToast(`Ticket ${d.ticket_key} (${d.external_id}) aberto!`, 'success');
     loadItsmAndDispatchTab();
+  } else {
+    await showApiError(res, 'Erro ao abrir ticket ITSM');
   }
 }
 
@@ -3667,6 +3712,7 @@ async function updateAgentMode(agentCode, mode) {
     body: JSON.stringify({ mode })
   });
   if (res.ok) { showToast(`Agente ${agentCode} → ${mode}.`, 'success'); loadAgentsTab(); }
+  else { await showApiError(res, `Erro ao alterar modo do agente ${agentCode}`); }
 }
 
 async function runSingleAgent(agentCode) {
@@ -3675,11 +3721,13 @@ async function runSingleAgent(agentCode) {
     const d = await res.json();
     showToast(d.summary, d.outcome === 'attention' ? 'info' : 'success');
     loadAgentsTab();
+  } else {
+    await showApiError(res, `Erro ao executar agente ${agentCode}`);
   }
 }
 
 async function orchestrateAllAgents(group = 'all') {
-  const label = group === 'all' ? 'todos os 18 agentes' : `agentes do grupo [${group}]`;
+  const label = group === 'all' ? 'todos os 27 agentes' : `agentes do grupo [${group}]`;
   showToast(`Orquestrando ${label}...`, 'info');
   const q = group && group !== 'all' ? `?group=${encodeURIComponent(group)}` : '';
   const res = await apiFetch(`/agents/orchestrate${q}`, { method: 'POST' });
@@ -3687,6 +3735,8 @@ async function orchestrateAllAgents(group = 'all') {
     const d = await res.json();
     showToast(`Ciclo concluído: ${d.active_agents_run}/${d.orchestrated_agents} agentes, ${d.total_findings} achados, ${d.total_actions_executed} ações!`, 'success');
     loadAgentsTab();
+  } else {
+    await showApiError(res, 'Erro ao orquestrar agentes');
   }
 }
 
@@ -4220,9 +4270,12 @@ async function loadSecurityVaultPanel() {
           <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${b.last_verified_status === 'Verified' ? 'bg-emerald-500/20 text-emerald-300' : (b.last_verified_status === 'Failed' ? 'bg-red-500/20 text-red-300' : 'bg-gray-800 text-amber-300')}">${escapeHtml(b.last_verified_status)}</span>
         </div>
         <div class="text-[10px] text-gray-400 font-mono truncate">sha256:${escapeHtml((b.ciphertext_sha256 || '').slice(0, 28))}… • ${(Number(b.size_bytes || 0) / 1024).toFixed(1)} KB • Imutável</div>
-        <div class="flex justify-between items-center pt-1">
+        <div class="flex flex-wrap justify-between items-center gap-1.5 pt-1">
           <span class="text-[10px] text-gray-500">${escapeHtml(formatDateTimeTz(b.created_at))}</span>
-          <button type="button" onclick="verifyVaultBackup('${escapeJsAttr(b.backup_id)}')" class="px-2 py-0.5 bg-gray-800 hover:bg-emerald-700 text-emerald-300 hover:text-white rounded text-[10px] font-bold">Verificar Integridade</button>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" onclick="verifyVaultBackup('${escapeJsAttr(b.backup_id)}')" class="px-2 py-0.5 bg-gray-800 hover:bg-emerald-700 text-emerald-300 hover:text-white rounded text-[10px] font-bold">Verificar Integridade</button>
+            <button type="button" onclick="dryRunRestoreVaultBackup('${escapeJsAttr(b.backup_id)}')" class="px-2 py-0.5 bg-cyan-900/60 hover:bg-cyan-700 text-cyan-200 hover:text-white rounded text-[10px] font-bold border border-cyan-500/30">Testar Restauração (RTO)</button>
+          </div>
         </div>
       </div>
     `).join('') || '<div class="p-3 rounded-xl bg-gray-950 border border-gray-800 text-gray-500">Nenhum snapshot criado ainda. Clique em "Criar Snapshot Imutável".</div>';
@@ -4263,6 +4316,18 @@ async function verifyVaultBackup(backupId) {
   loadSecurityVaultPanel();
 }
 
+async function dryRunRestoreVaultBackup(backupId) {
+  showToast(`Testando restauração isolada (RTO) de ${backupId}...`, 'info');
+  const res = await apiFetch(`/vault/backups/${encodeURIComponent(backupId)}/restore-dry-run`, { method: 'POST' });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) return showToast(d.detail || 'Falha no dry-run de restauração.', 'error');
+  const counts = d.key_table_rows
+    ? Object.entries(d.key_table_rows).map(([k, v]) => `${k}: ${v}`).join(' • ')
+    : '';
+  showToast(`${d.message}${counts ? ` | ${counts}` : ''}`, d.success ? 'success' : 'error');
+  loadSecurityVaultPanel();
+}
+
 async function activateBreakGlass(e) {
   e.preventDefault();
   const payload = {
@@ -4284,6 +4349,7 @@ async function activateBreakGlass(e) {
 async function revokeBreakGlass(code) {
   const res = await apiFetch(`/vault/break-glass/${encodeURIComponent(code)}/revoke`, { method: 'POST' });
   if (res.ok) { showToast(`Sessão ${code} revogada.`, 'info'); loadSecurityVaultPanel(); }
+  else { await showApiError(res, `Erro ao revogar sessão ${code}`); }
 }
 
 async function togglePanicLockdown(release) {
@@ -6902,6 +6968,8 @@ async function setDefaultAiProvider(code) {
   if (res.ok) {
     showToast(`Provedor padrão alterado para ${code}!`, 'success');
     loadAiProvidersPanel();
+  } else {
+    await showApiError(res, `Erro ao definir provedor ${code}`);
   }
 }
 
@@ -8421,6 +8489,8 @@ async function submitIamOverrideForm(e) {
     e.target.reset();
     document.getElementById('iam-ov-scope').value = '*';
     inspectIamUserLifecycle(uid);
+  } else {
+    await showApiError(res, 'Erro ao aplicar exceção granular');
   }
 }
 
@@ -8429,6 +8499,8 @@ async function revokeIamOverride(overrideId, userId) {
   if (res.ok) {
     showToast('Exceção revogada e cache invalidado.', 'info');
     inspectIamUserLifecycle(userId);
+  } else {
+    await showApiError(res, 'Erro ao revogar exceção granular');
   }
 }
 
@@ -8449,6 +8521,8 @@ async function toggleMustChangePwd(userId, required) {
   if (res.ok) {
     showToast(required ? 'Troca de senha exigida no próximo acesso.' : 'Restrição de senha inicial removida.', 'info');
     inspectIamUserLifecycle(userId);
+  } else {
+    await showApiError(res, 'Erro ao atualizar política de senha');
   }
 }
 
@@ -8471,6 +8545,8 @@ async function invalidateIamProfileCache() {
   if (res.ok) {
     showToast('Cache de perfis invalidado com sucesso.', 'success');
     loadIamLifecyclePanel();
+  } else {
+    await showApiError(res, 'Erro ao invalidar cache de perfis');
   }
 }
 

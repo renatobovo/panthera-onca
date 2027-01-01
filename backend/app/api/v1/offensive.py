@@ -242,8 +242,24 @@ def update_exposure_status(
 
 
 @router.post("/exposure/sync-cisa-epss-feed")
-def sync_cisa_epss_feeds(current_user: dict = Depends(require_permission("offensive:write"))):
-    return CisaEpssService.sync_external_feeds_simulation()
+def sync_cisa_epss_feeds(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission("offensive:write")),
+):
+    result = CisaEpssService.recalculate_and_sync_kev_epss(db)
+    db.add(AuditLog(
+        actor_username=current_user.get("sub", "red_team"),
+        action="CISA_EPSS_RECALCULATED",
+        resource_type="EXPOSURE_FEED",
+        resource_id="CISA-KEV-EPSS",
+        details=(
+            f"Evaluated {result['total_vulnerabilities_evaluated']} CVEs "
+            f"({result['total_cisa_kev_tracked']} KEV, {result['critical_active_count']} critical, "
+            f"{result['vulnerabilities_updated']} updated)."
+        ),
+    ))
+    db.commit()
+    return result
 
 
 # --- 4. Threat Modeling (STRIDE / OWASP Threat Dragon / Threagile) ---

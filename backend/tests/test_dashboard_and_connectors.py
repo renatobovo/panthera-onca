@@ -34,13 +34,19 @@ def test_connectors_list_and_sync(client):
     assert data["success"] is True
     assert data["connector_key"] == "wazuh"
 
-    # Test live ping probe
+    # Test honest SSRF-safe connection probe
     probe_res = client.post("/api/v1/connectors/wazuh/test-connection")
     assert probe_res.status_code == 200
     probe_data = probe_res.json()
     assert probe_data["success"] is True
-    assert probe_data["http_status"] == 200
-    assert probe_data["latency_ms"] > 0
+    assert probe_data["probe_mode"] in {
+        "control_plane_only",
+        "ssrf_blocked",
+        "live_tcp_probe",
+        "unreachable_or_airgapped",
+    }
+    assert isinstance(probe_data["reachable"], bool)
+    assert isinstance(probe_data["handshake_verified"], bool)
 
     # Test create new custom connector
     unique_key = f"sentinel_{int(time.time()*1000)}"

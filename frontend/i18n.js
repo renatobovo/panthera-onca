@@ -1099,7 +1099,7 @@ const PANTHERA_PHRASES = {
   'Destinos Intel/SIEM': ['Intel/SIEM Targets', 'Destinos Intel/SIEM'],
 
   // Architecture Lab & Editions
-  'Conceba qualquer solução, avalie ameaças STRIDE, mitigações, 7 princípios de Privacy by Design (LGPD), guardrails IaC e compare as edições Open (MIT) vs Commercial Enterprise': ['Design any solution, evaluate STRIDE threats, mitigations, 7 Privacy by Design principles, IaC guardrails, and compare Open (MIT) vs Commercial Enterprise editions', 'Diseñe cualquier solución, evalúe amenazas STRIDE, mitigaciones, 7 principios de Privacy by Design, guardrails IaC y compare Open (MIT) vs Commercial Enterprise'],
+  'Conceba qualquer solução, avalie ameaças STRIDE, mitigações, 7 princípios de Privacy by Design (LGPD) e guardrails IaC': ['Design any solution, evaluate STRIDE threats, mitigations, 7 Privacy by Design principles, and IaC guardrails', 'Diseñe cualquier solución, evalúe amenazas STRIDE, mitigaciones, 7 principios de Privacy by Design y guardrails IaC'],
   'Exportar Dossiê (.md)': ['Export Dossier (.md)', 'Exportar Dossier (.md)'],
   'Blueprints Rápidos:': ['Quick Blueprints:', 'Blueprints Rápidos:'],
   'Dados Públicos': ['Public Data', 'Datos Públicos'],
@@ -1321,6 +1321,7 @@ const PANTHERA_PHRASES = {
   'Sinal de Detecção (Telemetria)': ['Detection Signal (Telemetry)', 'Señal de Detección (Telemetría)'],
   'Ação de Resposta Automatizada': ['Automated Response Action', 'Acción de Respuesta Automatizada'],
   'No Ambiente': ['In Environment', 'En el Entorno'],
+  'Testar Restauração (RTO)': ['Test Restore (RTO)', 'Probar Restauración (RTO)'],
 };
 
 const PANTHERA_REGEX_RULES = [
