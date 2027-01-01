@@ -5,6 +5,15 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.45] - 2027-01-01
+
+### Added
+- **Expanded Industry-Aligned Quick Blueprints Library (`26` Blueprints covering 100% of UN ISIC Rev. 4 A–U):**
+  - [arch_lab.py](backend/app/api/v1/arch_lab.py): expanded `BLUEPRINTS` from `6` → **`26`** templates aligned with **ISIC Rev. 4 (A–U)**, high-tech Section C divisions (`C-21` Pharma, `C-26` Semiconductors, `C-29` Automotive, `C-30` Aerospace/Defense), GICS sectors, and real compliance frameworks (`BACEN 4.893`, `CMMC 2.0`, `NERC CIP`, `IEC 62443`, `ISO/SAE 21434`, `SEMI E187`, `FDA 21 CFR 11`, `OWASP LLM Top 10`, `FERPA`, `eduGAIN`, `ETSI EN 303 645`, `UN Cybersecurity`).
+  - Added query filtering (`?industry_group=`, `?isic_code=`, `?q=`) and category counts on `GET /api/v1/arch-lab/blueprints`.
+  - Upgraded `#archlab-blueprints-bar` in [index.html](frontend/index.html) / [app.js](frontend/app.js) with **6 category filter pills**, live search box, ISIC badges, framework pills, and responsive card grid.
+  - Updated `EDITIONS_MATRIX` stale counts (`19 → 22` views, `22 → 27` agents) and [test_arch_lab.py](backend/tests/test_arch_lab.py).
+
 ## [2027.44] - 2027-01-01
 
 ### Added

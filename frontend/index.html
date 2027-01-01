@@ -1722,10 +1722,16 @@
         <button type="button" onclick="exportArchitectureDossierMd()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-lg">Exportar Dossiê (.md)</button>
       </div>
 
-      <!-- Ready Blueprints -->
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <span class="text-gray-400 font-semibold">Blueprints Rápidos:</span>
-        <div id="archlab-blueprints-bar" class="flex flex-wrap gap-1.5"></div>
+      <!-- Ready Blueprints (Full UN ISIC Rev. 4 A–U & GICS Industry Library) -->
+      <div class="glass-card rounded-2xl p-4 border border-gray-800 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-gray-300 font-bold">Blueprints Rápidos:</span>
+            <div id="archlab-bp-categories" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <input id="archlab-bp-search" type="search" oninput="filterArchBlueprints()" placeholder="Filtrar indústria, ISIC ou framework..." class="bg-gray-950 border border-gray-700 rounded-lg px-2.5 py-1 text-[11px] text-white w-60" />
+        </div>
+        <div id="archlab-blueprints-bar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 max-h-60 overflow-y-auto custom-scrollbar pr-1"></div>
       </div>
 
       <!-- Proposal Form -->
@@ -3561,8 +3567,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.44"></script>
-  <script src="spatial_webcam.js?v=2027.44"></script>
-  <script src="app.js?v=2027.44"></script>
+  <script src="i18n.js?v=2027.45"></script>
+  <script src="spatial_webcam.js?v=2027.45"></script>
+  <script src="app.js?v=2027.45"></script>
 </body>
 </html>

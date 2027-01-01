@@ -6062,12 +6062,10 @@ async function loadArchLabTab() {
   if (bpRes.ok) {
     const d = await bpRes.json();
     state.archBlueprints = d.blueprints || [];
-    const bar = document.getElementById('archlab-blueprints-bar');
-    if (bar) {
-      bar.innerHTML = state.archBlueprints.map(b => `
-        <button type="button" onclick="loadArchBlueprint('${escapeJsAttr(b.key)}')" class="px-2.5 py-1 rounded-full bg-gray-800 hover:bg-cyan-600/30 border border-gray-700 hover:border-cyan-500/40 text-gray-200 font-semibold transition">${escapeHtml(b.icon)} ${escapeHtml(b.solution_name.split(' & ')[0])}</button>
-      `).join('');
-    }
+    state.archBlueprintCategories = d.categories || [];
+    state.archBpGroup = state.archBpGroup || 'all';
+    renderArchBlueprintCategories();
+    filterArchBlueprints();
   }
   if (edRes.ok) {
     const ed = await edRes.json();
@@ -6099,6 +6097,50 @@ async function loadArchLabTab() {
   }
   await analyzeArchitectureProposal(null);
   lucide.createIcons();
+}
+
+function renderArchBlueprintCategories() {
+  const el = document.getElementById('archlab-bp-categories');
+  if (!el) return;
+  const cats = state.archBlueprintCategories || [];
+  const active = state.archBpGroup || 'all';
+  el.innerHTML = cats.map(c => `
+    <button type="button" onclick="setArchBlueprintGroup('${escapeJsAttr(c.key)}')" class="px-2.5 py-1 rounded-full text-[10.5px] font-bold border transition ${active === c.key ? 'bg-amber-500 text-black border-amber-400' : 'bg-gray-900 text-gray-300 border-gray-700 hover:border-amber-500/40'}">${escapeHtml(c.label)} <span class="opacity-75">(${c.count})</span></button>
+  `).join('');
+}
+
+function setArchBlueprintGroup(groupKey) {
+  state.archBpGroup = groupKey || 'all';
+  renderArchBlueprintCategories();
+  filterArchBlueprints();
+}
+
+function filterArchBlueprints() {
+  const bar = document.getElementById('archlab-blueprints-bar');
+  if (!bar) return;
+  const group = state.archBpGroup || 'all';
+  const q = (document.getElementById('archlab-bp-search')?.value || '').trim().toLowerCase();
+  const filtered = (state.archBlueprints || []).filter(b => {
+    if (group !== 'all' && b.industry_group !== group) return false;
+    if (!q) return true;
+    return (b.solution_name || '').toLowerCase().includes(q)
+      || (b.isic_code || '').toLowerCase().includes(q)
+      || (b.gics_sector || '').toLowerCase().includes(q)
+      || (b.frameworks || []).some(fw => fw.toLowerCase().includes(q));
+  });
+  bar.innerHTML = filtered.map(b => `
+    <button type="button" onclick="loadArchBlueprint('${escapeJsAttr(b.key)}')" title="${escapeHtml(b.description)}" class="text-left p-2.5 rounded-xl bg-gray-950/90 hover:bg-cyan-950/40 border border-gray-800 hover:border-cyan-500/45 transition flex flex-col gap-1">
+      <div class="flex items-center justify-between gap-1.5">
+        <span class="font-bold text-gray-100 text-[11px] truncate">${escapeHtml(b.icon)} ${escapeHtml(b.solution_name)}</span>
+        <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-[9px] font-bold shrink-0">ISIC ${escapeHtml(b.isic_code || '—')}</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1 text-[9.5px] text-gray-400">
+        <span class="text-cyan-300 font-semibold">${escapeHtml((b.frameworks || []).slice(0, 2).join(' · '))}</span>
+        <span>•</span>
+        <span>${escapeHtml(b.exposure)}</span>
+      </div>
+    </button>
+  `).join('') || '<div class="col-span-full text-center text-gray-500 py-4">Nenhum blueprint encontrado para este filtro.</div>';
 }
 
 function loadArchBlueprint(key) {

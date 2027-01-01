@@ -1238,6 +1238,11 @@ const PANTHERA_PHRASES = {
   'Suspender Conta': ['Suspend Account', 'Suspender Cuenta'],
   'Reativar Conta': ['Restore Account', 'Reactivar Cuenta'],
   'Presign Avatar CDN': ['Presign CDN Avatar', 'Presign Avatar CDN'],
+  'Regulados & Críticos': ['Regulated & Critical', 'Regulados y Críticos'],
+  'Indústria & Infra (OT)': ['Industry & Infra (OT)', 'Industria e Infra (OT)'],
+  'Tech, IA & Telecom': ['Tech, AI & Telecom', 'Tech, IA y Telecom'],
+  'Serviços & Público': ['Services & Public', 'Servicios y Público'],
+  'Agro, Terceiro Setor & Global': ['Agro, Nonprofit & Global', 'Agro, Tercer Sector y Global'],
 };
 
 const PANTHERA_REGEX_RULES = [

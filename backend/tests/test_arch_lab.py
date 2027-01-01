@@ -13,9 +13,19 @@ def client():
 def test_arch_lab_blueprints_and_editions(client):
     bp = client.get("/api/v1/arch-lab/blueprints")
     assert bp.status_code == 200
-    assert bp.json()["total"] == 6
-    keys = {b["key"] for b in bp.json()["blueprints"]}
-    assert "defense_aerospace" in keys
+    data_bp = bp.json()
+    assert data_bp["total"] == 26
+    assert data_bp["total_catalog"] == 26
+    keys = {b["key"] for b in data_bp["blueprints"]}
+    assert {"defense_aerospace", "open_finance", "agritech_iot", "energy_smart_grid", "pharma_biotech", "supranational_diplomacy"}.issubset(keys)
+    # Confirm full UN ISIC A-U section coverage
+    isic_roots = {b["isic_code"].split("-")[0] for b in data_bp["blueprints"]}
+    assert set("ABCDEFGHIJKLMNOPQRSTU").issubset(isic_roots)
+    # Filter support
+    filt = client.get("/api/v1/arch-lab/blueprints?industry_group=industry_infra").json()
+    assert filt["total"] >= 5
+    q_res = client.get("/api/v1/arch-lab/blueprints?q=HIPAA").json()
+    assert any(b["key"] == "hospital_iomt" for b in q_res["blueprints"])
 
     ed = client.get("/api/v1/arch-lab/editions")
     assert ed.status_code == 200
