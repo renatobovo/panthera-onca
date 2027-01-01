@@ -1717,7 +1717,7 @@
           <h2 class="text-xl font-bold text-white flex items-center gap-2">
             <i data-lucide="drafting-compass" class="w-5 h-5 text-cyan-400"></i> Laboratório de Arquitetura, Threat Modeling & Privacy by Design
           </h2>
-          <p class="text-xs text-gray-400">Conceba qualquer solução, avalie ameaças STRIDE, mitigações, 7 princípios de Privacy by Design (LGPD), guardrails IaC e compare as edições Open (MIT) vs Commercial Enterprise</p>
+          <p class="text-xs text-gray-400">Conceba qualquer solução, carregue blueprints ISIC A–U, avalie ameaças STRIDE, mitigações priorizadas, 7 princípios de Privacy by Design (LGPD) e guardrails IaC multi-cloud</p>
         </div>
         <button type="button" onclick="exportArchitectureDossierMd()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs rounded-lg">Exportar Dossiê (.md)</button>
       </div>
@@ -1778,38 +1778,15 @@
             <input id="al-save-tm" type="checkbox" class="accent-amber-500" />
             <span>Salvar resultado no repositório oficial STRIDE (Auditoria SHA-256)</span>
           </label>
-          <button type="submit" class="px-5 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded-lg">🔎 Analisar Ameaças & Privacy by Design</button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="applyRecommendedArchControls()" class="px-3.5 py-2 bg-emerald-600/25 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-200 hover:text-white font-bold rounded-lg">⚡ Aplicar Recomendados</button>
+            <button type="submit" class="px-5 py-2 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded-lg">🔎 Analisar Ameaças & Privacy by Design</button>
+          </div>
         </div>
       </form>
 
       <!-- Analysis Results -->
       <div id="archlab-results" class="space-y-4"></div>
-
-      <!-- Open Edition (MIT) vs Commercial Enterprise Edition -->
-      <div class="glass-card rounded-2xl p-5 space-y-4 border border-amber-500/30">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-base font-bold text-white flex items-center gap-2">
-              <i data-lucide="layers" class="w-4 h-4 text-amber-400"></i> Edições da Plataforma: Open Edition (MIT) vs Commercial Enterprise
-            </h3>
-            <p class="text-xs text-gray-400">Modelo Open Core transparente — aberto para adoção imediata e estruturado para operação comercial em larga escala</p>
-          </div>
-          <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">docker-compose.enterprise.yml</span>
-        </div>
-        <div id="archlab-editions-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs"></div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-gray-950 text-gray-400 uppercase border-b border-gray-800">
-              <tr>
-                <th class="p-2.5">Capacidade</th>
-                <th class="p-2.5 text-emerald-300">Open Edition (MIT)</th>
-                <th class="p-2.5 text-amber-300">Commercial Enterprise</th>
-              </tr>
-            </thead>
-            <tbody id="archlab-editions-tbody" class="divide-y divide-gray-800"></tbody>
-          </table>
-        </div>
-      </div>
     </div>
 
     <!-- ==================== TAB 7B: SASE/SSE & DEVSECOPS ==================== -->
@@ -3567,8 +3544,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.45"></script>
-  <script src="spatial_webcam.js?v=2027.45"></script>
-  <script src="app.js?v=2027.45"></script>
+  <script src="i18n.js?v=2027.46"></script>
+  <script src="spatial_webcam.js?v=2027.46"></script>
+  <script src="app.js?v=2027.46"></script>
 </body>
 </html>

@@ -514,6 +514,28 @@ def _iac_snippet(hyperscalers: List[str], p: ArchitectureProposal) -> str:
             '  infrastructure_encryption_enabled = true\n'
             '}'
         )
+    if "OCI" in primary:
+        return (
+            f'# Terraform Guardrail — OCI ({p.solution_name})\n'
+            'resource "oci_objectstorage_bucket" "secure_data" {\n'
+            '  compartment_id = var.compartment_id\n'
+            '  name           = "panthera-secure-data"\n'
+            '  access_type    = "NoPublicAccess"\n'
+            '  kms_key_id     = var.vault_key_id\n'
+            '  versioning     = "Enabled"\n'
+            '}'
+        )
+    if "ON-PREM" in primary or "K8S" in primary or "KUBERNETES" in primary:
+        return (
+            f'# Kubernetes / On-Prem PSA Guardrail — ({p.solution_name})\n'
+            'apiVersion: v1\n'
+            'kind: Namespace\n'
+            'metadata:\n'
+            '  name: panthera-workload\n'
+            '  labels:\n'
+            '    pod-security.kubernetes.io/enforce: restricted\n'
+            '    pod-security.kubernetes.io/audit: restricted'
+        )
     if "GCP" in primary:
         return (
             f'# Terraform Guardrail — GCP ({p.solution_name})\n'
@@ -653,6 +675,49 @@ def _analyze_architecture(p: ArchitectureProposal) -> Dict[str, Any]:
     if is_ai:
         recommended_agents.append("AGT-DEV-SAST-01")
 
+    # Prioritized Quick-Win Control Roadmap (exact missing controls + score uplift + STRIDE coverage)
+    control_catalog = {
+        "passkey_fido2": ("Passkey FIDO2 / CAC-PIV", ["Spoofing"], "P0"),
+        "sso_oidc": ("SSO / OIDC Federado", ["Spoofing"], "P1"),
+        "mtls": ("mTLS Serviço-a-Serviço", ["Spoofing", "Tampering", "Elevation of Privilege"], "P0"),
+        "tls13": ("TLS 1.3 Estrito", ["Tampering", "Information Disclosure"], "P0"),
+        "kms_aes256": ("KMS / AES-256 em Repouso", ["Information Disclosure"], "P0"),
+        "pqc_ready": ("Prontidão PQC (ML-KEM / ML-DSA)", ["Information Disclosure"], "P2"),
+        "waf_edge": ("WAF / Rate Limit na Borda", ["Denial of Service"], "P0" if is_public else "P2"),
+        "immutable_backup": ("Backup Imutável WORM / Air-Gap", ["Denial of Service"], "P0"),
+        "rbac_sod": ("RBAC + Segregação de Funções (SoD)", ["Elevation of Privilege"], "P0"),
+        "audit_sha256": ("Trilha de Auditoria SHA-256", ["Repudiation"], "P0"),
+        "data_minimization": ("Minimização de Dados (LGPD)", ["Information Disclosure"], "P1"),
+        "consent_lgpd": ("Gestão de Consentimento LGPD", ["Privacy"], "P1"),
+        "ai_guardrails": ("AI Guardrails (Anti-Prompt-Injection)", ["Tampering"], "P0"),
+        "sbom_signature": ("SBOM Assinado (Ed25519 / Cosign)", ["Tampering"], "P0"),
+        "air_gapped_assets": ("Assets 100% Offline (Air-Gap)", ["Denial of Service"], "P0"),
+        "export_control_gate": ("Gate Export Control (ITAR/EAR)", ["Information Disclosure"], "P0"),
+    }
+    recommended_controls = list(sec_weights.keys())
+    if is_sensitive:
+        for extra in ("data_minimization", "consent_lgpd"):
+            if extra not in recommended_controls:
+                recommended_controls.append(extra)
+    if is_defense and "pqc_ready" not in recommended_controls:
+        recommended_controls.append("pqc_ready")
+
+    roadmap = []
+    for ck in recommended_controls:
+        if ck not in ctrl:
+            label, threats, prio = control_catalog.get(ck, (ck, ["Security"], "P1"))
+            w = sec_weights.get(ck, 0)
+            gain = round((w / max(1, max_sec)) * 100, 1) if w else 0.0
+            roadmap.append({
+                "control_key": ck,
+                "label": label,
+                "priority": prio,
+                "score_gain_pct": gain,
+                "mitigates": threats,
+            })
+    prio_ord = {"P0": 0, "P1": 1, "P2": 2}
+    roadmap.sort(key=lambda x: (prio_ord.get(x["priority"], 9), -x["score_gain_pct"]))
+
     return {
         "solution_name": p.solution_name,
         "architecture_type": p.architecture_type,
@@ -668,6 +733,8 @@ def _analyze_architecture(p: ArchitectureProposal) -> Dict[str, Any]:
         "privacy_by_design_principles": pbd_principles,
         "lgpd_applicability": lgpd_notes,
         "recommended_operators": list(dict.fromkeys(recommended_agents)),
+        "recommended_controls": list(dict.fromkeys(recommended_controls)),
+        "remediation_roadmap": roadmap,
         "iac_guardrail_snippet": _iac_snippet(p.hyperscalers, p),
         "generated_at": utc_now_naive().isoformat() + "Z",
     }

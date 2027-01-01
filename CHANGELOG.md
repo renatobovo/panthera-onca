@@ -5,6 +5,15 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.46] - 2027-01-01
+
+### Changed
+- **Streamlined & Optimized Architecture Lab (`#view-archlab`):**
+  - Removed the *Platform Editions: Open Edition (MIT) vs Commercial Enterprise* comparison section from `#view-archlab` (keeping `/api/v1/arch-lab/editions` backend endpoint intact for API compatibility).
+  - Added prioritized hardening roadmap (`remediation_roadmap`: `P0`/`P1`/`P2`, score uplift `+%`, STRIDE threat mapping) in [arch_lab.py](backend/app/api/v1/arch_lab.py) + **one-click `+ Ativar`** per control and **`⚡ Aplicar Recomendados` / `⚡ Aplicar Todos & Recalcular`** live recalculation.
+  - Added **`OCI`** and **`Kubernetes/On-Prem PSA`** IaC guardrail snippets alongside AWS/Azure/GCP, plus **`Copiar IaC`** button and direct **`🤖`** operator execution chips (`runRecommendedAgent`).
+  - Updated [test_arch_lab.py](backend/tests/test_arch_lab.py).
+
 ## [2027.45] - 2027-01-01
 
 ### Added

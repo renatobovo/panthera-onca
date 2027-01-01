@@ -6055,10 +6055,7 @@ function _getArchProposalPayload() {
 
 async function loadArchLabTab() {
   if (!document.querySelector('.al-ctrl-cb')) _renderArchLabControls();
-  const [bpRes, edRes] = await Promise.all([
-    apiFetch('/arch-lab/blueprints'),
-    apiFetch('/arch-lab/editions'),
-  ]);
+  const bpRes = await apiFetch('/arch-lab/blueprints');
   if (bpRes.ok) {
     const d = await bpRes.json();
     state.archBlueprints = d.blueprints || [];
@@ -6066,34 +6063,6 @@ async function loadArchLabTab() {
     state.archBpGroup = state.archBpGroup || 'all';
     renderArchBlueprintCategories();
     filterArchBlueprints();
-  }
-  if (edRes.ok) {
-    const ed = await edRes.json();
-    const cards = document.getElementById('archlab-editions-cards');
-    if (cards) {
-      cards.innerHTML = (ed.editions || []).map(e => `
-        <div class="p-4 rounded-xl bg-gray-950/90 border ${e.key === 'enterprise' ? 'border-amber-500/45' : 'border-emerald-500/40'} space-y-2.5">
-          <div class="flex flex-wrap justify-between items-center gap-2">
-            <div class="font-extrabold text-sm ${e.key === 'enterprise' ? 'text-amber-300' : 'text-emerald-300'}">${escapeHtml(e.name)}</div>
-            <span class="px-2 py-0.5 rounded-full bg-gray-800 text-gray-200 text-[10px] font-bold">${escapeHtml(e.license)}</span>
-          </div>
-          <div class="text-[11px] text-gray-400">${escapeHtml(e.audience)} • <b class="text-gray-200">${escapeHtml(e.scale)}</b></div>
-          <ul class="space-y-1 text-[11px] text-gray-300">
-            ${(e.highlights || []).map(h => `<li class="flex gap-1.5"><span class="${e.key === 'enterprise' ? 'text-amber-400' : 'text-emerald-400'}">▸</span><span>${escapeHtml(h)}</span></li>`).join('')}
-          </ul>
-        </div>
-      `).join('');
-    }
-    const tbody = document.getElementById('archlab-editions-tbody');
-    if (tbody) {
-      tbody.innerHTML = (ed.comparison || []).map(r => `
-        <tr class="hover:bg-gray-900/50">
-          <td class="p-2.5 font-semibold text-gray-200">${escapeHtml(r.capability)}</td>
-          <td class="p-2.5 text-emerald-300">${escapeHtml(r.open)}</td>
-          <td class="p-2.5 text-amber-300">${escapeHtml(r.enterprise)}</td>
-        </tr>
-      `).join('');
-    }
   }
   await analyzeArchitectureProposal(null);
   lucide.createIcons();
@@ -6168,7 +6137,9 @@ async function analyzeArchitectureProposal(ev) {
     return showToast(err.detail || 'Erro ao analisar arquitetura.', 'error');
   }
   const r = await res.json();
+  state.lastArchAnalysis = r;
   if (r.saved_threat_model_code) showToast(`Modelo ${r.saved_threat_model_code} salvo em STRIDE!`, 'success');
+  const roadmap = r.remediation_roadmap || [];
 
   out.innerHTML = `
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
@@ -6183,14 +6154,37 @@ async function analyzeArchitectureProposal(ev) {
         <div class="text-[11px] text-gray-300 mt-1">${escapeHtml(r.overall_design_grade)}</div>
       </div>
       <div class="p-4 rounded-xl bg-gray-950 border border-amber-500/35 space-y-1.5">
-        <div class="text-[10px] text-amber-300 uppercase font-semibold">Operadores Recomendados</div>
-        <div class="flex flex-wrap gap-1">${(r.recommended_operators || []).map(a => `<button type="button" onclick="switchTab('agents')" class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-200 font-mono text-[10px]">${escapeHtml(a)}</button>`).join('')}</div>
-        <div class="text-[10px] text-gray-400">LGPD: ${escapeHtml((r.lgpd_applicability || []).join(' • '))}</div>
+        <div class="text-[10px] text-amber-300 uppercase font-semibold">Operadores Recomendados (Acionar)</div>
+        <div class="flex flex-wrap gap-1">${(r.recommended_operators || []).map(a => `<button type="button" onclick="runRecommendedAgent('${escapeJsAttr(a)}')" class="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500 hover:text-black border border-amber-500/35 text-amber-200 font-mono text-[10px] transition">🤖 ${escapeHtml(a)}</button>`).join('')}</div>
+        <div class="text-[10px] text-gray-400">LGPD/Normas: ${escapeHtml((r.lgpd_applicability || []).join(' • '))}</div>
       </div>
     </div>
 
+    ${roadmap.length ? `
+    <div class="glass-card rounded-2xl p-4 border border-amber-500/30 space-y-2.5 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-bold text-amber-300">Plano de Endurecimento Priorizado (${roadmap.length} controles pendentes)</div>
+        <button type="button" onclick="applyRecommendedArchControls()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10.5px]">⚡ Aplicar Todos &amp; Recalcular</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+        ${roadmap.map(item => `
+          <div class="p-2.5 rounded-xl bg-gray-950 border border-gray-800 flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${item.priority === 'P0' ? 'bg-red-500/20 text-red-300' : (item.priority === 'P1' ? 'bg-amber-500/20 text-amber-300' : 'bg-cyan-500/20 text-cyan-300')}">${escapeHtml(item.priority)}</span>
+                <span class="font-bold text-white text-[11px]">${escapeHtml(item.label)}</span>
+              </div>
+              <div class="text-[9.5px] text-gray-400 mt-0.5">Mitiga: ${escapeHtml((item.mitigates || []).join(', '))}${item.score_gain_pct > 0 ? ` • <b class="text-emerald-300">+${item.score_gain_pct}%</b>` : ''}</div>
+            </div>
+            <button type="button" onclick="enableSingleArchControl('${escapeJsAttr(item.control_key)}')" class="px-2 py-1 rounded bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[10px] font-bold shrink-0">+ Ativar</button>
+          </div>
+        `).join('')}
+      </div>
+    </div>` : `
+    <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-300 font-bold flex items-center gap-2">✅ Todos os controles recomendados para esta arquitetura estão habilitados!</div>`}
+
     <div class="glass-card rounded-2xl p-4 space-y-2.5 text-xs">
-      <div class="font-bold text-white">Matriz de Ameaças STRIDE & Mitigações</div>
+      <div class="font-bold text-white">Matriz de Ameaças STRIDE &amp; Mitigações</div>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
         ${(r.stride_threats || []).map(t => `
           <div class="p-3 rounded-xl bg-gray-950 border ${t.mitigated ? 'border-emerald-500/35' : 'border-red-500/35'} space-y-1">
@@ -6217,12 +6211,41 @@ async function analyzeArchitectureProposal(ev) {
         `).join('')}
       </div>
       <div class="glass-card rounded-2xl p-4 space-y-2">
-        <div class="font-bold text-cyan-300">Guardrail de Provisionamento Seguro (Terraform / OpenTofu)</div>
-        <pre class="p-3 rounded-xl bg-black border border-gray-800 text-[11px] text-emerald-300 overflow-x-auto leading-relaxed">${escapeHtml(r.iac_guardrail_snippet || '')}</pre>
-        <div class="text-[10.5px] text-gray-400">Provisionamento compatível com AWS, Azure, GCP, OCI, IBM Cloud, Alibaba Cloud e ambientes On-Prem/Kubernetes.</div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-cyan-300">Guardrail de Provisionamento Seguro (Terraform / OpenTofu / K8s)</div>
+          <button type="button" onclick="copyArchIacSnippet()" class="px-2.5 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-cyan-200 text-[10px] font-bold">Copiar IaC</button>
+        </div>
+        <pre id="archlab-iac-pre" class="p-3 rounded-xl bg-black border border-gray-800 text-[11px] text-emerald-300 overflow-x-auto leading-relaxed">${escapeHtml(r.iac_guardrail_snippet || '')}</pre>
+        <div class="text-[10.5px] text-gray-400">Compatível com AWS, Azure, GCP, OCI, IBM Cloud, Alibaba Cloud e ambientes On-Prem/Kubernetes.</div>
       </div>
     </div>
   `;
+}
+
+function enableSingleArchControl(controlKey) {
+  const current = _getArchProposalPayload().controls_enabled || [];
+  if (!current.includes(controlKey)) current.push(controlKey);
+  _renderArchLabControls(current);
+  analyzeArchitectureProposal(null);
+  showToast(`Controle ativado: ${controlKey}`, 'success');
+}
+
+function applyRecommendedArchControls() {
+  const rec = state.lastArchAnalysis?.recommended_controls || [];
+  if (!rec.length) return analyzeArchitectureProposal(null);
+  const merged = Array.from(new Set([...(_getArchProposalPayload().controls_enabled || []), ...rec]));
+  _renderArchLabControls(merged);
+  analyzeArchitectureProposal(null);
+  showToast(`Aplicados ${rec.length} controles recomendados — postura recalculada!`, 'success');
+}
+
+function copyArchIacSnippet() {
+  const txt = document.getElementById('archlab-iac-pre')?.textContent || '';
+  if (!txt) return;
+  navigator.clipboard?.writeText(txt).then(
+    () => showToast('Guardrail IaC copiado!', 'success'),
+    () => showToast('Selecione e copie o bloco manualmente.', 'info'),
+  );
 }
 
 async function exportArchitectureDossierMd() {

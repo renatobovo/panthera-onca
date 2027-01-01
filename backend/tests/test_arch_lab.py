@@ -52,6 +52,8 @@ def test_arch_lab_analyze_stride_and_privacy_by_design(client):
     assert any("Art. 14" in n for n in low["lgpd_applicability"])
     assert len(low["stride_threats"]) == 6
     assert len(low["privacy_by_design_principles"]) == 7
+    assert len(low["remediation_roadmap"]) >= 5
+    assert "recommended_controls" in low
 
     # Strong controls -> high score
     res_hi = client.post("/api/v1/arch-lab/analyze", json={
