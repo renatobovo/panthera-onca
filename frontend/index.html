@@ -131,6 +131,9 @@
       </nav>
 
       <div class="mt-4 pt-3 border-t border-gray-800/80 px-2 space-y-1.5">
+        <button onclick="switchTab('docs')" id="tab-docs" class="tab-btn w-full py-2 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-200 text-xs font-semibold flex items-center justify-center gap-2 transition">
+          <i data-lucide="book-open-text" class="w-4 h-4 text-cyan-400"></i> <span data-i18n="docsBtn">Documentação</span>
+        </button>
         <button onclick="openExecutiveShowcase()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-amber-500/20 to-emerald-500/15 hover:from-amber-500/30 hover:to-emerald-500/25 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-2 transition">
           <i data-lucide="presentation" class="w-4 h-4 text-amber-400"></i> <span data-i18n="showcaseBtn">Apresentação</span>
         </button>
@@ -1849,6 +1852,61 @@
           </table>
         </div>
       </div>
+
+      <!-- POLICY-AS-CODE ENFORCEMENT HUB: 4 CORE USE CASES (v2027.54) -->
+      <div class="glass-card rounded-2xl p-5 border border-purple-500/35 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-purple-400"></i> Policy-as-Code Hub: 4 Casos de Uso &amp; Avaliador ao Vivo
+            </h3>
+            <p class="text-[11px] text-gray-400">Kubernetes (OPA Gatekeeper), IaC (Conftest / Terraform), Microsserviços (Envoy ABAC/RBAC) e Interceptação de Tool Calls de Agentes de IA</p>
+          </div>
+          <button type="button" onclick="switchTab('docs')" class="px-2.5 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-200 text-[10.5px] font-bold">📖 Ver na Documentação →</button>
+        </div>
+        <div id="policy-hub-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+        <div class="p-3.5 rounded-xl bg-gray-950/80 border border-gray-800 space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-amber-300 uppercase text-[10.5px]">Avaliador Determinístico (Rego / Runtime Policy)</span>
+            <div class="flex flex-wrap gap-1.5">
+              <select id="ph-domain-select" onchange="loadPolicySample('bad')" class="bg-gray-900 border border-gray-700 rounded-lg px-2 py-1 text-white text-[11px] font-semibold">
+                <option value="kubernetes">Kubernetes (OPA Gatekeeper)</option>
+                <option value="iac">IaC (Conftest / Terraform)</option>
+                <option value="microservices">Microsserviços (Envoy ABAC)</option>
+                <option value="ai_agents">Agentes de IA (Tool Calls)</option>
+              </select>
+              <button type="button" onclick="loadPolicySample('bad')" class="px-2 py-1 rounded bg-red-600/25 hover:bg-red-600/40 text-red-200 text-[10.5px] font-bold">Exemplo Bloqueado</button>
+              <button type="button" onclick="loadPolicySample('good')" class="px-2 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-200 text-[10.5px] font-bold">Exemplo Permitido</button>
+              <button type="button" onclick="evaluatePolicyHubInput()" class="px-3 py-1 rounded bg-purple-600 hover:bg-purple-500 text-white text-[10.5px] font-bold">▶ Avaliar Política</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <textarea id="ph-payload-input" rows="7" class="w-full bg-black border border-gray-800 rounded-xl p-2.5 text-[10.5px] font-mono text-cyan-200 focus:outline-none focus:border-purple-500" data-no-i18n></textarea>
+            <div class="space-y-2">
+              <div id="ph-eval-result" class="p-3 rounded-xl bg-gray-900 border border-gray-800 text-[11px] text-gray-300">Selecione um domínio e clique em Avaliar Política.</div>
+              <pre id="ph-rego-preview" class="p-2.5 rounded-xl bg-black border border-gray-800 text-[9.5px] font-mono text-emerald-300 overflow-x-auto max-h-36" data-no-i18n></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB: DOCUMENTAÇÃO DA PLATAFORMA (v2027.54) ==================== -->
+    <div id="view-docs" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-white flex items-center gap-2">
+            <i data-lucide="book-open-text" class="w-5 h-5 text-cyan-400"></i> Documentação Operacional da Plataforma
+          </h2>
+          <p class="text-xs text-gray-400">Descrição detalhada de cada funcionalidade, fluxo de operação passo a passo, agentes recomendados e acesso direto ao módulo</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <input id="docs-search-input" type="search" oninput="filterPlatformDocs()" placeholder="Buscar funcionalidade ou fluxo..." class="bg-gray-950 border border-gray-700 rounded-xl px-3 py-1.5 text-white w-64" />
+          <a href="/api/v1/policy-hub/docs/manual.md" download="panthera-onca-manual-operacao.md" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-xl flex items-center gap-1.5">⬇ Manual Completo (.md)</a>
+        </div>
+      </div>
+      <div id="docs-category-pills" class="flex flex-wrap gap-1.5 text-xs"></div>
+      <div id="docs-sections-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs"></div>
     </div>
 
     <!-- ==================== TAB 7C: RESILIÊNCIA, COFRE & DR ==================== -->
@@ -3629,8 +3687,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.53"></script>
-  <script src="spatial_webcam.js?v=2027.53"></script>
-  <script src="app.js?v=2027.53"></script>
+  <script src="i18n.js?v=2027.54"></script>
+  <script src="spatial_webcam.js?v=2027.54"></script>
+  <script src="app.js?v=2027.54b"></script>
 </body>
 </html>

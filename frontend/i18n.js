@@ -28,6 +28,7 @@ const PANTHERA_I18N = {
     tabConnectors: 'Conectores',
     tabAudit: 'Auditoria',
     tabReports: 'Relatórios',
+    docsBtn: 'Documentação',
     showcaseBtn: 'Apresentação',
     copilotBtn: 'Copilot IA',
     copilotTitle: 'Panthera Copilot IA',
@@ -94,6 +95,7 @@ const PANTHERA_I18N = {
     tabConnectors: 'Connectors',
     tabAudit: 'Audit Trail',
     tabReports: 'Reports',
+    docsBtn: 'Documentation',
     showcaseBtn: 'Presentation',
     copilotBtn: 'AI Copilot',
     copilotTitle: 'Panthera AI Copilot',
@@ -160,6 +162,7 @@ const PANTHERA_I18N = {
     tabConnectors: 'Conectores',
     tabAudit: 'Auditoría',
     tabReports: 'Informes',
+    docsBtn: 'Documentación',
     showcaseBtn: 'Presentación',
     copilotBtn: 'Copilot IA',
     copilotTitle: 'Panthera Copilot IA',
@@ -1294,6 +1297,13 @@ const PANTHERA_PHRASES = {
   'Origens Federadas Zero-Copy (OCSF v1.3)': ['Federated Zero-Copy Sources (OCSF v1.3)', 'Orígenes Federados Zero-Copy (OCSF v1.3)'],
   'Simulador FinOps (Híbrido vs SIEM)': ['FinOps Simulator (Hybrid vs SIEM)', 'Simulador FinOps (Híbrido vs SIEM)'],
   'Executar Busca': ['Run Query', 'Ejecutar Búsqueda'],
+  'Documentação Operacional da Plataforma': ['Platform Operations Documentation', 'Documentación Operativa de la Plataforma'],
+  '⬇ Manual Completo (.md)': ['⬇ Full Manual (.md)', '⬇ Manual Completo (.md)'],
+  'Abrir Módulo →': ['Open Module →', 'Abrir Módulo →'],
+  'Policy-as-Code Hub: 4 Casos de Uso & Avaliador ao Vivo': ['Policy-as-Code Hub: 4 Use Cases & Live Evaluator', 'Policy-as-Code Hub: 4 Casos de Uso y Evaluador en Vivo'],
+  '▶ Avaliar Política': ['▶ Evaluate Policy', '▶ Evaluar Política'],
+  'Exemplo Bloqueado': ['Blocked Sample', 'Ejemplo Bloqueado'],
+  'Exemplo Permitido': ['Allowed Sample', 'Ejemplo Permitido'],
 };
 
 const PANTHERA_REGEX_RULES = [

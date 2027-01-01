@@ -270,7 +270,7 @@ function toggleSidebar(open) {
 
 function switchTab(tabId) {
   state.activeTab = tabId;
-  const tabs = ['cockpit', 'orgs', 'assets', 'mesh', 'spatial', 'csma', 'regulatory', 'grc', 'blue', 'red', 'arch', 'archlab', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports'];
+  const tabs = ['cockpit', 'orgs', 'assets', 'mesh', 'spatial', 'csma', 'regulatory', 'grc', 'blue', 'red', 'arch', 'archlab', 'sase', 'resilience', 'academy', 'ingest', 'itsm', 'iam', 'agents', 'connectors', 'audit', 'reports', 'docs'];
   tabs.forEach(t => {
     const view = document.getElementById(`view-${t}`);
     const btn = document.getElementById(`tab-${t}`);
@@ -297,7 +297,8 @@ function switchTab(tabId) {
   if (tabId === 'red') { loadOffensiveTab(); loadAttackPaths(); }
   if (tabId === 'arch') loadArchitectureTab();
   if (tabId === 'archlab') loadArchLabTab();
-  if (tabId === 'sase') loadSaseAndDevSecOpsTab();
+  if (tabId === 'sase') { loadSaseAndDevSecOpsTab(); loadPolicyHubPanel(); }
+  if (tabId === 'docs') loadPlatformDocsTab();
   if (tabId === 'resilience') loadResilienceTab();
   if (tabId === 'academy') loadAcademyTab();
   if (tabId === 'ingest') loadIngestTab();
@@ -8303,6 +8304,130 @@ async function executeHybridOcsfQuery() {
     <div class="space-y-1.5"><div class="text-[10px] font-bold text-amber-300 uppercase">Hot Tier Tempo Real (${d.hot_matches_count} matches)</div>${hotHtml}</div>
     <div class="space-y-1.5"><div class="text-[10px] font-bold text-cyan-300 uppercase">Pushdown Federado Zero-Copy (${d.federated_sources_queried} origens)</div>${fedHtml}</div>
   `;
+}
+
+// ==================== POLICY-AS-CODE HUB & DOCS PORTAL (v2027.54) ====================
+
+async function loadPolicyHubPanel() {
+  const res = await apiFetch('/policy-hub/catalog');
+  if (!res.ok) return;
+  const d = await res.json();
+  state.policyCatalog = d.policies || [];
+  const cards = document.getElementById('policy-hub-cards');
+  if (cards) {
+    cards.innerHTML = state.policyCatalog.map(p => `
+      <button type="button" onclick="selectPolicyHubDomain('${escapeJsAttr(p.domain_key)}')" class="text-left p-3 rounded-xl bg-gray-950 hover:bg-purple-950/30 border border-gray-800 hover:border-purple-500/50 transition space-y-1">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="font-bold text-white">${escapeHtml(p.icon)} ${escapeHtml(p.domain)}</span>
+          <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 text-[9px] font-bold">${escapeHtml(p.tool)}</span>
+        </div>
+        <div class="text-[10.5px] text-gray-400 leading-snug">${escapeHtml(p.objective)}</div>
+      </button>
+    `).join('');
+  }
+  loadPolicySample('bad');
+}
+
+function selectPolicyHubDomain(domainKey) {
+  const sel = document.getElementById('ph-domain-select');
+  if (sel) sel.value = domainKey;
+  loadPolicySample('bad');
+}
+
+function loadPolicySample(kind) {
+  const key = document.getElementById('ph-domain-select')?.value || 'kubernetes';
+  const item = (state.policyCatalog || []).find(p => p.domain_key === key);
+  if (!item) return;
+  const ta = document.getElementById('ph-payload-input');
+  if (ta) ta.value = JSON.stringify(kind === 'good' ? item.sample_good : item.sample_bad, null, 2);
+  const rego = document.getElementById('ph-rego-preview');
+  if (rego) rego.textContent = item.rego_template || '';
+  evaluatePolicyHubInput();
+}
+
+async function evaluatePolicyHubInput() {
+  const domain_key = document.getElementById('ph-domain-select')?.value || 'kubernetes';
+  const out = document.getElementById('ph-eval-result');
+  let payload;
+  try {
+    payload = JSON.parse(document.getElementById('ph-payload-input')?.value || '{}');
+  } catch (err) {
+    if (out) out.innerHTML = `<span class="text-red-300 font-bold">JSON inválido: ${escapeHtml(err.message)}</span>`;
+    return;
+  }
+  const res = await apiFetch('/policy-hub/evaluate', {
+    method: 'POST',
+    body: JSON.stringify({ domain_key, payload }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!out) return;
+  if (!res.ok) {
+    out.innerHTML = `<span class="text-red-300">${escapeHtml(d.detail || 'Erro na avaliação.')}</span>`;
+    return;
+  }
+  const badgeCls = d.decision === 'ALLOW'
+    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+    : (d.decision === 'REQUIRE_4EYES' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-red-500/20 text-red-300 border-red-500/40');
+  out.innerHTML = `
+    <div class="flex items-center justify-between gap-2 mb-1.5">
+      <span class="px-2 py-0.5 rounded-full border font-extrabold text-[10.5px] ${badgeCls}">${escapeHtml(d.decision)}</span>
+      <span class="text-[9.5px] font-mono text-gray-500">SHA256: ${escapeHtml(d.decision_receipt_sha256)}</span>
+    </div>
+    ${(d.violations || []).length
+      ? `<ul class="space-y-0.5 text-red-200 text-[10.5px] mb-1.5">${d.violations.map(v => `<li>⛔ ${escapeHtml(v)}</li>`).join('')}</ul>`
+      : '<div class="text-emerald-300 font-semibold mb-1.5">✅ Nenhuma violação detectada.</div>'}
+    <div class="text-[10px] text-gray-400"><b>Remediação:</b> ${escapeHtml(d.remediation)}</div>
+  `;
+}
+
+async function loadPlatformDocsTab() {
+  const res = await apiFetch('/policy-hub/docs');
+  if (!res.ok) return;
+  const d = await res.json();
+  state.platformDocs = d.sections || [];
+  state.docsCategories = ['Todas', ...(d.categories || [])];
+  state.activeDocsCategory = state.activeDocsCategory || 'Todas';
+  renderDocsCategories();
+  filterPlatformDocs();
+}
+
+function renderDocsCategories() {
+  const el = document.getElementById('docs-category-pills');
+  if (!el) return;
+  const active = state.activeDocsCategory || 'Todas';
+  el.innerHTML = (state.docsCategories || []).map(c => `
+    <button type="button" onclick="state.activeDocsCategory='${escapeJsAttr(c)}'; renderDocsCategories(); filterPlatformDocs();" class="px-3 py-1 rounded-full border font-bold text-[11px] transition ${active === c ? 'bg-cyan-500 text-black border-cyan-400' : 'bg-gray-900 text-gray-300 border-gray-700 hover:border-cyan-500/40'}">${escapeHtml(c)}</button>
+  `).join('');
+}
+
+function filterPlatformDocs() {
+  const grid = document.getElementById('docs-sections-grid');
+  if (!grid) return;
+  const cat = state.activeDocsCategory || 'Todas';
+  const q = (document.getElementById('docs-search-input')?.value || '').trim().toLowerCase();
+  const items = (state.platformDocs || []).filter(s => {
+    if (cat !== 'Todas' && s.category !== cat) return false;
+    if (!q) return true;
+    return `${s.title} ${s.summary} ${s.workflow} ${s.category} ${(s.agents || []).join(' ')}`.toLowerCase().includes(q);
+  });
+  grid.innerHTML = items.map(s => `
+    <div class="glass-card rounded-2xl p-4 border border-gray-800 hover:border-cyan-500/40 transition flex flex-col justify-between gap-3">
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-white text-[13px]">${escapeHtml(s.icon)} ${escapeHtml(s.title)}</span>
+          <span class="px-2 py-0.5 rounded bg-gray-800 text-gray-300 text-[9.5px] font-semibold shrink-0">${escapeHtml(s.category)}</span>
+        </div>
+        <p class="text-[11px] text-gray-300 leading-relaxed">${escapeHtml(s.summary)}</p>
+        <div class="p-2.5 rounded-xl bg-gray-950/90 border border-gray-800/80 text-[10.5px] text-cyan-200">
+          <b class="text-cyan-400">Como operar:</b> ${escapeHtml(s.workflow)}
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-800/70">
+        <div class="flex flex-wrap gap-1">${(s.agents || []).map(a => `<button type="button" onclick="runRecommendedAgent('${escapeJsAttr(a)}')" class="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500 hover:text-black border border-amber-500/35 text-amber-200 font-mono text-[9.5px] font-bold">🤖 ${escapeHtml(a)}</button>`).join('')}</div>
+        <button type="button" onclick="switchTab('${escapeJsAttr(s.tab)}')" class="px-3 py-1 rounded-lg bg-cyan-600/25 hover:bg-cyan-600 text-cyan-200 hover:text-white text-[10.5px] font-bold">Abrir Módulo →</button>
+      </div>
+    </div>
+  `).join('') || '<div class="col-span-full text-center text-gray-500 py-8">Nenhum módulo encontrado para esta busca.</div>';
 }
 
 /* ---------- Boot ---------- */

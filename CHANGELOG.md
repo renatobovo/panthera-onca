@@ -5,6 +5,20 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.54] - 2027-01-01
+
+### Added
+- **Policy-as-Code Enforcement Hub (`4` Core Use Cases + Live Deterministic Evaluator in `#view-sase`):**
+  - [policy_use_cases_service.py](backend/app/services/policy_use_cases_service.py) + [policy_hub.py](backend/app/api/v1/policy_hub.py) (router #39):
+    - **Kubernetes (`OPA Gatekeeper`)**: blocks privileged pods, enforces required labels (`app`, `owner`, `data-classification`), and restricts image registries.
+    - **Infrastructure as Code (`Conftest / CI Gates`)**: validates Terraform/OpenTofu plan JSON before `apply` (public buckets, missing KMS, `0.0.0.0/0` SSH/RDP).
+    - **Microsserviços e APIs (`Envoy / Sidecar / SDK`)**: centralized ABAC/RBAC evaluation (tenant isolation, clearance, method control).
+    - **Agentes de IA e Ferramentas (`Interceptação de Tool Calls`)**: dynamic runtime guard enforcing `CUI`/`Restricted` air-gap boundary, blocking sensitive tools, and routing Tier-0 actions to **Dual-Control 4-Eyes**.
+  - Includes Rego policy templates, bad/good sample payloads, real `ALLOW`/`DENY`/`REQUIRE_4EYES` verdicts, remediation guidance, and SHA-256 decision receipts.
+- **Interactive Platform Operations Documentation Portal (`#tab-docs` / `#view-docs`):**
+  - Added dedicated **`Documentação`** link in the sidebar covering **19** operational modules with clear summaries, step-by-step workflows, clickable recommended agent triggers, direct **`Abrir Módulo →`** links, category filters, live search, and downloadable **`Manual Completo (.md)`** (`GET /api/v1/policy-hub/docs/manual.md`).
+- **Tests:** [test_policy_hub_v2027_54.py](backend/tests/test_policy_hub_v2027_54.py) (`2/2` passing).
+
 ## [2027.53] - 2027-01-01
 
 ### Added
