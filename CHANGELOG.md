@@ -5,6 +5,13 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.51] - 2027-01-01
+
+### Added
+- **Self-Hosted Air-Gapped MediaPipe 21-Point HandLandmarker (`frontend/vendor/mediapipe/`):**
+  - Bundled official Google **MediaPipe Tasks Vision `@0.10.14`** (Apache 2.0): `vision_bundle.mjs`, `wasm/vision_wasm_internal.{js,wasm}`, `wasm/vision_wasm_nosimd_internal.{js,wasm}`, and `hand_landmarker.task` (`7.5 MB` float16 model) for **100% offline anatomical hand-only tracking** (completely ignores face, head, torso, and room background — zero external CDN calls!).
+  - Updated [MANIFEST.json](frontend/vendor/MANIFEST.json) (`mediapipe_bundled: true`) and [spatial_webcam.js](frontend/spatial_webcam.js) with GPU→CPU WASM delegate fallback, glowing 21-point skeleton over pure obsidian (`opacity: 0` in `Só Mãos: ON`), hand-count meter bar, and real-time FPS readout.
+
 ## [2027.50] - 2027-01-01
 
 ### Added

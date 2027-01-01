@@ -1,6 +1,9 @@
 {
   "mode": "air-gapped-self-hosted",
   "external_cdn_required": false,
+  "mediapipe_bundled": true,
+  "mediapipe_version": "0.10.14",
+  "mediapipe_license": "Apache-2.0",
   "libraries": [
     {
       "file": "tailwindcss.min.js",

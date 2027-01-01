@@ -173,10 +173,12 @@ async def security_and_observability_middleware(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store, private"
         response.headers["Pragma"] = "no-cache"
-    elif request.url.path.startswith(("/assets/", "/vendor/")):
+    elif request.url.path.startswith(("/assets/", "/vendor/")) and response.status_code == 200:
         response.headers["Cache-Control"] = "public, max-age=86400"
-    elif request.url.path.endswith((".js", ".css")):
+    elif request.url.path.endswith((".js", ".css")) and response.status_code == 200:
         response.headers["Cache-Control"] = "public, max-age=3600"
+    elif response.status_code >= 400:
+        response.headers["Cache-Control"] = "no-store"
     elif request.url.path == "/" or request.url.path.endswith(".html"):
         response.headers["Cache-Control"] = "no-cache"
     response.headers["X-Request-ID"] = request_id

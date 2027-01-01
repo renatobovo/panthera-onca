@@ -95,7 +95,7 @@ function toggleSpatialHandsOnly() {
       : 'px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 font-semibold';
   }
   const vid = document.getElementById('sp-cam-video');
-  if (vid) vid.style.opacity = SPATIAL_CAM.handsOnly ? '0.06' : '1';
+  if (vid) vid.style.opacity = SPATIAL_CAM.handsOnly ? (SPATIAL_CAM.engine === 'mediapipe' ? '0' : '0.06') : '1';
   showToast(
     SPATIAL_CAM.handsOnly
       ? 'Filtro de fundo ativo: exibindo apenas silhueta das mãos (privacidade máxima).'
@@ -166,21 +166,39 @@ async function _tryLoadMediaPipe() {
   if (hasLocalMediaPipe) {
     try {
       const mod = await Promise.race([
-        import('./vendor/mediapipe/vision_bundle.mjs'),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('local-timeout')), 2500)),
+        import('./vendor/mediapipe/vision_bundle.mjs?v=2027.51'),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('local-timeout')), 6000)),
       ]);
       const vision = await mod.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
-      SPATIAL_CAM.handLandmarker = await mod.HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: './vendor/mediapipe/hand_landmarker.task',
-          delegate: 'GPU',
-        },
-        runningMode: 'VIDEO',
-        numHands: 2,
-      });
+      // Try GPU WebGL delegate first; seamlessly fall back to CPU WASM if GPU unavailable
+      try {
+        SPATIAL_CAM.handLandmarker = await mod.HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: './vendor/mediapipe/hand_landmarker.task',
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          numHands: 2,
+          minHandDetectionConfidence: 0.55,
+          minHandPresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55,
+        });
+      } catch {
+        SPATIAL_CAM.handLandmarker = await mod.HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: './vendor/mediapipe/hand_landmarker.task',
+            delegate: 'CPU',
+          },
+          runningMode: 'VIDEO',
+          numHands: 2,
+          minHandDetectionConfidence: 0.55,
+          minHandPresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55,
+        });
+      }
       return true;
-    } catch {
-      // Local MediaPipe failed to initialize; fall back cleanly to Optical Local
+    } catch (mpErr) {
+      console.warn('Local MediaPipe HandLandmarker init skipped:', mpErr);
     }
   }
   if (!SPATIAL_CAM.allowExternalMediaPipe && window.PANTHERA_ALLOW_EXTERNAL_MEDIAPIPE !== true) {
@@ -210,10 +228,17 @@ async function _tryLoadMediaPipe() {
 
 function _drawLandmarks(ctx, w, h, hands) {
   ctx.clearRect(0, 0, w, h);
+  if (SPATIAL_CAM.handsOnly) {
+    ctx.fillStyle = '#040912';
+    ctx.fillRect(0, 0, w, h);
+  }
   if (!SPATIAL_CAM.showSkeleton || !hands?.length) return;
   for (const lm of hands) {
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
-    ctx.lineWidth = 2;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.92)';
+    ctx.shadowColor = '#22d3ee';
+    ctx.shadowBlur = SPATIAL_CAM.handsOnly ? 10 : 4;
+    ctx.lineWidth = SPATIAL_CAM.handsOnly ? 2.6 : 2;
     for (const [a, b] of SPATIAL_CAM.HAND_CONNECTIONS) {
       const p1 = lm[a];
       const p2 = lm[b];
@@ -224,14 +249,16 @@ function _drawLandmarks(ctx, w, h, hands) {
       ctx.lineTo(x2, p2.y * h);
       ctx.stroke();
     }
+    ctx.shadowBlur = 0;
     lm.forEach((p, idx) => {
       const x = (SPATIAL_CAM.mirror ? 1 - p.x : p.x) * w;
       const y = p.y * h;
       ctx.beginPath();
-      ctx.arc(x, y, idx === 4 || idx === 8 ? 5 : 2.5, 0, Math.PI * 2);
+      ctx.arc(x, y, idx === 4 || idx === 8 ? 5.5 : 3, 0, Math.PI * 2);
       ctx.fillStyle = idx === 8 ? '#f59e0b' : (idx === 4 ? '#10b981' : '#e0f2fe');
       ctx.fill();
     });
+    ctx.restore();
   }
 }
 
@@ -747,9 +774,10 @@ async function toggleSpatialCamera() {
     if (!SPATIAL_CAM.stream) return; // user closed during load
     if (mpOk) {
       SPATIAL_CAM.engine = 'mediapipe';
-      _spSetCamBadge('✨ MediaPipe 21-Pontos (Local)', 'text-cyan-300');
+      if (video && SPATIAL_CAM.handsOnly) video.style.opacity = '0';
+      _spSetCamBadge('✨ MediaPipe 21-Pontos (Só Mãos)', 'text-cyan-300');
       _setCamLegend('mediapipe');
-      showToast('Webcam ativa com rastreamento de mão (21 pontos, 100% local)! Aponte e pince para arrastar.', 'success');
+      showToast('MediaPipe 21-pontos ativo (100% local)! Detecta APENAS mãos humanas — ignore rosto e fundo.', 'success');
     } else {
       SPATIAL_CAM.engine = 'optical';
       _spSetCamBadge('⚡ Só Mãos • Óptico Local', 'text-emerald-300');
@@ -771,9 +799,21 @@ async function toggleSpatialCamera() {
               const res = SPATIAL_CAM.handLandmarker.detectForVideo(video, nowMs);
               _drawLandmarks(overlayCtx, overlay.width, overlay.height, res.landmarks);
               _processMediaPipeHands(res.landmarks, nowMs);
-            } catch {
+              const bar = document.getElementById('sp-cam-motion-bar');
+              if (bar) bar.style.width = `${Math.min(100, (res.landmarks?.length || 0) * 50)}%`;
+              const fpsEl = document.getElementById('sp-cam-fps');
+              if (fpsEl) {
+                if (SPATIAL_CAM._lastFpsAt) {
+                  const dt = nowMs - SPATIAL_CAM._lastFpsAt;
+                  if (dt > 0 && dt < 2000) fpsEl.textContent = `🔒 ${Math.round(1000 / dt)} fps`;
+                }
+                SPATIAL_CAM._lastFpsAt = nowMs;
+              }
+            } catch (detErr) {
+              console.warn('MediaPipe frame error, switching to optical:', detErr);
               SPATIAL_CAM.engine = 'optical';
               _spSetCamBadge('⚡ Óptico Local (Fallback)', 'text-emerald-300');
+              _setCamLegend('optical');
             }
           }
         } else if (workCtx) {
