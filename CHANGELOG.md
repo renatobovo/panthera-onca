@@ -5,6 +5,11 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.47] - 2027-01-01
+
+### Fixed
+- Restored the floating **Copilot IA** chat button (`.copilot-fab` / `#copilot-fab`) on desktop viewports (`>= 1024px`) in [styles.css](frontend/styles.css) (removed the `display: none` media query added in `v2027.43`) and bumped `styles.css?v=2027.47` in [index.html](frontend/index.html).
+
 ## [2027.46] - 2027-01-01
 
 ### Changed

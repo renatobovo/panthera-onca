@@ -259,12 +259,6 @@ main > div:not(.hidden) {
   transform: translateY(-2px) scale(1.02);
   box-shadow: 0 12px 30px rgba(245, 158, 11, 0.45), 0 0 0 5px rgba(245, 158, 11, 0.18);
 }
-@media (min-width: 1024px) {
-  /* Desktop sidebar already pins the dedicated Copilot IA button; hide floating FAB to avoid overlapping cards/tables */
-  .copilot-fab {
-    display: none;
-  }
-}
 
 /* Interactive CSMA Mesh Map */
 @keyframes meshDashFlow {
