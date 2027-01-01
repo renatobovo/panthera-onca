@@ -1245,6 +1245,9 @@ const PANTHERA_PHRASES = {
   'Agro, Terceiro Setor & Global': ['Agro, Nonprofit & Global', 'Agro, Tercer Sector y Global'],
   '⛶ Tela Cheia': ['⛶ Fullscreen', '⛶ Pantalla Completa'],
   '🗗 Sair Tela Cheia': ['🗗 Exit Fullscreen', '🗗 Salir Pantalla Completa'],
+  'Só Mãos: ON': ['Hands Only: ON', 'Solo Manos: ON'],
+  'Só Mãos: OFF': ['Hands Only: OFF', 'Solo Manos: OFF'],
+  '↻ Fundo': ['↻ Reset BG', '↻ Fondo'],
 };
 
 const PANTHERA_REGEX_RULES = [

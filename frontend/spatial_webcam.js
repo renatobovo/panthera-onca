@@ -21,6 +21,8 @@ const SPATIAL_CAM = {
   allowExternalMediaPipe: false, // Air-gapped default: never calls external CDNs unless user opts in
   mirror: true,
   showSkeleton: true,
+  handsOnly: true, // Default privacy & precision mode: suppress room background, render only active hand silhouette
+  bgFrame: null,   // Float32Array adaptive background model (160x90 RGBA)
   prevFrame: null,
   prevCentroid: null,
   smoothCursor: { x: 0.5, y: 0.5 },
@@ -81,6 +83,39 @@ function toggleSpatialSkeleton() {
   SPATIAL_CAM.showSkeleton = !SPATIAL_CAM.showSkeleton;
   const btn = document.getElementById('sp-cam-skel-btn');
   if (btn) btn.textContent = SPATIAL_CAM.showSkeleton ? 'Esqueleto: ON' : 'Esqueleto: OFF';
+}
+
+function toggleSpatialHandsOnly() {
+  SPATIAL_CAM.handsOnly = !SPATIAL_CAM.handsOnly;
+  const btn = document.getElementById('sp-cam-bg-btn');
+  if (btn) {
+    btn.textContent = SPATIAL_CAM.handsOnly ? 'Só Mãos: ON' : 'Só Mãos: OFF';
+    btn.className = SPATIAL_CAM.handsOnly
+      ? 'px-2 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-500/45 text-emerald-200 font-bold'
+      : 'px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 font-semibold';
+  }
+  const vid = document.getElementById('sp-cam-video');
+  if (vid) vid.style.opacity = SPATIAL_CAM.handsOnly ? '0.06' : '1';
+  showToast(
+    SPATIAL_CAM.handsOnly
+      ? 'Filtro de fundo ativo: exibindo apenas silhueta das mãos (privacidade máxima).'
+      : 'Filtro de fundo desativado: exibindo imagem normal da webcam.',
+    'info'
+  );
+}
+
+function recalibrateSpatialBackground() {
+  SPATIAL_CAM.bgFrame = null;
+  showToast('Fundo recapturado — mantenha apenas as mãos em movimento para melhor isolamento.', 'success');
+}
+
+function _isSkinToneYCbCr(r, g, b) {
+  // Lighting-tolerant YCbCr skin chrominance band (zero CDN, pure JS)
+  const y = 0.299 * r + 0.587 * g + 0.114 * b;
+  if (y < 42) return false;
+  const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+  const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+  return cb >= 77 && cb <= 129 && cr >= 131 && cr <= 175;
 }
 
 function _positionAirCursor(normX, normY, stateCls = '', label = '') {
@@ -402,26 +437,96 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
   const oh = overlayCtx.canvas.height;
   overlayCtx.clearRect(0, 0, ow, oh);
 
+  // Initialize adaptive background model on first frame or after recalibration
+  if (!SPATIAL_CAM.bgFrame || SPATIAL_CAM.bgFrame.length !== frame.length) {
+    SPATIAL_CAM.bgFrame = new Float32Array(frame.length);
+    for (let i = 0; i < frame.length; i++) SPATIAL_CAM.bgFrame[i] = frame[i];
+  }
+
+  // Keep raw video hidden/dimmed when "Só Mãos" privacy filter is active
+  if (video && video.style.opacity !== (SPATIAL_CAM.handsOnly ? '0.06' : '1')) {
+    video.style.opacity = SPATIAL_CAM.handsOnly ? '0.06' : '1';
+  }
+  if (SPATIAL_CAM.handsOnly) {
+    // Deep obsidian backdrop so only the extracted hand silhouette glows
+    overlayCtx.fillStyle = 'rgba(4, 9, 18, 0.94)';
+    overlayCtx.fillRect(0, 0, ow, oh);
+  }
+
+  const bg = SPATIAL_CAM.bgFrame;
+  const outImg = SPATIAL_CAM.handsOnly ? overlayCtx.createImageData(ow, oh) : null;
+  const outData = outImg ? outImg.data : null;
+
   if (SPATIAL_CAM.prevFrame) {
     let sumX = 0;
     let sumY = 0;
     let count = 0;
     let leftDiff = 0;
     let rightDiff = 0;
+    const step = SPATIAL_CAM.handsOnly ? 1 : 2;
+    const sxScale = ow / w;
+    const syScale = oh / h;
 
-    for (let y = 0; y < h; y += 2) {
-      for (let x = 0; x < w; x += 2) {
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
         const i = (y * w + x) * 4;
-        const d = Math.abs(frame[i] - SPATIAL_CAM.prevFrame[i])
-          + Math.abs(frame[i + 1] - SPATIAL_CAM.prevFrame[i + 1]);
-        if (d > 34) {
-          const mx = SPATIAL_CAM.mirror ? (w - 1 - x) : x;
+        const r = frame[i];
+        const g = frame[i + 1];
+        const b = frame[i + 2];
+
+        const prevDiff = Math.abs(r - SPATIAL_CAM.prevFrame[i])
+          + Math.abs(g - SPATIAL_CAM.prevFrame[i + 1]);
+        const bgDiff = Math.abs(r - bg[i]) + Math.abs(g - bg[i + 1]) + Math.abs(b - bg[i + 2]);
+        const isSkin = _isSkinToneYCbCr(r, g, b);
+
+        // Adaptive background learning (slowly absorbs walls/chairs/lighting; freezes on foreground hands)
+        const alpha = (bgDiff > 55 && isSkin) ? 0.008 : 0.045;
+        bg[i] += (r - bg[i]) * alpha;
+        bg[i + 1] += (g - bg[i + 1]) * alpha;
+        bg[i + 2] += (b - bg[i + 2]) * alpha;
+
+        // Hands-Only selection: foreground pixel (bgDiff) OR moving skin pixel (prevDiff + YCbCr)
+        const isHandCandidate = SPATIAL_CAM.handsOnly
+          ? (isSkin && (bgDiff > 42 || prevDiff > 22))
+          : (prevDiff > 34);
+
+        const mx = SPATIAL_CAM.mirror ? (w - 1 - x) : x;
+
+        // Render extracted hand silhouette directly onto the dark overlay canvas
+        if (outData && isHandCandidate) {
+          const ox0 = Math.floor(mx * sxScale);
+          const oy0 = Math.floor(y * syScale);
+          const isHotEdge = prevDiff > 30;
+          const cr = isHotEdge ? 250 : 34;
+          const cg = isHotEdge ? 195 : 211;
+          const cb = isHotEdge ? 60 : 238;
+          for (let dy = 0; dy < 2; dy++) {
+            const py = oy0 + dy;
+            if (py >= oh) continue;
+            for (let dx = 0; dx < 2; dx++) {
+              const px = ox0 + dx;
+              if (px >= ow) continue;
+              const oi = (py * ow + px) * 4;
+              outData[oi] = cr;
+              outData[oi + 1] = cg;
+              outData[oi + 2] = cb;
+              outData[oi + 3] = isHotEdge ? 245 : 190;
+            }
+          }
+        }
+
+        // Motion centroid tracking (use tighter edge-movement condition so static skin doesn't drag cursor)
+        const trackHit = SPATIAL_CAM.handsOnly
+          ? (isSkin && (prevDiff > 24 || bgDiff > 64))
+          : (prevDiff > 34);
+
+        if (trackHit) {
           sumX += mx;
           sumY += y;
           count += 1;
           if (mx < w / 2) leftDiff += 1;
           else rightDiff += 1;
-          if (SPATIAL_CAM.showSkeleton && count % 3 === 0) {
+          if (!SPATIAL_CAM.handsOnly && SPATIAL_CAM.showSkeleton && count % 3 === 0) {
             overlayCtx.fillStyle = 'rgba(34, 211, 238, 0.35)';
             overlayCtx.fillRect((mx / w) * ow, (y / h) * oh, 4, 4);
           }
@@ -429,9 +534,13 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
       }
     }
 
+    if (outImg) overlayCtx.putImageData(outImg, 0, 0);
+
     const sens = Math.round(32 + ((spatialState.noiseThreshold ?? 70) - 50) * 1.9);
+    const trackScale = SPATIAL_CAM.handsOnly ? 2.4 : 1.0; // step=1 yields ~4x pixels vs step=2
+    const normCount = count / trackScale;
     const bar = document.getElementById('sp-cam-motion-bar');
-    if (bar) bar.style.width = `${Math.min(100, Math.round((count / Math.max(1, sens * 1.6)) * 100))}%`;
+    if (bar) bar.style.width = `${Math.min(100, Math.round((normCount / Math.max(1, sens * 1.6)) * 100))}%`;
     const fpsEl = document.getElementById('sp-cam-fps');
     if (fpsEl) {
       if (SPATIAL_CAM._lastFpsAt) {
@@ -440,12 +549,12 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
       }
       SPATIAL_CAM._lastFpsAt = nowMs;
     }
-    if (count > Math.max(10, sens * 0.4)) {
+    if (normCount > Math.max(10, sens * 0.4)) {
       const cx = (sumX / count) / w;
       const cy = (sumY / count) / h;
       SPATIAL_CAM.smoothCursor.x += (cx - SPATIAL_CAM.smoothCursor.x) * 0.28;
       SPATIAL_CAM.smoothCursor.y += (cy - SPATIAL_CAM.smoothCursor.y) * 0.28;
-      const pos = _positionAirCursor(SPATIAL_CAM.smoothCursor.x, SPATIAL_CAM.smoothCursor.y, count > sens ? 'swipe' : '', '');
+      const pos = _positionAirCursor(SPATIAL_CAM.smoothCursor.x, SPATIAL_CAM.smoothCursor.y, normCount > sens ? 'swipe' : '', '');
 
       // Dwell-to-select (1.1s steady hold over any spatial card item outside the camera HUD)
       if (pos && document.elementFromPoint) {
@@ -485,10 +594,10 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
         }
       }
 
-      if (count > sens && nowMs - SPATIAL_CAM.lastSwipeAt > 620) {
+      if (normCount > sens && nowMs - SPATIAL_CAM.lastSwipeAt > 620) {
         const dx = SPATIAL_CAM.prevCentroid ? (cx - SPATIAL_CAM.prevCentroid.x) : 0;
         const dy = SPATIAL_CAM.prevCentroid ? (cy - SPATIAL_CAM.prevCentroid.y) : 0;
-        if (Math.abs(dx) > 0.08 || Math.abs(leftDiff - rightDiff) > sens * 0.35) {
+        if (Math.abs(dx) > 0.08 || Math.abs(leftDiff - rightDiff) / trackScale > sens * 0.35) {
           SPATIAL_CAM.lastSwipeAt = nowMs;
           const goRight = dx > 0.04 || rightDiff > leftDiff * 1.25;
           stepSpatialFrame(goRight ? 1 : -1);
@@ -501,10 +610,10 @@ function _processOpticalMotion(video, ctx, overlayCtx, nowMs) {
           arrangeSpatialCards(next);
           _spSetGesture(`Gesto Vertical: ${next}`, true);
         } else {
-          _spSetGesture(`Movimento ativo (${count})`, true);
+          _spSetGesture(`Mãos ativas (${Math.round(normCount)})`, true);
         }
       } else {
-        _spSetGesture(`Rastreando (${count})`, false);
+        _spSetGesture(`Rastreando mãos (${Math.round(normCount)})`, false);
       }
       SPATIAL_CAM.prevCentroid = { x: cx, y: cy };
     } else {
@@ -589,6 +698,7 @@ async function toggleSpatialCamera() {
     if (SPATIAL_CAM.rafId) cancelAnimationFrame(SPATIAL_CAM.rafId);
     SPATIAL_CAM.rafId = null;
     SPATIAL_CAM.prevFrame = null;
+    SPATIAL_CAM.bgFrame = null;
     SPATIAL_CAM.grabbedCardId = null;
     spatialState.camStream = null;
     panel?.classList.add('hidden');
@@ -622,6 +732,8 @@ async function toggleSpatialCamera() {
       video.autoplay = true;
       video.srcObject = stream;
       video.style.transform = SPATIAL_CAM.mirror ? 'scaleX(-1)' : 'none';
+      video.style.opacity = SPATIAL_CAM.handsOnly ? '0.06' : '1';
+      SPATIAL_CAM.bgFrame = null; // fresh background model per session
       await video.play();
     }
     await _populateCameraDevices(activeTrackId);
@@ -640,7 +752,7 @@ async function toggleSpatialCamera() {
       showToast('Webcam ativa com rastreamento de mão (21 pontos, 100% local)! Aponte e pince para arrastar.', 'success');
     } else {
       SPATIAL_CAM.engine = 'optical';
-      _spSetCamBadge('⚡ Óptico Local (Zero CDN)', 'text-emerald-300');
+      _spSetCamBadge('⚡ Só Mãos • Óptico Local', 'text-emerald-300');
       _setCamLegend('optical');
       showToast('Webcam ativa no modo Óptico Local! Acene ←/→, ↑/↓ ou segure sobre um item.', 'success');
     }

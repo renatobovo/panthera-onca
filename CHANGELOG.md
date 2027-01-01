@@ -5,6 +5,11 @@ All notable changes to **Panthera onca** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2027.50] - 2027-01-01
+
+### Added
+- **Spatial Room Hands-Only Background Filter (`Só Mãos: ON` / `↻ Fundo`):** added a zero-CDN, real-time **adaptive background subtraction + YCbCr skin chrominance** filter in [spatial_webcam.js](frontend/spatial_webcam.js) / [index.html](frontend/index.html) / [i18n.js](frontend/i18n.js). Masks the room background for privacy (`opacity: 0.06`), renders only glowing cyan/amber silhouettes of active hands, stabilizes the Air Cursor with `normCount` scaling, and includes a one-click background recalibration button.
+
 ## [2027.49] - 2027-01-01
 
 ### Added

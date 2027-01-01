@@ -877,6 +877,8 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-1 text-[9.5px]">
             <button type="button" id="sp-cam-mirror-btn" onclick="toggleSpatialMirror()" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-200 font-semibold">Espelho: ON</button>
+            <button type="button" id="sp-cam-bg-btn" onclick="toggleSpatialHandsOnly()" class="px-2 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-500/45 text-emerald-200 font-bold" title="Oculta o fundo e destaca apenas as mãos (YCbCr + subtração de fundo)">Só Mãos: ON</button>
+            <button type="button" id="sp-cam-recalib-btn" onclick="recalibrateSpatialBackground()" class="px-1.5 py-1 rounded bg-gray-800 hover:bg-gray-700 text-amber-200 font-semibold" title="Recapturar fundo atual para isolar melhor as mãos">↻ Fundo</button>
             <button type="button" id="sp-cam-skel-btn" onclick="toggleSpatialSkeleton()" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-cyan-300 font-semibold">Esqueleto: ON</button>
             <div class="flex gap-1">
               <button type="button" onclick="simulateAirGesture('left')" class="px-1.5 py-1 rounded bg-gray-900 hover:bg-gray-800 border border-gray-700 text-amber-300" title="Testar Swipe ←">←</button>
@@ -3556,8 +3558,8 @@
     </form>
   </section>
 
-  <script src="i18n.js?v=2027.49"></script>
-  <script src="spatial_webcam.js?v=2027.49"></script>
-  <script src="app.js?v=2027.49"></script>
+  <script src="i18n.js?v=2027.50"></script>
+  <script src="spatial_webcam.js?v=2027.50"></script>
+  <script src="app.js?v=2027.50"></script>
 </body>
 </html>
